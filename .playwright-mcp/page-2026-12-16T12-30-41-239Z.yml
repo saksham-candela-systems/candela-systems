@@ -1,0 +1,244 @@
+- generic [ref=f9e1]:
+  - generic [ref=f9e2]:
+    - generic [ref=f9e6]:
+      - list [ref=f9e8]:
+        - listitem [ref=f9e9]:
+          - button [ref=f9e10]
+      - generic [ref=f9e15]:
+        - generic [ref=f9e16]:
+          - generic: Navigation
+          - list [ref=f9e18]:
+            - listitem [ref=f9e19]:
+              - link [ref=f9e298] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f9e122]:
+              - link [ref=f9e299] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f9e31]:
+              - link [ref=f9e300] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f9e36]:
+              - link [ref=f9e301] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f9e42]:
+              - link [ref=f9e302] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f9e46]:
+              - link [ref=f9e303] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f9e51]:
+              - link [ref=f9e304] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f9e57]:
+              - link [ref=f9e305] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f9e62]:
+              - link [ref=f9e306] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f9e68]:
+          - generic: Tools
+          - list [ref=f9e70]:
+            - listitem [ref=f9e71]:
+              - link [ref=f9e307] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f9e80]:
+              - link [ref=f9e308] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f9e86]:
+              - link [ref=f9e309] [cursor=pointer]:
+                - /url: /rate-catalogue
+      - button [ref=f9e310]:
+        - generic [ref=f9e94]: U
+    - main [ref=f9e96]:
+      - generic [ref=f9e97]:
+        - generic [ref=f9e98]:
+          - generic [ref=f9e99]:
+            - button [ref=f9e311]:
+              - generic [ref=f9e101]: Toggle Sidebar
+            - separator [ref=f9e102]
+            - navigation [ref=f9e312]:
+              - list [ref=f9e104]:
+                - listitem [ref=f9e105]:
+                  - generic [ref=f9e106]: Candela Systems
+                - listitem [ref=f9e107]
+                - listitem [ref=f9e110]:
+                  - link [disabled] [ref=f9e313]: Drawing Takeoff
+          - textbox [ref=f9e314]:
+            - /placeholder: Search projects…
+        - main [ref=f9e114]:
+          - generic [ref=f9e116]:
+            - generic [ref=f9e117]:
+              - link [ref=f9e315] [cursor=pointer]:
+                - /url: /quote/21
+                - text: Back to quote
+              - heading [level=1] [ref=f9e316]: Drawing Takeoff
+              - button [ref=f9e317]: All takeoffs
+            - generic [ref=f9e128]:
+              - generic [ref=f9e129]:
+                - generic [ref=f9e130]:
+                  - generic [ref=f9e131]:
+                    - text: Processing
+                    - generic [ref=f9e132]: Ready for review
+                  - generic [ref=f9e133]: 5 page(s) · 10 successful · 5 not applicable · 0 failed · 0 blocked · 0 pending (15 steps)
+                - generic [ref=f9e134]:
+                  - progressbar [ref=f9e135]: x
+                  - generic [ref=f9e138]:
+                    - paragraph [ref=f9e139]: Drawing analysis AI settings
+                    - paragraph [ref=f9e140]:
+                      - text: "Sheet index:"
+                      - code [ref=f9e141]: claude-sonnet-5-5
+                      - text: · Default
+                    - paragraph [ref=f9e142]:
+                      - text: "Legends & schedules:"
+                      - code [ref=f9e143]: claude-sonnet-5-5
+                      - text: · Default
+                    - paragraph [ref=f9e144]:
+                      - text: "Plan counts:"
+                      - code [ref=f9e145]: claude-sonnet-5-5
+                      - text: · Default
+                    - button [ref=f9e318]: Test AI connection
+                  - button [ref=f9e319] [cursor=pointer]: Page coverage and review notes
+                  - button [ref=f9e320] [cursor=pointer]: Technical diagnostics and stage provenance
+              - button [ref=f9e321]: Show sheet inventory (5)
+              - generic [ref=f9e153]:
+                - generic [ref=f9e154]:
+                  - generic [ref=f9e155]:
+                    - generic [ref=f9e156]: Estimate
+                    - generic [ref=f9e157]: Priced portion only — 1 row(s) have no quantity; 2 row(s) have no material rate; 2 row(s) have no labour hours. Rates are supplied estimating inputs.
+                    - generic [ref=f9e158]:
+                      - button [ref=f9e322]: Export draft Excel
+                      - button [disabled]: Apply to costing sheet
+                      - button [ref=f9e323]: Revised drawings…
+                  - generic [ref=f9e161]:
+                    - generic [ref=f9e162]:
+                      - paragraph [ref=f9e163]: Priced material
+                      - paragraph [ref=f9e164]: $0.00
+                    - generic [ref=f9e165]:
+                      - paragraph [ref=f9e166]: Priced labour hours
+                      - paragraph [ref=f9e167]: "0"
+                    - generic [ref=f9e168]:
+                      - paragraph [ref=f9e169]: Labour cost
+                      - paragraph [ref=f9e170]: $0.00
+                    - generic [ref=f9e171]:
+                      - paragraph [ref=f9e172]: Priced total (incomplete)
+                      - paragraph [ref=f9e173]: $0.00
+                    - generic [ref=f9e174]:
+                      - paragraph [ref=f9e175]: Rows to review
+                      - paragraph [ref=f9e176]: "2"
+                  - group [ref=f9e178]:
+                    - generic [ref=f9e324] [cursor=pointer]: Labour rate and markups
+                - generic [ref=f9e180]:
+                  - generic [ref=f9e181]:
+                    - generic [ref=f9e182]: Repeated sheets (1)
+                    - generic [ref=f9e183]: 1 sheet number(s) appear more than once with no proven valid copy. Their quantities are left unresolved until you choose.
+                  - table [ref=f9e186]:
+                    - rowgroup [ref=f9e187]:
+                      - row [ref=f9e325]:
+                        - columnheader [ref=f9e326]: Sheet
+                        - columnheader [ref=f9e327]: Building
+                        - columnheader [ref=f9e328]: Copy
+                        - columnheader [ref=f9e329]: Issue evidence
+                        - columnheader [ref=f9e330]: Status
+                    - rowgroup [ref=f9e194]:
+                      - row [ref=f9e331]:
+                        - cell [ref=f9e332]: E101
+                        - cell [ref=f9e333]: AMS
+                        - cell [ref=f9e334]: qa-drawings.pdf p.2
+                        - cell [ref=f9e335]: issue block "09-02-2025 BID"
+                        - cell [ref=f9e336]:
+                          - generic [ref=f9e201]:
+                            - generic [ref=f9e202]: Unresolved
+                            - button [ref=f9e337]: Use this copy
+                      - row [ref=f9e338]:
+                        - cell [ref=f9e205]
+                        - cell [ref=f9e206]
+                        - cell [ref=f9e339]: qa-drawings.pdf p.3
+                        - cell [ref=f9e340]: issue block "09-02-2025 BID"
+                        - cell [ref=f9e341]:
+                          - generic [ref=f9e210]:
+                            - generic [ref=f9e211]: Unresolved
+                            - button [ref=f9e342]: Use this copy
+                - generic [ref=f9e213]:
+                  - generic [ref=f9e214]: Assumptions and review items (1)
+                  - paragraph [ref=f9e217]:
+                    - generic [ref=f9e218]: blocker
+                    - text: E101 supplied 2 times — no copy has validated later issue evidence. Quantity unresolved until the valid issue is chosen
+                - generic [ref=f9e219]:
+                  - generic [ref=f9e220]:
+                    - generic [ref=f9e221]:
+                      - generic [ref=f9e222]: Proposed rows
+                      - button [ref=f9e343]: Add row
+                    - generic [ref=f9e225]:
+                      - combobox [ref=f9e227]
+                      - combobox [ref=f9e229]
+                      - combobox [ref=f9e231]
+                      - group [ref=f9e232]:
+                        - switch [ref=f9e344]
+                        - checkbox [ref=f9e234]
+                        - generic [ref=f9e235]: Missing rate
+                      - group [ref=f9e236]:
+                        - switch [ref=f9e345]
+                        - checkbox [ref=f9e238]
+                        - generic [ref=f9e239]: Uncertain quantity
+                    - table [ref=f9e242]:
+                      - rowgroup [ref=f9e243]:
+                        - row [ref=f9e346]:
+                          - columnheader [ref=f9e245]
+                          - columnheader [ref=f9e347]: Scope
+                          - columnheader [ref=f9e348]: Description
+                          - columnheader [ref=f9e349]: Qty
+                          - columnheader [ref=f9e350]: Unit
+                          - columnheader [ref=f9e351]: $/unit
+                          - columnheader [ref=f9e352]: Hrs/unit
+                          - columnheader [ref=f9e353]: Material
+                          - columnheader [ref=f9e354]: Status
+                      - rowgroup [ref=f9e254]:
+                        - row [ref=f9e355] [cursor=pointer]:
+                          - cell [ref=f9e256]:
+                            - checkbox [ref=f9e257]
+                            - checkbox [ref=f9e258]
+                          - cell [ref=f9e356]: Electrical
+                          - cell [ref=f9e357]:
+                            - paragraph [ref=f9e261]: Duplex receptacle
+                            - paragraph [ref=f9e262]: Building AMS · E101 · unknown · 2 review item(s)
+                          - cell [ref=f9e358]: unknown
+                          - cell [ref=f9e359]: EA
+                          - cell [ref=f9e360]: —
+                          - cell [ref=f9e361]: —
+                          - cell [ref=f9e362]: —
+                          - cell [ref=f9e363]:
+                            - generic [ref=f9e269]: proposed
+                        - row [ref=f9e364] [cursor=pointer]:
+                          - cell [ref=f9e271]:
+                            - checkbox [ref=f9e272]
+                            - checkbox [ref=f9e273]
+                          - cell [ref=f9e365]: Electrical
+                          - cell [ref=f9e366]:
+                            - paragraph [ref=f9e276]: Quad receptacle
+                            - paragraph [ref=f9e277]: Building CRES · E101 · counted · 1 review item(s)
+                          - cell [ref=f9e367]: "1"
+                          - cell [ref=f9e368]: EA
+                          - cell [ref=f9e369]: —
+                          - cell [ref=f9e370]: —
+                          - cell [ref=f9e371]: —
+                          - cell [ref=f9e372]:
+                            - generic [ref=f9e284]: proposed
+                  - generic [ref=f9e285]:
+                    - generic [ref=f9e287]:
+                      - generic [ref=f9e288]: Drawing
+                      - generic [ref=f9e289]: Select a row or a sheet to open it.
+                      - combobox [ref=f9e292]
+                    - generic [ref=f9e293]:
+                      - generic [ref=f9e294]: Row details
+                      - paragraph [ref=f9e297]: Select a row to see where it comes from and to correct it.
+  - region "Notifications alt+T"
+  - dialog [ref=f9e376]:
+    - heading "Use qa-drawings.pdf p.3 for E101?" [level=2] [ref=f9e378]
+    - paragraph [ref=f9e379]: The other copies stay available as evidence but are not counted.
+    - group [ref=f9e380]:
+      - generic [ref=f9e381]: Reason
+      - textbox "Reason" [active] [ref=f9e382]:
+        - /placeholder: "e.g. Confirmed with architect: revision 3 copy is current"
+    - generic [ref=f9e383]:
+      - button "Save choice" [disabled]
+    - button "Close" [ref=f9e384]

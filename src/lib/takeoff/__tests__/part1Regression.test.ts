@@ -635,6 +635,37 @@ describe("E. profit bases: screen, server and workbook agree", () => {
     expect(s.pricedPortion).toBe(2000);
     expect(s.missingInputs).toContain("bond");
   });
+  it("an unpriced line blanks the totals but the priced portion matches the workbook's priced-portion cells", () => {
+    const unpriced: EstimateLine = {
+      ...line,
+      description: "Unpriced fixture",
+      materialRate: null,
+      hoursPerUnit: null,
+      status: "NO RATE",
+    };
+    const st = settings("direct", 0.0365);
+    const s = summarizeEstimate([line, unpriced], st);
+    expect(s.baseBid).toBeNull();
+    expect(
+      s.rows.find((r) => r.label === "TOTAL MATERIAL COST")?.value,
+    ).toBeNull();
+    expect(s.pricedPortion).toBe(2000);
+    const { sheets } = writeEstimateWorkbook([line, unpriced], st);
+    let mat = 0;
+    let lab = 0;
+    for (const sh of sheets.slice(1))
+      for (const r of sh.rows) {
+        const lbl = r[4];
+        if (lbl?.t !== "s") continue;
+        const cell = (i: number) => {
+          const c = r[i];
+          return c?.t === "f" && typeof c.cached === "number" ? c.cached : 0;
+        };
+        if (lbl.v === "TOTAL MATERIAL COST (priced portion)") mat += cell(10);
+        if (lbl.v === "TOTAL LABOR COST (priced portion)") lab += cell(14);
+      }
+    expect(mat + lab).toBeCloseTo(s.pricedPortion ?? -1, 6);
+  });
 });
 
 describe("F. classification", () => {

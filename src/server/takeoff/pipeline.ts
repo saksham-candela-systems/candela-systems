@@ -25,6 +25,9 @@ import {
   aggregateDetections,
   type DetectionInput,
   decideDetections,
+  type IssueDecision,
+  resolveSheetCopies,
+  type SheetCopyInfo,
   type FeederCalc,
   feederBasis,
   feederQuantities,
@@ -41,6 +44,7 @@ import {
   type TakeoffErrorInfo,
   type TakeoffStageKey,
 } from "@/lib/takeoff/aiErrors";
+import { buildingFromDrawingNumber } from "@/lib/takeoff/issueEvidence";
 import { decideRunOutcome } from "@/lib/takeoff/runOutcome";
 import { missingReferences, normalizeSheetId } from "@/lib/takeoff/sheetIds";
 import {
@@ -62,6 +66,8 @@ export type AdvanceOutcome = {
 };
 
 const INDEX_CHUNK = 8;
+/** Bumped when sheet building/issue identity capture changes. */
+export const SHEET_IDENTITY_VERSION = 1;
 /**
  * Provider calls one sheet/chunk may consume across ALL its attempts. The
  * stage call's own retries draw from the same budget and the SDK's retries
@@ -657,7 +663,7 @@ async function indexChunk(
   const used = Math.max(...chunk.map((s) => s.attempts));
   try {
     const { value, fromCache } = await cached(
-      cacheKey(["index-subset-v2", hash, pages.join(","), fp.hash]),
+      cacheKey(["index-subset-v3", hash, pages.join(","), fp.hash]),
       { ownerKey: run.ownerKey, projectId: run.projectId },
       async () =>
         (
@@ -708,9 +714,15 @@ async function indexChunk(
         });
         continue;
       }
+      const bld = buildingFromDrawingNumber(p.drawingNumberField);
       await updateSheet(s.id, {
         sheetLabel: p.sheetLabel,
         sheetKey: normalizeSheetId(p.sheetLabel) || null,
+        building: bld.building,
+        buildingEvidence: bld.evidence,
+        drawingNumberField: p.drawingNumberField ?? null,
+        issueBlockText: p.issueBlockText ?? null,
+        identityVersion: SHEET_IDENTITY_VERSION,
         title: p.title,
         discipline: p.discipline,
         kind: p.readable ? p.kind : "other",
@@ -981,6 +993,60 @@ type SymbolInfo = {
   sheetLabel: string | null;
 };
 
+const SHEET_ISSUE_KINDS = [
+  "duplicate_sheet",
+  "stale_issue_decision",
+  "legacy_identity",
+];
+
+/** Regenerates the sheet-issue review items from the current evidence. */
+async function writeSheetIssueFlags(
+  run: Run,
+  sheets: SheetCopyInfo[],
+  decisions: IssueDecision[],
+) {
+  const d = await db();
+  const S = await import("@/server/db/schema");
+  const { and, eq, inArray } = await import("drizzle-orm");
+  await d
+    .delete(S.takeoffIssues)
+    .where(
+      and(
+        eq(S.takeoffIssues.runId, run.id),
+        inArray(S.takeoffIssues.kind, SHEET_ISSUE_KINDS),
+      ),
+    );
+  const { groups } = resolveSheetCopies(sheets, decisions);
+  const rows: (typeof S.takeoffIssues.$inferInsert)[] = [];
+  for (const g of groups) {
+    if (g.decision?.state === "stale")
+      rows.push({
+        runId: run.id,
+        kind: "stale_issue_decision",
+        severity: "blocker",
+        sheetId: g.candidates[0]?.sheetId ?? null,
+        message: `The saved choice for ${g.sheetLabel}${g.building ? ` (${g.building})` : ""} no longer matches its copies — the evidence changed. Choose the valid copy again.`,
+      });
+    if (g.status === "unresolved")
+      rows.push({
+        runId: run.id,
+        kind: "duplicate_sheet",
+        severity: "blocker",
+        sheetId: g.candidates[0]?.sheetId ?? null,
+        message: g.why,
+      });
+  }
+  if (sheets.some((x) => x.identityVersion === null))
+    rows.push({
+      runId: run.id,
+      kind: "legacy_identity",
+      severity: "review",
+      message:
+        "Some sheets were read before building identity was captured, so their building is unknown (none was assumed). Re-read those sheets to attribute buildings; repeated sheet numbers among them stay unresolved until you choose the valid copy.",
+    });
+  if (rows.length) await d.insert(S.takeoffIssues).values(rows);
+}
+
 export async function buildRows(run: Run): Promise<void> {
   const d = await db();
   const S = await import("@/server/db/schema");
@@ -991,15 +1057,25 @@ export async function buildRows(run: Run): Promise<void> {
   // Symbols (rebuilt from checkpoints — idempotent).
   await d.delete(S.takeoffSymbols).where(eq(S.takeoffSymbols.runId, run.id));
   const symbols = new Map<string, SymbolInfo>();
+  /** Same building + key defined two different ways: applicability unresolved. */
+  const conflictingSymbols = new Set<string>();
   const symbolRows: (typeof S.takeoffSymbols.$inferInsert)[] = [];
   const feeders: { obs: FeederObs; sheet: SheetRow }[] = [];
   for (const s of sheets) {
     if (!s.legendResult) continue;
     const r = JSON.parse(s.legendResult) as LegendResponse;
     for (const y of r.symbols) {
-      const key = `${y.discipline}|${symbolKeyOf(y.tag, y.variant)}|${y.condition}`;
-      if (!symbols.has(key)) {
+      // Legend scope = the legend sheet's building: AMS D1 ≠ CRES D1.
+      const key = `${s.building ?? ""}#${y.discipline}|${symbolKeyOf(y.tag, y.variant)}|${y.condition}`;
+      const prev = symbols.get(key);
+      if (!prev) {
         symbols.set(key, { ...y, sheetLabel: s.sheetLabel });
+      } else if (
+        prev.description.trim().toUpperCase() !==
+          y.description.trim().toUpperCase() ||
+        (prev.model ?? "") !== (y.model ?? "")
+      ) {
+        conflictingSymbols.add(key);
       }
       symbolRows.push({
         runId: run.id,
@@ -1022,6 +1098,30 @@ export async function buildRows(run: Run): Promise<void> {
     for (const f of r.feeders) feeders.push({ obs: f, sheet: s });
   }
   if (symbolRows.length) await d.insert(S.takeoffSymbols).values(symbolRows);
+  const legendBuildings = new Set(
+    sheets.filter((x) => x.legendResult).map((x) => x.building ?? ""),
+  );
+  const planBuildings = new Set(sheets.map((x) => x.building ?? ""));
+  /**
+   * The definition that applies on a sheet of `building`: its own building's
+   * legend; an unscoped legend only when no legend names a building and the
+   * run has at most one building. Never another building's legend. A key
+   * with conflicting definitions in that scope resolves to nothing.
+   */
+  const symbolFor = (
+    building: string | null,
+    key: string,
+  ): SymbolInfo | undefined => {
+    const own = `${building ?? ""}#${key}`;
+    if (symbols.has(own))
+      return conflictingSymbols.has(own) ? undefined : symbols.get(own);
+    const shared = `#${key}`;
+    const unscopedOnly = [...legendBuildings].every((b) => b === "");
+    const oneBuilding = [...planBuildings].filter((b) => b !== "").length <= 1;
+    if (building && unscopedOnly && oneBuilding && symbols.has(shared))
+      return conflictingSymbols.has(shared) ? undefined : symbols.get(shared);
+    return undefined;
+  };
 
   // Detections from plan checkpoints (deterministic ids → retry-safe).
   await d
@@ -1038,13 +1138,20 @@ export async function buildRows(run: Run): Promise<void> {
       if (!disciplines.has(c.discipline)) return;
       const symbolKey = symbolKeyOf(c.tag, c.variant);
       const mapped =
-        symbols.has(`${c.discipline}|${symbolKey}|${c.condition}`) ||
-        symbols.has(`${c.discipline}|${symbolKey}|new`);
+        !!symbolFor(
+          s.building,
+          `${c.discipline}|${symbolKey}|${c.condition}`,
+        ) || !!symbolFor(s.building, `${c.discipline}|${symbolKey}|new`);
       detections.push({
         id: stableId("d", run.id, s.id, i, symbolKey),
         sheetId: s.id,
         sheetLabel: s.sheetLabel,
         sheetKey: s.sheetKey ?? `${s.fileId}:${s.pageNumber}`,
+        building: s.building ?? null,
+        fileHash: s.fileHash,
+        page: s.pageNumber,
+        issueBlockText: s.issueBlockText,
+        identityVersion: s.identityVersion ?? null,
         revision: s.revision,
         revisionDate: s.revisionDate,
         sheetKind: (s.kind ?? "other") as SheetKind,
@@ -1066,7 +1173,26 @@ export async function buildRows(run: Run): Promise<void> {
     });
     for (const f of r.feeders) feeders.push({ obs: f, sheet: s });
   }
-  const decisions = decideDetections(detections);
+  const sheetInfos: SheetCopyInfo[] = sheets
+    .filter((x) => x.planResult)
+    .map((x) => ({
+      sheetId: x.id,
+      sheetKey: x.sheetKey ?? `${x.fileId}:${x.pageNumber}`,
+      sheetLabel: x.sheetLabel,
+      building: x.building ?? null,
+      fileHash: x.fileHash,
+      page: x.pageNumber,
+      issueBlockText: x.issueBlockText ?? null,
+      revision: x.revision,
+      revisionDate: x.revisionDate,
+      identityVersion: x.identityVersion ?? null,
+    }));
+  const issueDecisions = JSON.parse(run.decisions || "[]") as IssueDecision[];
+  const decisions = decideDetections(detections, {
+    sheets: sheetInfos,
+    issueDecisions,
+  });
+  await writeSheetIssueFlags(run, sheetInfos, issueDecisions);
   const aggregated = aggregateDetections(detections, decisions);
 
   // Rates.
@@ -1155,10 +1281,17 @@ export async function buildRows(run: Run): Promise<void> {
 
   for (const a of aggregated) {
     const info =
-      symbols.get(`${a.discipline}|${a.symbolKey}|${a.condition}`) ??
-      symbols.get(`${a.discipline}|${a.symbolKey}|new`);
+      symbolFor(a.building, `${a.discipline}|${a.symbolKey}|${a.condition}`) ??
+      symbolFor(a.building, `${a.discipline}|${a.symbolKey}|new`);
+    const defConflict = [
+      `${a.building ?? ""}#${a.discipline}|${a.symbolKey}|${a.condition}`,
+      `${a.building ?? ""}#${a.discipline}|${a.symbolKey}|new`,
+    ].some((k) => conflictingSymbols.has(k));
     const description =
-      (info?.description ?? `Unmapped symbol “${a.symbolKey}”`) +
+      (info?.description ??
+        (defConflict
+          ? `Symbol “${a.symbolKey}” — conflicting legend definitions${a.building ? ` for ${a.building}` : ""}`
+          : `Unmapped symbol “${a.symbolKey}”`)) +
       (a.condition !== "new" ? ` (${a.condition})` : "");
     const p = priced(a.discipline, description, a.unit, {
       manufacturer: info?.manufacturer,
@@ -1166,7 +1299,8 @@ export async function buildRows(run: Run): Promise<void> {
       spec: info?.rating,
     });
     const reasons = new Set<ReviewReason>([...a.reasons, ...p.reasons]);
-    if (!info) reasons.add("unmapped_symbol");
+    if (!info)
+      reasons.add(defConflict ? "ambiguous_symbol" : "unmapped_symbol");
     if (p.referenceQty !== null && a.qty !== null && p.referenceQty !== a.qty)
       reasons.add("differs_from_reference");
     const id = stableId("r", run.id, a.rowKey);
@@ -1175,6 +1309,7 @@ export async function buildRows(run: Run): Promise<void> {
       id,
       runId: run.id,
       rowKey: a.rowKey,
+      building: a.building,
       itemKind:
         a.discipline === "electrical" &&
         a.unit === "EA" &&
@@ -1188,8 +1323,13 @@ export async function buildRows(run: Run): Promise<void> {
       csi: p.csi,
       dwg: a.sheetLabels.join(", ") || null,
       details:
-        [info?.category, a.floors.join(", ")].filter(Boolean).join(" · ") ||
-        null,
+        [
+          a.building ? `Building ${a.building}` : null,
+          info?.category,
+          a.floors.join(", "),
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
       description,
       manufacturer: info?.manufacturer ?? null,
       model: info?.model ?? null,

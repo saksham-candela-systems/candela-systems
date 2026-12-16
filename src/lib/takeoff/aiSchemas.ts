@@ -38,6 +38,16 @@ export const indexPageSchema = z.object({
     "other",
   ]),
   floor: nstr,
+  drawingNumberField: nstr
+    .optional()
+    .describe(
+      'Verbatim text of the title-block DRAWING NO. / SHEET NO. cell only (e.g. "AMS E-101"), never the shared project title.',
+    ),
+  issueBlockText: nstr
+    .optional()
+    .describe(
+      "Verbatim lines of the revision / issue block, one per line (date + description). Exclude seal, licence, plot and print text.",
+    ),
   revision: nstr,
   revisionDate: nstr.describe(
     "Date of the latest entry in the sheet's revision/issue block only. Never a seal or licence expiration date, plot date or print timestamp; null if no issue date is printed.",

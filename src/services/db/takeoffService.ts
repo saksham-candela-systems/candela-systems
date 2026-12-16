@@ -459,7 +459,13 @@ export const getTakeoffWorkspace = createServerFn({ method: "GET" })
       .select({ sheetRevision: S.projects.sheetRevision })
       .from(S.projects)
       .where(eq(S.projects.id, data.projectId));
+    const { resolveSheetCopies } = await import("@/lib/takeoff/quantities");
+    const sheetIssueGroups = resolveSheetCopies(
+      await sheetCopyInfos(run.id),
+      JSON.parse(run.decisions || "[]"),
+    ).groups;
     return {
+      sheetIssueGroups,
       sheetRevision: project?.sheetRevision ?? 0,
       run: { ...run, legendResult: undefined },
       // Stage checkpoints are large; the client needs only the derived data.
@@ -763,6 +769,99 @@ function validatePatch(p: RowPatch) {
   if (p.description !== undefined && !p.description.trim())
     throw new Error("Description can't be blank.");
 }
+
+/** Sheet identity rows of a run, in the shape the copy resolver reads. */
+async function sheetCopyInfos(runId: number) {
+  const { db, S, eq } = await deps();
+  const rows = await db
+    .select({
+      id: S.takeoffSheets.id,
+      sheetKey: S.takeoffSheets.sheetKey,
+      sheetLabel: S.takeoffSheets.sheetLabel,
+      building: S.takeoffSheets.building,
+      fileHash: S.takeoffSheets.fileHash,
+      fileId: S.takeoffSheets.fileId,
+      pageNumber: S.takeoffSheets.pageNumber,
+      issueBlockText: S.takeoffSheets.issueBlockText,
+      revision: S.takeoffSheets.revision,
+      revisionDate: S.takeoffSheets.revisionDate,
+      identityVersion: S.takeoffSheets.identityVersion,
+      planResult: S.takeoffSheets.planResult,
+    })
+    .from(S.takeoffSheets)
+    .where(eq(S.takeoffSheets.runId, runId));
+  return rows
+    .filter((x) => x.planResult)
+    .map((x) => ({
+      sheetId: x.id,
+      sheetKey: x.sheetKey ?? `${x.fileId}:${x.pageNumber}`,
+      sheetLabel: x.sheetLabel,
+      building: x.building ?? null,
+      fileHash: x.fileHash,
+      page: x.pageNumber,
+      issueBlockText: x.issueBlockText ?? null,
+      revision: x.revision,
+      revisionDate: x.revisionDate,
+      identityVersion: x.identityVersion ?? null,
+    }));
+}
+
+/**
+ * Persists the estimator's choice of the valid copy of a repeated sheet in
+ * the general takeoff, then rebuilds rows from the stored checkpoints (no
+ * re-reading). Reviewed rows keep their edits; a changed quantity under an
+ * edit is flagged as a correction conflict.
+ */
+export const decideTakeoffSheetIssue = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      projectId: number;
+      runId: number;
+      issueKey: string;
+      sheetId: number;
+      reason: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const { requireViewer } = await import("@/server/viewer");
+    const viewer = await requireViewer("change a drawing takeoff");
+    const run = await loadRun(data.runId);
+    if (runScope(run) !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    if (!["ready", "partial"].includes(run.status))
+      throw new Error("Finish reading the drawings before choosing a copy.");
+    const { makeIssueDecision, resolveSheetCopies } = await import(
+      "@/lib/takeoff/quantities"
+    );
+    const sheets = await sheetCopyInfos(run.id);
+    const decisions = JSON.parse(
+      run.decisions || "[]",
+    ) as import("@/lib/takeoff/quantities").IssueDecision[];
+    const group = resolveSheetCopies(sheets, decisions).groups.find(
+      (g) => g.issueKey === data.issueKey,
+    );
+    if (!group) throw new Error("That sheet has no repeated copies to choose.");
+    const decision = makeIssueDecision({
+      group,
+      sheets,
+      sheetId: data.sheetId,
+      reason: String(data.reason ?? ""),
+      actor: viewer.name ?? viewer.email ?? null,
+      at: new Date(),
+    });
+    const { db, S, eq } = await deps();
+    await db
+      .update(S.takeoffRuns)
+      .set({
+        decisions: JSON.stringify([...decisions, decision]),
+        updatedAt: new Date(),
+      })
+      .where(eq(S.takeoffRuns.id, run.id));
+    const { buildRows } = await import("@/server/takeoff/pipeline");
+    await buildRows(await loadRun(run.id));
+    await bumpRevision(run.id);
+    return { ok: true, decision };
+  });
 
 export const updateTakeoffRow = createServerFn({ method: "POST" })
   .inputValidator(

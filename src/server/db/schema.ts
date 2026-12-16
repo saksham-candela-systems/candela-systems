@@ -1551,6 +1551,8 @@ export const takeoffRuns = pgTable("takeoff_runs", {
   diagnostics: text("diagnostics").notNull().default("[]"),
   /** Bumped by every review edit; an export records the revision it saw. */
   revision: integer("revision").notNull().default(0),
+  /** JSON `IssueDecision[]` — estimator sheet-issue choices (reason, actor, time). */
+  decisions: text("decisions").notNull().default("[]"),
   appliedAt: timestamp("applied_at"),
   appliedSheetRevision: integer("applied_sheet_revision"),
   ownerKey: text("owner_key"),
@@ -1581,6 +1583,16 @@ export const takeoffSheets = pgTable(
     floor: text("floor"),
     revision: text("revision"),
     revisionDate: text("revision_date"),
+    /** Building from the sheet's own drawing-number cell; null = unknown. */
+    building: text("building"),
+    /** Why `building` was (or was not) assigned. */
+    buildingEvidence: text("building_evidence"),
+    /** Verbatim drawing-number cell text as read. */
+    drawingNumberField: text("drawing_number_field"),
+    /** Verbatim issue/revision block lines — validated in code, not trusted. */
+    issueBlockText: text("issue_block_text"),
+    /** null = indexed before building/issue identity was captured (legacy). */
+    identityVersion: integer("identity_version"),
     scaleText: text("scale_text"),
     scaleNone: boolean("scale_none").notNull().default(false),
     widthPt: numeric("width_pt", { mode: "number" }),
@@ -1681,8 +1693,10 @@ export const takeoffRows = pgTable("takeoff_rows", {
   runId: integer("run_id")
     .notNull()
     .references(() => takeoffRuns.id, { onDelete: "cascade" }),
-  /** Aggregation key — discipline|symbolKey|condition (or feeder id). */
+  /** Aggregation key — [building|]discipline|symbolKey|condition (or feeder id). */
   rowKey: text("row_key").notNull(),
+  /** Building of the contributing sheets; null = unknown / legacy. */
+  building: text("building"),
   tab: text("tab")
     .$type<"electrical" | "fire_alarm" | "communications">()
     .notNull(),

@@ -307,6 +307,32 @@ export const updateLightingSettings = createServerFn({ method: "POST" })
     return settings;
   });
 
+async function candidateVersions(
+  takeoffId: number,
+  copies: { fileSha: string; page: number }[],
+) {
+  const { db, S, eq } = await deps();
+  const stored = await db
+    .select({ record: S.lightingTakeoffPages.record })
+    .from(S.lightingTakeoffPages)
+    .where(eq(S.lightingTakeoffPages.takeoffId, takeoffId));
+  const recs = stored.map(
+    (r) =>
+      JSON.parse(r.record) as {
+        fileSha: string;
+        page: number;
+        version?: number;
+      },
+  );
+  return copies.map((c) => ({
+    fileSha: c.fileSha,
+    page: c.page,
+    version:
+      recs.find((r) => r.fileSha === c.fileSha && r.page === c.page)?.version ??
+      null,
+  }));
+}
+
 /**
  * Persists the estimator's choice of the valid copy of a duplicated sheet
  * and rebuilds the result from stored pages (no re-reading).
@@ -352,6 +378,12 @@ export const decideSheetIssue = createServerFn({ method: "POST" })
       subject: data.issueKey,
       choice: { fileSha: data.fileSha, page: data.page },
       candidateSet: pick.candidateSet,
+      building: pick.building ?? null,
+      sheet: pick.sheet,
+      rejected: copies
+        .filter((c) => c !== pick)
+        .map((c) => ({ fileSha: c.fileSha, page: c.page })),
+      candidates: await candidateVersions(run.id, copies),
       reason,
       actor,
       at: new Date().toISOString(),

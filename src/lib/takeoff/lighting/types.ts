@@ -234,6 +234,13 @@ export type TakeoffDecision = {
   reason: string;
   actor: string | null;
   at: string;
+  /** Building + sheet identity the choice applies to (audit). */
+  building?: string | null;
+  sheet?: string | null;
+  /** Candidates rejected by this choice. */
+  rejected?: { fileSha: string; page: number }[];
+  /** Reader version of each candidate when chosen; a change = stale. */
+  candidates?: { fileSha: string; page: number; version: number | null }[];
 };
 
 export type FixtureType = ScheduleRow & {

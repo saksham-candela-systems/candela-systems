@@ -1,0 +1,225 @@
+- generic [ref=f5e1]:
+  - generic [ref=f5e2]:
+    - generic [ref=f5e6]:
+      - list [ref=f5e8]:
+        - listitem [ref=f5e9]:
+          - button [ref=f5e10]
+      - generic [ref=f5e15]:
+        - generic [ref=f5e16]:
+          - generic: Navigation
+          - list [ref=f5e18]:
+            - listitem [ref=f5e19]:
+              - link "Projects" [ref=f5e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f5e122]:
+              - link "Manager View" [ref=f5e123] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f5e31]:
+              - link "Drafts" [ref=f5e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f5e36]:
+              - link "Audits & Files" [ref=f5e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f5e42]:
+              - link "Equipment & Material Prices" [ref=f5e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f5e46]:
+              - link "Installation Time" [ref=f5e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f5e51]:
+              - link "Approvals" [ref=f5e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f5e57]:
+              - link "Settings" [ref=f5e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f5e62]:
+              - link "Profile" [ref=f5e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f5e68]:
+          - generic: Tools
+          - list [ref=f5e70]:
+            - listitem [ref=f5e71]:
+              - link "Lumen AI" [ref=f5e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f5e80]:
+              - link "Background jobs" [ref=f5e81] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f5e86]:
+              - link "Rate Catalogue" [ref=f5e87] [cursor=pointer]:
+                - /url: /rate-catalogue
+      - button "U" [ref=f5e93]
+    - main [ref=f5e96]:
+      - generic [ref=f5e97]:
+        - generic [ref=f5e98]:
+          - generic [ref=f5e99]:
+            - button "Toggle Sidebar" [ref=f5e100]
+            - separator [ref=f5e102]
+            - navigation "breadcrumb" [ref=f5e103]:
+              - list [ref=f5e104]:
+                - listitem [ref=f5e105]:
+                  - generic [ref=f5e106]: Candela Systems
+                - listitem [ref=f5e107]
+                - listitem [ref=f5e110]:
+                  - link "Drawing Takeoff" [disabled] [ref=f5e111]
+          - textbox "Search projects…" [ref=f5e113]
+        - main [ref=f5e114]:
+          - generic [ref=f5e116]:
+            - generic [ref=f5e117]:
+              - link "Back to quote" [ref=f5e118] [cursor=pointer]:
+                - /url: /quote/21
+              - heading "Drawing Takeoff" [level=1] [ref=f5e119]
+              - button "All takeoffs" [ref=f5e120]
+            - generic [ref=f5e128]:
+              - generic [ref=f5e130]:
+                - generic [ref=f5e131]:
+                  - generic [ref=f5e132]: "Bid takeoff #17"
+                  - generic [ref=f5e133]: Started 12/16/2026, 12:24:12 PM · 0 files
+                - generic [ref=f5e134]: Ready
+                - generic [ref=f5e135]: 2 to review
+                - generic [ref=f5e137]:
+                  - button "Rebuild" [ref=f5e138]
+                  - link "Export Excel" [ref=f5e139] [cursor=pointer]:
+                    - /url: /api/lighting-export/17
+              - generic [ref=f5e140]:
+                - generic [ref=f5e141]:
+                  - generic [ref=f5e142]:
+                    - generic [ref=f5e143]: Project details read from the drawings
+                    - generic [ref=f5e144]: Filled into the project wherever it said "To be confirmed". Anything not found stays that way — check and complete it.
+                  - link "Check project details" [ref=f5e145] [cursor=pointer]:
+                    - /url: /new-quote?project=21
+                - generic [ref=f5e146]:
+                  - generic [ref=f5e147]:
+                    - generic [ref=f5e148]: Project
+                    - generic [ref=f5e149]: QA Part 1B synthetic (delete me)
+                  - generic [ref=f5e150]:
+                    - generic [ref=f5e151]: Owner / customer
+                    - generic [ref=f5e152]: Not found
+                  - generic [ref=f5e153]:
+                    - generic [ref=f5e154]: Address
+                    - generic [ref=f5e155]: Not found
+                  - generic [ref=f5e156]:
+                    - generic [ref=f5e157]: City
+                    - generic [ref=f5e158]: Not found
+                  - generic [ref=f5e159]:
+                    - generic [ref=f5e160]: Architect
+                    - generic [ref=f5e161]: Not found
+                  - generic [ref=f5e162]:
+                    - generic [ref=f5e163]: Bid date
+                    - generic [ref=f5e164]: Not found
+              - generic [ref=f5e165]:
+                - tablist [ref=f5e166]:
+                  - tab "Bid takeoff" [ref=f5e167]
+                  - tab "Lighting estimate" [ref=f5e168]
+                  - tab "Fixture schedule count" [ref=f5e169]
+                  - tab "Review (5)" [ref=f5e170]
+                  - tab "Files" [ref=f5e171]
+                  - tab "Sheets" [ref=f5e172]
+                  - tab "Rates & markups" [active] [selected] [ref=f5e173]
+                - tabpanel "Rates & markups" [ref=f5e439]:
+                  - generic [ref=f5e441]:
+                    - alert [ref=f5e442]:
+                      - generic [ref=f5e443]: Saved settings disagree
+                      - generic [ref=f5e444]: "Overhead: the settings form saved 25% but older estimate settings hold 30%. Neither was used — confirm the right value."
+                    - group "Scope" [ref=f5e446]:
+                      - group [ref=f5e448]:
+                        - checkbox "Include new fixtures (supply priced by quotation)" [checked] [ref=f5e449]
+                        - checkbox [checked] [ref=f5e453]
+                        - generic [ref=f5e454]: Include new fixtures (supply priced by quotation)
+                    - group "Cost stack" [ref=f5e455]:
+                      - generic [ref=f5e457]:
+                        - group [ref=f5e458]:
+                          - generic [ref=f5e459]: Labor rate ($/hour)
+                          - spinbutton "Labor rate ($/hour)" [ref=f5e460]: "111.63"
+                          - paragraph [ref=f5e461]: proposed app default — not confirmed — equals the app default stored at creation — not confirmed
+                        - group [ref=f5e462]:
+                          - generic [ref=f5e463]: Overhead (%)
+                          - spinbutton "Overhead (%)" [ref=f5e464]
+                          - paragraph [ref=f5e465]: saved before sources were recorded — source unknown — conflicting saved values — choose one
+                        - group [ref=f5e466]:
+                          - generic [ref=f5e467]: Profit (%)
+                          - spinbutton "Profit (%)" [ref=f5e468]: "20"
+                          - paragraph [ref=f5e469]: proposed app default — not confirmed — equals the app default stored at creation — not confirmed
+                        - group [ref=f5e470]:
+                          - generic [ref=f5e471]: Bond (%)
+                          - spinbutton "Bond (%)" [ref=f5e472]: "3.65"
+                          - paragraph [ref=f5e473]: proposed app default — not confirmed — equals the app default stored at creation — not confirmed
+                        - group [ref=f5e474]:
+                          - generic [ref=f5e475]: GL & workers' comp (%)
+                          - spinbutton "GL & workers' comp (%)" [ref=f5e476]: "0"
+                          - paragraph [ref=f5e477]: proposed app default — not confirmed — equals the app default stored at creation — not confirmed
+                        - group [ref=f5e478]:
+                          - generic [ref=f5e479]: PM fees (%)
+                          - spinbutton "PM fees (%)" [ref=f5e480]: "0"
+                          - paragraph [ref=f5e481]: saved before sources were recorded — source unknown — saved before provenance was recorded — source unknown
+                        - group [ref=f5e482]:
+                          - generic [ref=f5e483]: Material tax (%)
+                          - spinbutton "Material tax (%)" [ref=f5e484]
+                          - paragraph [ref=f5e485]: saved before sources were recorded — source unknown
+                        - group [ref=f5e486]:
+                          - generic [ref=f5e487]: Labor tax (%)
+                          - spinbutton "Labor tax (%)" [ref=f5e488]
+                          - paragraph [ref=f5e489]: saved before sources were recorded — source unknown
+                        - group [ref=f5e490]:
+                          - generic [ref=f5e491]: Allowance ($)
+                          - spinbutton "Allowance ($)" [ref=f5e492]
+                          - paragraph [ref=f5e493]: saved before sources were recorded — source unknown
+                        - group [ref=f5e494]:
+                          - generic [ref=f5e495]: Mobilization ($)
+                          - spinbutton "Mobilization ($)" [ref=f5e496]
+                          - paragraph [ref=f5e497]: saved before sources were recorded — source unknown
+                        - group [ref=f5e498]:
+                          - generic [ref=f5e499]: Subcontracts ($)
+                          - spinbutton "Subcontracts ($)" [ref=f5e500]
+                          - paragraph [ref=f5e501]: saved before sources were recorded — source unknown
+                        - group [ref=f5e502]:
+                          - generic [ref=f5e503]: Bid security ($)
+                          - spinbutton "Bid security ($)" [ref=f5e504]
+                          - paragraph [ref=f5e505]: saved before sources were recorded — source unknown
+                        - group [ref=f5e506]:
+                          - generic [ref=f5e507]: Profit applies to
+                          - combobox "Profit applies to" [ref=f5e509]:
+                            - option "Direct cost + overhead"
+                            - option "Direct cost only" [selected]
+                          - paragraph [ref=f5e510]: saved before sources were recorded — source unknown — saved as profit on total (direct cost)
+                    - group "Lighting unit rates" [ref=f5e511]:
+                      - generic [ref=f5e513]:
+                        - generic [ref=f5e514]:
+                          - group [ref=f5e515]:
+                            - generic [ref=f5e516]: Remove existing lighting fixture — $ material
+                            - spinbutton "Remove existing lighting fixture — $ material" [ref=f5e517]: "1"
+                          - group [ref=f5e518]:
+                            - generic [ref=f5e519]: Labor hours / unit
+                            - spinbutton "Labor hours / unit" [ref=f5e520]: "0.4"
+                        - generic [ref=f5e521]:
+                          - group [ref=f5e522]:
+                            - generic [ref=f5e523]: Remove and reinstall existing fixture — $ material
+                            - spinbutton "Remove and reinstall existing fixture — $ material" [ref=f5e524]: "5"
+                          - group [ref=f5e525]:
+                            - generic [ref=f5e526]: Labor hours / unit
+                            - spinbutton "Labor hours / unit" [ref=f5e527]: "1"
+                        - generic [ref=f5e528]:
+                          - group [ref=f5e529]:
+                            - generic [ref=f5e530]: Relocate existing fixture — $ material
+                            - spinbutton "Relocate existing fixture — $ material" [ref=f5e531]: "20"
+                          - group [ref=f5e532]:
+                            - generic [ref=f5e533]: Labor hours / unit
+                            - spinbutton "Labor hours / unit" [ref=f5e534]: "2"
+                        - generic [ref=f5e535]:
+                          - group [ref=f5e536]:
+                            - generic [ref=f5e537]: Remove existing track head — $ material
+                            - spinbutton "Remove existing track head — $ material" [ref=f5e538]: "0.2"
+                          - group [ref=f5e539]:
+                            - generic [ref=f5e540]: Labor hours / unit
+                            - spinbutton "Labor hours / unit" [ref=f5e541]: "0.1"
+                        - generic [ref=f5e542]:
+                          - group [ref=f5e543]:
+                            - generic [ref=f5e544]: Install new fixture — $ material
+                            - spinbutton "Install new fixture — $ material" [disabled]
+                          - group [ref=f5e545]:
+                            - generic [ref=f5e546]: Labor hours / unit
+                            - spinbutton "Labor hours / unit" [ref=f5e547]: "1"
+                    - generic [ref=f5e548]:
+                      - button "Save changes" [ref=f5e549]
+                      - button "Save and confirm all shown values" [ref=f5e550]
+                      - button "Discard changes" [ref=f5e551]
+  - region "Notifications alt+T"

@@ -6,6 +6,11 @@
  * conduit lengths — is computed here, in code, from typed inputs. No model
  * output is ever evaluated as an expression.
  */
+import {
+  compareIssueEvidence,
+  issueEvidenceText,
+  validateIssueEvidence,
+} from "./issueEvidence";
 import type {
   DeviceCondition,
   Discipline,
@@ -46,9 +51,16 @@ export type DetectionInput = {
   context: CountContext;
   ambiguous: boolean;
   locator: Locator | null;
+  /** Building from the sheet's own drawing-number cell; null = unknown. */
+  building?: string | null;
+  /** Source file content hash and physical page. */
+  fileHash?: string | null;
+  page?: number | null;
   /** Issue evidence printed on the sheet (not plot or licence dates). */
+  issueBlockText?: string | null;
   revision?: string | null;
   revisionDate?: string | null;
+  identityVersion?: number | null;
 };
 
 export type DetectionDecision = {
@@ -63,104 +75,249 @@ export type DetectionDecision = {
   unresolvedIssue?: string | null;
 };
 
-function issueRank(d: {
-  revision?: string | null;
-  revisionDate?: string | null;
-}): [number, number] {
-  const t = d.revisionDate ? Date.parse(d.revisionDate) : Number.NaN;
-  const r = /\d+/.exec(d.revision ?? "")?.[0];
-  return [Number.isNaN(t) ? -1 : t, r === undefined ? -1 : Number(r)];
-}
+/** Sheet-level identity and issue evidence for one page of the run. */
+export type SheetCopyInfo = {
+  sheetId: number;
+  sheetKey: string;
+  sheetLabel: string | null;
+  building: string | null;
+  /** Content hash of the source file and the physical page. */
+  fileHash: string | null;
+  page: number | null;
+  /** Raw issue-block text; null when never captured (legacy reads). */
+  issueBlockText: string | null;
+  revision: string | null;
+  revisionDate: string | null;
+  /** null = read before building/issue identity was captured. */
+  identityVersion: number | null;
+};
 
-function cmpRank(a: [number, number], b: [number, number]) {
-  return a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1];
+export type SheetCopyGroup = {
+  /** "AMS|E101" — building + normalised sheet number. */
+  issueKey: string;
+  building: string | null;
+  sheetLabel: string;
+  candidateSet: string;
+  status: "resolved" | "unresolved";
+  why: string;
+  candidates: {
+    sheetId: number;
+    fileHash: string | null;
+    page: number | null;
+    status: "current" | "superseded" | "unresolved";
+    evidence: string;
+  }[];
+  decision: { state: "applied" | "stale"; decision: IssueDecision } | null;
+};
+
+/** Persisted estimator choice of the valid copy (shared decision contract). */
+export type IssueDecision = {
+  id: string;
+  kind: "select_sheet_issue";
+  subject: string;
+  choice: { fileSha: string; page: number };
+  candidateSet: string;
+  reason: string;
+  actor: string | null;
+  at: string;
+  building?: string | null;
+  sheet?: string | null;
+  rejected?: { fileSha: string; page: number }[];
+  candidates?: { fileSha: string; page: number; version: number | null }[];
+};
+
+export function copyRef(c: {
+  fileHash: string | null;
+  page: number | null;
+  sheetId: number;
+}) {
+  return c.fileHash ? `${c.fileHash}:${c.page ?? "?"}` : `sheet#${c.sheetId}`;
 }
 
 /**
- * For each sheet number supplied on more than one page: the copy with a
- * strictly later issue (revision date, then revision number) is current and
- * the others superseded. Copies tied on issue evidence are reconciled only
- * when their counts are identical; otherwise every copy is unresolved.
- * Page / file order is never used to choose.
+ * For each building + sheet number supplied on more than one page: a copy
+ * with strictly later VALIDATED issue evidence supersedes the others. Tied,
+ * unverified or contradictory copies are unresolved unless the source is
+ * proven the same (identical file content hash and page) or a saved
+ * estimator decision for this exact candidate set selects one. Equal counts,
+ * titles, file names and page/upload order are never evidence.
  */
 export function resolveSheetCopies(
-  detections: DetectionInput[],
-): Map<
-  number,
-  { status: "current" | "superseded" | "unresolved"; why: string }
-> {
-  const bySheetKey = new Map<string, Map<number, DetectionInput[]>>();
-  for (const d of detections) {
-    if (!d.sheetKey) continue;
-    const m = bySheetKey.get(d.sheetKey) ?? new Map<number, DetectionInput[]>();
-    m.set(d.sheetId, [...(m.get(d.sheetId) ?? []), d]);
-    bySheetKey.set(d.sheetKey, m);
+  sheets: SheetCopyInfo[],
+  decisions: IssueDecision[] = [],
+): {
+  bySheet: Map<
+    number,
+    { status: "current" | "superseded" | "unresolved"; why: string }
+  >;
+  groups: SheetCopyGroup[];
+} {
+  const anyBuilding = sheets.some((x) => !!x.building);
+  const byKey = new Map<string, SheetCopyInfo[]>();
+  for (const x of sheets) {
+    if (!x.sheetKey) continue;
+    const k = `${x.building ?? ""}|${x.sheetKey}`;
+    byKey.set(k, [...(byKey.get(k) ?? []), x]);
   }
-  const out = new Map<
+  const bySheet = new Map<
     number,
     { status: "current" | "superseded" | "unresolved"; why: string }
   >();
-  for (const [key, copies] of bySheetKey) {
-    if (copies.size < 2) continue;
-    const ids = [...copies.keys()];
-    const rank = (id: number) => issueRank(copies.get(id)?.[0] ?? {});
-    const best = ids.reduce((a, b) => (cmpRank(rank(b), rank(a)) > 0 ? b : a));
-    const tied = ids.filter((id) => cmpRank(rank(id), rank(best)) === 0);
-    const label = copies.get(best)?.[0]?.sheetLabel ?? key;
-    if (tied.length === 1) {
-      for (const id of ids)
-        out.set(id, {
-          status: id === best ? "current" : "superseded",
-          why:
-            id === best
-              ? `Latest issue of ${label}`
-              : `Superseded by a later issue of ${label}`,
-        });
-      continue;
+  const groups: SheetCopyGroup[] = [];
+  for (const [issueKey, list] of byKey) {
+    if (list.length < 2) continue;
+    const label = list[0].sheetLabel ?? list[0].sheetKey;
+    const building = list[0].building;
+    // Identity is established by a read building, or — for a run whose
+    // pages were all read with identity capture — by a set naming none.
+    const identityKnown =
+      building !== null ||
+      (!anyBuilding && sheets.every((x) => x.identityVersion !== null));
+    const ev = new Map(
+      list.map((x) => [
+        x.sheetId,
+        validateIssueEvidence({
+          blockText: x.issueBlockText,
+          reportedDate: x.revisionDate,
+        }),
+      ]),
+    );
+    const candidateSet = list.map(copyRef).sort().join(",");
+    const set = (
+      id: number,
+      status: "current" | "superseded" | "unresolved",
+      why: string,
+    ) => bySheet.set(id, { status, why });
+
+    let contradiction = false;
+    const beaten = new Set<number>();
+    if (identityKnown)
+      for (const a of list)
+        for (const b of list) {
+          if (a === b) continue;
+          const ea = ev.get(a.sheetId);
+          const eb = ev.get(b.sheetId);
+          if (!ea || !eb) continue;
+          if (ea.status === "conflict" || eb.status === "conflict")
+            contradiction = true;
+          if (ea.status !== "valid" || eb.status !== "valid") continue;
+          const c = compareIssueEvidence(ea, eb);
+          if (c === null) contradiction = true;
+          else if (c > 0) beaten.add(b.sheetId);
+        }
+    const unbeaten = list.filter((x) => !beaten.has(x.sheetId));
+    let winner: SheetCopyInfo | null = null;
+    let why = "";
+    let decisionState: SheetCopyGroup["decision"] = null;
+    if (identityKnown && !contradiction && unbeaten.length === 1) {
+      winner = unbeaten[0];
+      const e = ev.get(winner.sheetId);
+      why = `latest validated issue of ${label}${e ? ` (${issueEvidenceText(e)})` : ""}`;
     }
-    const fp = (id: number) =>
-      (copies.get(id) ?? [])
-        .map((d) => `${itemKey(d)}|${d.qty}`)
-        .sort()
-        .join(";");
-    const identical = tied.every((id) => fp(id) === fp(tied[0]));
-    const keep = Math.min(...tied);
-    for (const id of ids) {
-      if (!tied.includes(id))
-        out.set(id, {
-          status: "superseded",
-          why: `Superseded by a later issue of ${label}`,
+    const tied = unbeaten.length ? unbeaten : list;
+    if (!winner) {
+      const decision = [...decisions]
+        .reverse()
+        .find((d) => d.kind === "select_sheet_issue" && d.subject === issueKey);
+      if (decision) {
+        const pick = tied.find(
+          (x) =>
+            x.fileHash === decision.choice.fileSha &&
+            x.page === decision.choice.page,
+        );
+        const versionsMatch = (decision.candidates ?? []).every((c) => {
+          const now = list.find(
+            (x) => x.fileHash === c.fileSha && x.page === c.page,
+          );
+          return !!now && (now.identityVersion ?? null) === (c.version ?? null);
         });
-      else if (identical)
-        out.set(id, {
-          status: id === keep ? "current" : "superseded",
-          why: `${tied.length} copies of ${label} have identical counts; counted once`,
-        });
-      else
-        out.set(id, {
-          status: "unresolved",
-          why: `${label} supplied ${tied.length} times with no later issue on any copy; quantity unresolved until the valid issue is chosen`,
-        });
+        if (pick && decision.candidateSet === candidateSet && versionsMatch) {
+          winner = pick;
+          why = `estimator selected this copy (${decision.actor ?? "unknown user"}, ${decision.at.slice(0, 10)}): ${decision.reason}`;
+          decisionState = { state: "applied", decision };
+        } else decisionState = { state: "stale", decision };
+      }
     }
+    if (!winner && identityKnown && !contradiction) {
+      const refs = new Set(
+        tied.map((x) => (x.fileHash ? `${x.fileHash}:${x.page}` : null)),
+      );
+      if (refs.size === 1 && !refs.has(null)) {
+        winner = tied.reduce((a, b) => (a.sheetId < b.sheetId ? a : b));
+        why = `${tied.length} copies of ${label} are the same source page (identical file content hash ${winner.fileHash?.slice(0, 12)}…, page ${winner.page}); counted once`;
+      }
+    }
+    if (winner) {
+      for (const x of list)
+        set(
+          x.sheetId,
+          x === winner ? "current" : "superseded",
+          x === winner ? why : `${label}: not counted — ${why}`,
+        );
+    } else {
+      const reason = !identityKnown
+        ? building === null && list.some((x) => x.identityVersion === null)
+          ? "read before building identity was captured; re-read the sheets or choose the valid copy"
+          : "building not read from the drawing-number cell, so the copies cannot be compared"
+        : contradiction
+          ? "issue evidence is contradictory"
+          : "no copy has validated later issue evidence";
+      const whyU = `${label} supplied ${list.length} times — ${reason}${decisionState?.state === "stale" ? "; the saved choice no longer matches these copies (evidence changed), choose again" : ""}. Quantity unresolved until the valid issue is chosen`;
+      for (const x of list)
+        set(
+          x.sheetId,
+          tied.includes(x) ? "unresolved" : "superseded",
+          tied.includes(x)
+            ? whyU
+            : `Superseded by a later validated issue of ${label}`,
+        );
+    }
+    groups.push({
+      issueKey,
+      building,
+      sheetLabel: label,
+      candidateSet,
+      status: winner ? "resolved" : "unresolved",
+      why: winner ? why : (bySheet.get(tied[0].sheetId)?.why ?? ""),
+      candidates: list.map((x) => {
+        const e = ev.get(x.sheetId);
+        return {
+          sheetId: x.sheetId,
+          fileHash: x.fileHash,
+          page: x.page,
+          status: bySheet.get(x.sheetId)?.status ?? "unresolved",
+          evidence: e ? issueEvidenceText(e) : "no issue evidence",
+        };
+      }),
+      decision: decisionState,
+    });
   }
-  return out;
+  return { bySheet, groups };
 }
 
-/**
- * Drops detections that would double-count, and says why.
- *
- *  - legend / schedule examples never count;
- *  - an enlarged detail repeats the plan it enlarges, so it never counts;
- *  - a riser/diagram count is used ONLY when no plan on any sheet shows that
- *    item (and is then flagged), because risers repeat plan equipment;
- *  - the same drawing sheet supplied twice (same normalised id, e.g. two
- *    copies in different PDFs) is counted once — the first page read wins.
- *
- * Legitimately repeated devices (two identical smoke detectors in two rooms)
- * are NOT merged: they arrive as separate groups or as a group qty > 1.
- */
+/** Legacy callers pass detections only: derive sheet info from them. */
+function sheetsFromDetections(detections: DetectionInput[]): SheetCopyInfo[] {
+  const m = new Map<number, SheetCopyInfo>();
+  for (const d of detections)
+    if (!m.has(d.sheetId))
+      m.set(d.sheetId, {
+        sheetId: d.sheetId,
+        sheetKey: d.sheetKey,
+        sheetLabel: d.sheetLabel,
+        building: d.building ?? null,
+        fileHash: d.fileHash ?? null,
+        page: d.page ?? null,
+        issueBlockText: d.issueBlockText ?? null,
+        revision: d.revision ?? null,
+        revisionDate: d.revisionDate ?? null,
+        identityVersion: d.identityVersion ?? null,
+      });
+  return [...m.values()];
+}
+
 export function decideDetections(
   detections: DetectionInput[],
+  opts: { sheets?: SheetCopyInfo[]; issueDecisions?: IssueDecision[] } = {},
 ): DetectionDecision[] {
   const planItems = new Set(
     detections
@@ -168,7 +325,10 @@ export function decideDetections(
       .map((d) => itemKey(d)),
   );
 
-  const copies = resolveSheetCopies(detections);
+  const copies = resolveSheetCopies(
+    opts.sheets ?? sheetsFromDetections(detections),
+    opts.issueDecisions,
+  ).bySheet;
 
   // Exact repeats of a group on one sheet (same symbol, region and count) are
   // suspicious — overlapping tiles produce exactly this — so they are flagged,
@@ -214,16 +374,21 @@ function isPlanSheet(kind: SheetKind): boolean {
   return kind === "plan";
 }
 
+/** Building-scoped item identity; unchanged for runs with no building. */
 function itemKey(d: {
   discipline: string;
   symbolKey: string;
   condition: string;
+  building?: string | null;
 }) {
-  return `${d.discipline}|${d.symbolKey}|${d.condition}`;
+  const k = `${d.discipline}|${d.symbolKey}|${d.condition}`;
+  return d.building ? `${d.building}|${k}` : k;
 }
 
 export type AggregatedRow = {
   rowKey: string;
+  /** Building of every contributing sheet; null = unknown. */
+  building: string | null;
   discipline: Discipline;
   symbolKey: string;
   condition: DeviceCondition;
@@ -310,6 +475,7 @@ export function aggregateDetections(
 
     rows.push({
       rowKey,
+      building: first.building ?? null,
       discipline: first.discipline,
       symbolKey: first.symbolKey,
       condition: first.condition,
@@ -503,4 +669,48 @@ export function round4(n: number): number {
 
 export function fmt(n: number): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+}
+
+/**
+ * Builds the persisted decision for choosing one candidate of an
+ * unresolved sheet group. Throws when the choice is not a candidate.
+ */
+export function makeIssueDecision(input: {
+  group: SheetCopyGroup;
+  sheets: SheetCopyInfo[];
+  sheetId: number;
+  reason: string;
+  actor: string | null;
+  at: Date;
+}): IssueDecision {
+  const reason = input.reason.trim().slice(0, 500);
+  if (!reason) throw new Error("Give a reason for choosing this copy.");
+  const pick = input.group.candidates.find((c) => c.sheetId === input.sheetId);
+  if (!pick || (input.group.status !== "unresolved" && !input.group.decision))
+    throw new Error("That copy is not one of the unresolved duplicates.");
+  if (!pick.fileHash || pick.page === null)
+    throw new Error("That copy has no source file identity to record.");
+  const info = (id: number) => input.sheets.find((x) => x.sheetId === id);
+  return {
+    id: `d${input.at.getTime()}`,
+    kind: "select_sheet_issue",
+    subject: input.group.issueKey,
+    choice: { fileSha: pick.fileHash, page: pick.page },
+    candidateSet: input.group.candidateSet,
+    building: input.group.building,
+    sheet: input.group.sheetLabel,
+    rejected: input.group.candidates
+      .filter((c) => c !== pick && c.fileHash)
+      .map((c) => ({ fileSha: c.fileHash as string, page: c.page ?? 0 })),
+    candidates: input.group.candidates
+      .filter((c) => c.fileHash)
+      .map((c) => ({
+        fileSha: c.fileHash as string,
+        page: c.page ?? 0,
+        version: info(c.sheetId)?.identityVersion ?? null,
+      })),
+    reason,
+    actor: input.actor,
+    at: input.at.toISOString(),
+  };
 }

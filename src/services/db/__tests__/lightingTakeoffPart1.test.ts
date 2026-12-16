@@ -211,6 +211,27 @@ describe("lighting takeoff service — Part 1", () => {
     });
     expect(f1Qty(after.result!)).toBe(1);
     expect(after.decisions).toHaveLength(1);
+    expect(decisions[0]).toMatchObject({
+      building: "AMS",
+      sheet: "AMS-E101",
+      choice: { fileSha: "a", page: 2 },
+      rejected: [{ fileSha: "b", page: 7 }],
+    });
+    expect(decisions[0].candidates).toHaveLength(2);
+
+    // A re-read candidate (new reader version) makes the choice stale.
+    const pg = db
+      .all(schema.lightingTakeoffPages)
+      .find((r) => r.fileSha === "b") as Record<string, string>;
+    pg.record = JSON.stringify({ ...JSON.parse(pg.record), version: 999 });
+    await buildAndStoreResult(10);
+    const stale = await svc.getLightingTakeoff({
+      data: { projectId: 1, takeoffId: 10 },
+    });
+    expect(f1Qty(stale.result!)).toBeNull();
+    expect(stale.result!.flags.some((f) => f.topic === "Stale decision")).toBe(
+      true,
+    );
   });
 
   it("refuses decisions and settings for another project's takeoff, and empty reasons", async () => {

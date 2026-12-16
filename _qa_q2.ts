@@ -1,0 +1,13 @@
+import { getDb } from "@/lib/db";
+import * as S from "@/server/db/schema";
+import { eq } from "drizzle-orm";
+import { estimateLinesFromBid, estimateSettingsFromBid } from "@/lib/takeoff/est/fromBid";
+import { summarizeEstimate } from "@/lib/takeoff/est/workbook";
+const db = await getDb();
+const [r] = await db.select().from(S.lightingTakeoffs).where(eq(S.lightingTakeoffs.id, 17));
+const res = JSON.parse(r.result!);
+for (const l of res.bid.lines) console.log(l.building, l.code, l.qty, l.materialRate, l.laborHours, l.rateSource?.slice(0,30), l.notes.filter((n: string)=>/NO RATE|quotation/i.test(n)).join("|").slice(0,120));
+const lines = estimateLinesFromBid(res.bid);
+for (const e of lines) console.log("EST", e.building, e.description.slice(0,40), e.qty, e.materialRate, e.hoursPerUnit, e.responsibility, e.status);
+const sum = summarizeEstimate(lines, estimateSettingsFromBid(res.bid, JSON.parse(r.settings), []));
+console.log(JSON.stringify(sum.rows), sum.pricedPortion, sum.missingInputs);

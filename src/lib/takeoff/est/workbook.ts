@@ -810,8 +810,19 @@ export function summarizeEstimate(
     ["subcontracts", st.subcontracts],
     ["bid security", st.bidSecurity],
   ];
-  const mat = get("TOTAL MATERIAL COST");
-  const lab = get("TOTAL LABOR COST");
+  // Known priced portion: the building sheets' per-line formulas
+  // (qty × (1+waste) × rate; qty × (1+waste) × hours × labor rate) over the
+  // base-scope lines that have every input, even when other lines do not.
+  let mat: number | null = null;
+  let lab: number | null = null;
+  for (const l of lines) {
+    if (l.scope !== "BASE" || l.qty === null) continue;
+    const q = l.qty * (1 + (l.waste ?? 0));
+    if (l.responsibility === "included" && l.materialRate !== null)
+      mat = (mat ?? 0) + q * l.materialRate;
+    if (l.hoursPerUnit !== null && st.laborRate.value !== null)
+      lab = (lab ?? 0) + q * l.hoursPerUnit * st.laborRate.value;
+  }
   return {
     rows,
     baseBid: get("BASE BID PRICE"),

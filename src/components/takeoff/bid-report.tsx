@@ -55,6 +55,65 @@ export function BidReport({ bid }: { bid: BidResult }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base font-medium">
+            Bid lines ({bid.lines.length})
+          </CardTitle>
+          <CardDescription>
+            One line per building and product definition. A blank quantity is
+            unresolved, not zero.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="max-h-96 overflow-y-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Trade</TableHead>
+                <TableHead>Building</TableHead>
+                <TableHead>Code</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Qty</TableHead>
+                <TableHead>Definition / rate</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {bid.lines.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell className="text-xs">
+                    {TRADE_LABEL[l.trade] ?? l.trade}
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    {l.building ?? "Unknown"}
+                  </TableCell>
+                  <TableCell className="text-xs">{l.code ?? "—"}</TableCell>
+                  <TableCell className="max-w-80 text-xs">
+                    {l.description}
+                  </TableCell>
+                  <TableCell className="text-right text-xs tabular-nums">
+                    {l.qty === null ? (
+                      <span className="text-destructive">Unresolved</span>
+                    ) : (
+                      l.qty
+                    )}
+                  </TableCell>
+                  <TableCell className="max-w-64 truncate text-xs text-muted-foreground">
+                    {[
+                      l.definition
+                        ? `${l.definition.sourceSheet}${l.definition.sourceIssue ? ` (${l.definition.sourceIssue})` : ""}`
+                        : null,
+                      l.rateSource,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-medium">
             Checks before delivery
           </CardTitle>
           <CardDescription>

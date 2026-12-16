@@ -81,6 +81,7 @@ import {
   reviewTakeoffRows,
   setTakeoffPricing,
 } from "@/services/db/takeoffService";
+import { SheetIssueChoices } from "./sheet-issue-choices";
 import { TakeoffRowPanel } from "./takeoff-row-panel";
 
 const UNCERTAIN: ReviewReason[] = [
@@ -337,6 +338,8 @@ export function TakeoffReview({
         )}
       </Card>
 
+      <SheetIssueChoices ws={ws} projectId={projectId} onSaved={invalidate} />
+
       {openIssues.length > 0 && (
         <Card>
           <CardHeader>
@@ -522,6 +525,7 @@ export function TakeoffReview({
                         <p className="truncate text-sm">{r.description}</p>
                         <p className="truncate text-xs text-muted-foreground">
                           {[
+                            r.building ? `Building ${r.building}` : null,
                             r.dwg,
                             r.qtyBasis,
                             reasons.length

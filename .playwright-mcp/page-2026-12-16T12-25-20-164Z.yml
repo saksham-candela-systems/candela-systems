@@ -1,0 +1,219 @@
+- generic [ref=f2e1]:
+  - generic [ref=f2e2]:
+    - generic [ref=f2e6]:
+      - list [ref=f2e8]:
+        - listitem [ref=f2e9]:
+          - button [ref=f2e10]
+      - generic [ref=f2e15]:
+        - generic [ref=f2e16]:
+          - generic: Navigation
+          - list [ref=f2e18]:
+            - listitem [ref=f2e19]:
+              - link [ref=f2e521] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f2e122]:
+              - link [ref=f2e522] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f2e31]:
+              - link [ref=f2e523] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f2e36]:
+              - link [ref=f2e524] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f2e42]:
+              - link [ref=f2e525] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f2e46]:
+              - link [ref=f2e526] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f2e51]:
+              - link [ref=f2e527] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f2e57]:
+              - link [ref=f2e528] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f2e62]:
+              - link [ref=f2e529] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f2e68]:
+          - generic: Tools
+          - list [ref=f2e70]:
+            - listitem [ref=f2e71]:
+              - link [ref=f2e530] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f2e80]:
+              - link [ref=f2e531] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f2e86]:
+              - link [ref=f2e532] [cursor=pointer]:
+                - /url: /rate-catalogue
+      - button [ref=f2e533]:
+        - generic [ref=f2e94]: U
+    - main [ref=f2e96]:
+      - generic [ref=f2e97]:
+        - generic [ref=f2e98]:
+          - generic [ref=f2e99]:
+            - button [ref=f2e534]:
+              - generic [ref=f2e101]: Toggle Sidebar
+            - separator [ref=f2e102]
+            - navigation [ref=f2e535]:
+              - list [ref=f2e104]:
+                - listitem [ref=f2e105]:
+                  - generic [ref=f2e106]: Candela Systems
+                - listitem [ref=f2e107]
+                - listitem [ref=f2e110]:
+                  - link [disabled] [ref=f2e536]: Drawing Takeoff
+          - textbox [ref=f2e537]:
+            - /placeholder: Search projects…
+        - main [ref=f2e114]:
+          - generic [ref=f2e116]:
+            - generic [ref=f2e117]:
+              - link [ref=f2e538] [cursor=pointer]:
+                - /url: /quote/21
+                - text: Back to quote
+              - heading [level=1] [ref=f2e539]: Drawing Takeoff
+              - button [ref=f2e540]: All takeoffs
+            - generic [ref=f2e128]:
+              - generic [ref=f2e130]:
+                - generic [ref=f2e131]:
+                  - generic [ref=f2e132]: "Bid takeoff #17"
+                  - generic [ref=f2e133]: Started 12/16/2026, 12:24:12 PM · 0 files
+                - generic [ref=f2e134]: Ready
+                - generic [ref=f2e135]:
+                  - generic [ref=f2e136]: 2 blocking
+                  - generic [ref=f2e137]: 1 to review
+                - generic [ref=f2e138]:
+                  - button [ref=f2e541]: Rebuild
+                  - link [ref=f2e542] [cursor=pointer]:
+                    - /url: /api/lighting-export/17
+                    - text: Export Excel
+              - generic [ref=f2e141]:
+                - generic [ref=f2e142]:
+                  - generic [ref=f2e143]:
+                    - generic [ref=f2e144]: Project details read from the drawings
+                    - generic [ref=f2e145]: Filled into the project wherever it said "To be confirmed". Anything not found stays that way — check and complete it.
+                  - link [ref=f2e543] [cursor=pointer]:
+                    - /url: /new-quote?project=21
+                    - text: Check project details
+                - generic [ref=f2e147]:
+                  - generic [ref=f2e148]:
+                    - generic [ref=f2e149]: Project
+                    - generic [ref=f2e150]: QA Part 1B synthetic (delete me)
+                  - generic [ref=f2e151]:
+                    - generic [ref=f2e152]: Owner / customer
+                    - generic [ref=f2e153]: Not found
+                  - generic [ref=f2e154]:
+                    - generic [ref=f2e155]: Address
+                    - generic [ref=f2e156]: Not found
+                  - generic [ref=f2e157]:
+                    - generic [ref=f2e158]: City
+                    - generic [ref=f2e159]: Not found
+                  - generic [ref=f2e160]:
+                    - generic [ref=f2e161]: Architect
+                    - generic [ref=f2e162]: Not found
+                  - generic [ref=f2e163]:
+                    - generic [ref=f2e164]: Bid date
+                    - generic [ref=f2e165]: Not found
+              - generic [ref=f2e166]:
+                - tablist [ref=f2e167]:
+                  - tab [ref=f2e544]: Bid takeoff
+                  - tab [ref=f2e545]: Lighting estimate
+                  - tab [ref=f2e546]: Fixture schedule count
+                  - tab [ref=f2e547]: Review (5)
+                  - tab [ref=f2e548]: Files
+                  - tab [selected] [ref=f2e549]: Sheets
+                  - tab [ref=f2e550]: Rates & markups
+                - tabpanel [ref=f2e551]:
+                  - table [ref=f2e444]:
+                    - rowgroup [ref=f2e445]:
+                      - row [ref=f2e552]:
+                        - columnheader [ref=f2e553]: Sheet
+                        - columnheader [ref=f2e554]: Title
+                        - columnheader [ref=f2e555]: Kind
+                        - columnheader [ref=f2e556]: Issue
+                        - columnheader [ref=f2e557]: File / page
+                        - columnheader [ref=f2e558]: Status
+                    - rowgroup [ref=f2e453]:
+                      - row [ref=f2e559]:
+                        - cell [ref=f2e560]: AMS-E001
+                        - cell [ref=f2e561]: ELECTRICAL LEGEND AND SYMBOLS
+                        - cell [ref=f2e562]: legend
+                        - cell [ref=f2e563]: Base set
+                        - cell [ref=f2e564]:
+                          - text: qa-ams.pdf p.3
+                          - generic [ref=f2e460]: only page for this building and sheet
+                        - cell [ref=f2e565]:
+                          - generic [ref=f2e462]: Current
+                      - row [ref=f2e566]:
+                        - cell [ref=f2e567]: AMS-E002
+                        - cell [ref=f2e568]: LIGHTING FIXTURE SCHEDULE
+                        - cell [ref=f2e569]: fixture schedule
+                        - cell [ref=f2e570]: Base set
+                        - cell [ref=f2e571]:
+                          - text: qa-ams.pdf p.1
+                          - generic [ref=f2e469]: only page for this building and sheet
+                        - cell [ref=f2e572]:
+                          - generic [ref=f2e471]: Current
+                      - row [ref=f2e573]:
+                        - cell [ref=f2e574]: AMS-E101
+                        - cell [ref=f2e575]: LIGHTING PLAN
+                        - cell [ref=f2e576]: lighting plan
+                        - cell [ref=f2e577]: Base set
+                        - cell [ref=f2e578]:
+                          - text: qa-ams.pdf p.2
+                          - generic [ref=f2e478]: duplicate without later issue — choose the valid copy
+                        - cell [ref=f2e579]:
+                          - generic [ref=f2e480]:
+                            - generic [ref=f2e481]: Unresolved
+                            - button [ref=f2e580]: Use this copy
+                      - row [ref=f2e581]:
+                        - cell [ref=f2e582]: AMS-E101
+                        - cell [ref=f2e583]: LIGHTING PLAN
+                        - cell [ref=f2e584]: lighting plan
+                        - cell [ref=f2e585]: Base set
+                        - cell [ref=f2e586]:
+                          - text: qa-ams-copy.pdf p.7
+                          - generic [ref=f2e489]: duplicate without later issue — choose the valid copy
+                        - cell [ref=f2e587]:
+                          - generic [ref=f2e491]:
+                            - generic [ref=f2e492]: Unresolved
+                            - button [ref=f2e588]: Use this copy
+                      - row [ref=f2e589]:
+                        - cell [ref=f2e590]: CRES-E001
+                        - cell [ref=f2e591]: ELECTRICAL LEGEND AND SYMBOLS
+                        - cell [ref=f2e592]: legend
+                        - cell [ref=f2e593]: Base set
+                        - cell [ref=f2e594]:
+                          - text: qa-cres.pdf p.3
+                          - generic [ref=f2e500]: only page for this building and sheet
+                        - cell [ref=f2e595]:
+                          - generic [ref=f2e502]: Current
+                      - row [ref=f2e596]:
+                        - cell [ref=f2e597]: CRES-E002
+                        - cell [ref=f2e598]: LIGHTING FIXTURE SCHEDULE
+                        - cell [ref=f2e599]: fixture schedule
+                        - cell [ref=f2e600]: Base set
+                        - cell [ref=f2e601]:
+                          - text: qa-cres.pdf p.1
+                          - generic [ref=f2e509]: only page for this building and sheet
+                        - cell [ref=f2e602]:
+                          - generic [ref=f2e511]: Current
+                      - row [ref=f2e603]:
+                        - cell [ref=f2e604]: CRES-E101
+                        - cell [ref=f2e605]: LIGHTING PLAN
+                        - cell [ref=f2e606]: lighting plan
+                        - cell [ref=f2e607]: Base set
+                        - cell [ref=f2e608]:
+                          - text: qa-cres.pdf p.2
+                          - generic [ref=f2e518]: only page for this building and sheet
+                        - cell [ref=f2e609]:
+                          - generic [ref=f2e520]: Current
+  - region "Notifications alt+T"
+  - dialog [ref=f2e613]:
+    - heading "Use qa-ams-copy.pdf p.7 for AMS-E101?" [level=2] [ref=f2e615]
+    - group [ref=f2e616]:
+      - generic [ref=f2e617]: Reason
+      - textbox "Reason" [active] [ref=f2e618]:
+        - /placeholder: "e.g. Confirmed with architect: Addendum 2 copy is current"
+    - button "Save choice and recalculate" [disabled]
+    - button "Close" [ref=f2e619]

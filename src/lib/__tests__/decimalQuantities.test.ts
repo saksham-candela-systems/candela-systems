@@ -28,6 +28,7 @@ function drawing(over: Partial<TakeoffRow> = {}): TakeoffRow {
     id: "test-sd",
     runId: 3,
     rowKey: "fire_alarm|SD|new",
+    building: null,
     tab: "fire_alarm",
     sortOrder: 0,
     csi: null,

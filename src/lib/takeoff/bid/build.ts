@@ -406,7 +406,12 @@ export function allowancesOf(pages: PageRecord[]): (Alternate & {
 // ─── items per trade ───────────────────────────────────────────────────────
 
 type CodeInfo = {
+  /** Definition scope + code: "AMS:E|D1". */
+  key: string;
   code: string;
+  /** Legend family the definition applies to ("AMS:E"). */
+  family: string;
+  building: string | null;
   descriptions: string[];
   /** Legend condition per description ("new", "existing", "demolish"). */
   descConditions: string[];
@@ -427,6 +432,16 @@ export function familyOf(sheet: string): string {
 const NOT_CODES_EXTRA = new Set(["GENERAL", "APRON", "CATWALK"]);
 const NOT_AN_ITEM =
   /\bNOTE\b|SUBSCRIPT|INDICATES ZONE|INDIVIDUALLY|^SCHEDULE$|^LIGHTING FIXTURE$/i;
+
+/** "AMS:E|D1" → "D1 (AMS)"; unscoped → "D1". */
+function scopeLabel(defKey: string): string {
+  const [fam, code] = [
+    defKey.slice(0, defKey.indexOf("|")),
+    defKey.slice(defKey.indexOf("|") + 1),
+  ];
+  const b = fam.slice(0, fam.indexOf(":"));
+  return b ? `${code} (${b})` : code;
+}
 
 function pickDescription(c: CodeInfo, scope: ItemScope): string {
   const want =
@@ -475,8 +490,11 @@ function readTrade(
     expandItems(pageOf(pages, s)?.textItems);
 
   // 1) Legends and schedules.
+  // Keyed by legend scope + code: AMS D1 and CRES D1 are different products.
   const codes = new Map<string, CodeInfo>();
   const addDef = (code: string, desc: string, sheet: string, cond: string) => {
+    const family = familyOf(sheet);
+    const key = `${family}|${code}`;
     if (exclude.has(code)) return;
     const d = desc.replace(/\s+/g, " ").trim();
     if (NOT_AN_ITEM.test(d) || /XXX/.test(code) || NOT_CODES_EXTRA.has(code))
@@ -486,23 +504,26 @@ function readTrade(
       referenceOnly.add(`${code} (${d})`);
       return;
     }
-    let c = codes.get(code);
+    let c = codes.get(key);
     if (!c) {
       c = {
+        key,
         code,
+        family,
+        building: family.slice(0, family.indexOf(":")) || null,
         descriptions: [],
         descConditions: [],
         defSheets: new Set(),
         families: new Set(),
       };
-      codes.set(code, c);
+      codes.set(key, c);
     }
     if (!c.descriptions.some((x) => x.toUpperCase() === d.toUpperCase())) {
       c.descriptions.push(d);
       c.descConditions.push(cond);
     }
     c.defSheets.add(sheet);
-    c.families.add(familyOf(sheet));
+    c.families.add(family);
   };
   const defSheets = mine.filter(
     (s) =>
@@ -542,28 +563,24 @@ function readTrade(
       );
   }
 
-  // Numbered devices (schedule rows "103 | BP2E").
-  // Same code defined differently in two buildings is not one product.
-  const buildingOfDef = new Map(
-    defSheets.map((s) => [s.sheet, s.building ?? null]),
-  );
-  for (const c of codes.values()) {
-    const bs = new Set(
-      [...c.defSheets].map((x) => buildingOfDef.get(x) ?? null),
+  /** Two meanings for one code in the SAME legend scope and condition. */
+  const conflicting = (c: CodeInfo) =>
+    new Set(c.descConditions).size < c.descConditions.length;
+  const codesIn = (fam: string) =>
+    new Set(
+      [...codes.values()].filter((c) => c.family === fam).map((c) => c.code),
     );
-    if (bs.size > 1 && c.descriptions.length > 1)
-      openItems.push(
-        `${trade.tab}: symbol ${c.code} is defined differently on ${[...c.defSheets].join(", ")} (${c.descriptions.join(" / ")}). Counts are per sheet; confirm the product for each building before pricing.`,
-      );
-  }
   // Keyed by building: AMS device 103 and CRES device 103 are different devices.
   const deviceType = new Map<string, string>();
   const devKey = (b: string | null | undefined, no: string) =>
     `${b ?? ""}#${no}`;
   for (const s of defSheets)
-    for (const d of numberedDevicesOn(itemsOf(s), new Set(codes.keys())))
+    for (const d of numberedDevicesOn(itemsOf(s), codesIn(familyOf(s.sheet))))
       if (!deviceType.has(devKey(s.building, d.no)))
-        deviceType.set(devKey(s.building, d.no), d.type);
+        deviceType.set(
+          devKey(s.building, d.no),
+          `${familyOf(s.sheet)}|${d.type}`,
+        );
   const anyBuildingDevices = [...deviceType.keys()].some(
     (k) => !k.startsWith("#"),
   );
@@ -596,17 +613,17 @@ function readTrade(
       /LIGHTING PLAN/i.test(title ?? "") && !/POWER|SYSTEMS/i.test(title ?? "");
     return new Set(
       [...codes.values()]
-        .filter((c) => !numberedTypes.has(c.code) && c.families.has(fam))
+        .filter((c) => !numberedTypes.has(c.key) && c.family === fam)
         // Lone letters on lighting plans are switch legs and grid marks.
         .filter((c) => !(lightingOnly && /^[A-Z]$/.test(c.code)))
         .map((c) => c.code),
     );
   };
   const skippedLetters = new Set<string>();
-  type Key = string; // code|scope
+  type Key = string; // family|code|scope
   const per = new Map<Key, Record<string, number | null>>();
-  const bump = (code: string, scope: ItemScope, sheet: string, n = 1) => {
-    const k = `${code}|${scope}`;
+  const bump = (defKey: string, scope: ItemScope, sheet: string, n = 1) => {
+    const k = `${defKey}|${scope}`;
     const r = per.get(k) ?? {};
     r[sheet] = (r[sheet] ?? 0) + n;
     per.set(k, r);
@@ -622,10 +639,12 @@ function readTrade(
       openItems.push(
         `${trade.tab}: ${s.sheet} (${s.fileName} p.${s.page}) has no text layer; its items were not counted.`,
       );
-      for (const k of per.keys()) per.get(k)![s.sheet] = null;
+      for (const k of per.keys())
+        if (k.startsWith(`${familyOf(s.sheet)}|`)) per.get(k)![s.sheet] = null;
       continue;
     }
     const items = itemsOf(s);
+    const fam = familyOf(s.sheet);
     const removal = isRemovalSheet(s.sheet, s.title);
     // Numbered devices: each number counted once, on the first plan it is on.
     for (const no of drawnDeviceNumbers(
@@ -643,11 +662,7 @@ function readTrade(
     }
     const countable = countableFor(s.sheet, s.title);
     for (const c of codes.values())
-      if (
-        /^[A-Z]$/.test(c.code) &&
-        c.families.has(familyOf(s.sheet)) &&
-        !countable.has(c.code)
-      )
+      if (/^[A-Z]$/.test(c.code) && c.family === fam && !countable.has(c.code))
         skippedLetters.add(`${c.code} on ${s.sheet}`);
     const { hits, loose } = drawnHits(
       items,
@@ -658,7 +673,7 @@ function readTrade(
     if (removal)
       for (const m of loose)
         bump(
-          m.code === "EXR" ? "?EXR" : "?ERL",
+          `${fam}|${m.code === "EXR" ? "?EXR" : "?ERL"}`,
           m.code === "EXR" ? "remain" : "relocate",
           s.sheet,
         );
@@ -672,23 +687,25 @@ function readTrade(
             : c === "relocate" || c === "reinstall"
               ? "relocate"
               : "remove";
-        if (scope === "remain") remainOnRemoval.add(h.code);
+        if (scope === "remain") remainOnRemoval.add(`${fam}|${h.code}`);
       } else if (c === "remain") {
         scope = "remain";
       } else if (c === "relocate" || c === "reinstall") {
         relocateSkippedNew.set(
-          h.code,
-          (relocateSkippedNew.get(h.code) ?? 0) + 1,
+          `${fam}|${h.code}`,
+          (relocateSkippedNew.get(`${fam}|${h.code}`) ?? 0) + 1,
         );
         continue;
       } else scope = "new";
-      bump(h.code, scope, s.sheet);
+      bump(`${fam}|${h.code}`, scope, s.sheet);
     }
   }
   // Existing-to-remain shown on both removal and new plans: keep the removal count.
   for (const [k, r] of per) {
-    const [code, scope] = k.split("|");
-    if (scope !== "remain" || !remainOnRemoval.has(code)) continue;
+    const cut = k.lastIndexOf("|");
+    const defKey = k.slice(0, cut);
+    const scope = k.slice(cut + 1);
+    if (scope !== "remain" || !remainOnRemoval.has(defKey)) continue;
     for (const sh of Object.keys(r))
       if (!isRemovalSheet(sh, mine.find((x) => x.sheet === sh)?.title ?? null))
         delete r[sh];
@@ -705,9 +722,9 @@ function readTrade(
     openItems.push(
       `${trade.tab}: device numbers shown on more than one sheet were counted once — ${repeatNumbers.slice(0, 12).join("; ")}${repeatNumbers.length > 12 ? " …" : ""}.`,
     );
-  for (const [code, n] of relocateSkippedNew)
+  for (const [defKey, n] of relocateSkippedNew)
     openItems.push(
-      `${trade.tab}: ${n} "${code}" with ERL on new-work plans not added again (relocations are counted on the removal plans).`,
+      `${trade.tab}: ${n} "${scopeLabel(defKey)}" with ERL on new-work plans not added again (relocations are counted on the removal plans).`,
     );
 
   // 3) Schedule-only items without tags (e.g. drapery schedule rows).
@@ -734,15 +751,17 @@ function readTrade(
 
   // 4) Lines.
   const lines: BidLine[] = [];
-  const allCodes = [...codes.values()].sort((a, b) =>
-    a.code.localeCompare(b.code, "en", { numeric: true }),
+  const allCodes = [...codes.values()].sort(
+    (a, b) =>
+      a.code.localeCompare(b.code, "en", { numeric: true }) ||
+      a.family.localeCompare(b.family),
   );
   for (const c of allCodes) {
     const scopes = (
       ["remove", "relocate", "new", "remain"] as ItemScope[]
-    ).filter((sc) => per.has(`${c.code}|${sc}`));
-    const sched = numberedTypes.has(c.code)
-      ? (schedCount.get(c.code) ?? 0)
+    ).filter((sc) => per.has(`${c.key}|${sc}`));
+    const sched = numberedTypes.has(c.key)
+      ? (schedCount.get(c.key) ?? 0)
       : null;
     if (!scopes.length) {
       if (sched)
@@ -751,28 +770,36 @@ function readTrade(
         const base = c.code.replace(/-\d$/, "");
         if (
           base !== c.code &&
-          [...per.keys()].some((k) => k.startsWith(`${base}|`))
+          [...per.keys()].some((k) => k.startsWith(`${c.family}|${base}|`))
         )
           continue; // counted under the printed base code
         openItems.push(
-          `${trade.tab}: "${c.code}" (${c.descriptions[0]}) is defined on ${[...c.defSheets].join(", ")} but was not found as text on any plan. Not taken off — confirm it is not drawn.`,
+          `${trade.tab}: "${scopeLabel(c.key)}" (${c.descriptions[0]}) is defined on ${[...c.defSheets].join(", ")} but was not found as text on any plan. Not taken off — confirm it is not drawn.`,
         );
         continue;
       }
     }
     for (const scope of scopes) {
-      const perSheet = per.get(`${c.code}|${scope}`) ?? {};
-      const drawn = Object.keys(perSheet).length ? sumPerSheet(perSheet) : null;
+      const perSheet = per.get(`${c.key}|${scope}`) ?? {};
+      const unresolvedDef = conflicting(c);
+      const counted = Object.keys(perSheet).length
+        ? sumPerSheet(perSheet)
+        : null;
+      const drawn = unresolvedDef ? null : counted;
       const main = titleCase(cleanWhat(pickDescription(c, scope)));
       const desc = describe(scope, `${main} (${c.code})`);
       const csi = csiFor(trade, `${c.descriptions.join(" ")}`, scope, specs);
       const notes: string[] = [];
       if (Object.keys(perSheet).length)
         notes.push(`Per sheet: ${perSheetText(perSheet)}.`);
-      if (c.descriptions.length > 1)
+      if (unresolvedDef) {
         notes.push(
-          `Legend gives ${c.descriptions.length} meanings for "${c.code}": ${c.descriptions.map(titleCase).join(" / ")}. The text count cannot tell them apart — split by eye.`,
+          `Definition unresolved: ${[...c.defSheets].join(", ")} give${c.defSheets.size > 1 ? "" : "s"} ${c.descriptions.length} meanings for "${c.code}" in the same legend scope (${c.descriptions.map(titleCase).join(" / ")}). Known count ${counted ?? "?"} is kept but not confirmed or priced — confirm which product applies.`,
         );
+        openItems.push(
+          `${trade.tab}: "${scopeLabel(c.key)}" has conflicting definitions on ${[...c.defSheets].join(", ")}; its quantity is unresolved until the product is confirmed.`,
+        );
+      }
       if (/^\$?[A-Z]$/.test(c.code))
         notes.push(
           `Single-letter symbol "${c.code}" — the count may include grid or room letters. Verify on the drawings.`,
@@ -800,8 +827,11 @@ function readTrade(
         notes.push(
           "Marked ERL (relocate: disconnect, remove, reinstall and reconnect) per the legend.",
         );
+      const defIssue = current.find((x) => c.defSheets.has(x.sheet));
       lines.push({
-        id: `${trade.key}:${c.code}:${scope}`,
+        id: c.building
+          ? `${trade.key}:${c.building}:${c.code}:${scope}`
+          : `${trade.key}:${c.code}:${scope}`,
         trade: trade.key,
         csi: csi.number,
         csiTitle: csi.title,
@@ -812,6 +842,20 @@ function readTrade(
         unit: "EA",
         perSheet,
         qty: Object.keys(perSheet).length ? drawn : null,
+        building: c.building,
+        definition: unresolvedDef
+          ? null
+          : {
+              key: `${trade.key}|${c.family}|${c.code}|${defIssue?.issue ?? ""}`,
+              building: c.building,
+              tag: c.code,
+              description: pickDescription(c, scope),
+              manufacturer: null,
+              model: null,
+              sourceSheet: [...c.defSheets].join(", "),
+              sourceIssue: defIssue?.issue ?? "",
+              emergency: false,
+            },
         dwg: Object.keys(perSheet).length
           ? Object.keys(perSheet).sort(compareSheets).join(", ")
           : [...c.defSheets].join(", "),
@@ -830,13 +874,19 @@ function readTrade(
       });
     }
   }
-  for (const marker of ["?ERL", "?EXR"]) {
-    const scope: ItemScope = marker === "?EXR" ? "remain" : "relocate";
-    const perSheet = per.get(`${marker}|${scope}`);
-    if (!perSheet) continue;
+  for (const [k, perSheet] of per) {
+    const m = /^(.*)\|(\?ERL|\?EXR)\|(relocate|remain)$/.exec(k);
+    if (!m) continue;
+    const fam = m[1];
+    const marker = m[2];
+    const scope = m[3] as ItemScope;
+    const building = fam.slice(0, fam.indexOf(":")) || null;
     const csi = csiFor(trade, "", scope, specs);
     lines.push({
-      id: `${trade.key}:${marker}`,
+      id: building
+        ? `${trade.key}:${building}:${marker}`
+        : `${trade.key}:${marker}`,
+      building,
       trade: trade.key,
       csi: csi.number,
       csiTitle: csi.title,

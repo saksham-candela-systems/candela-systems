@@ -3,7 +3,11 @@
  * addendum supersession, fixture type table, count groups with evidence,
  * cross-checks, and the estimate line items. Pure and deterministic.
  */
-import { issuesFromText, latestIssue } from "../est/identity";
+import {
+  compareIssueEvidence,
+  type IssueEvidence,
+  validateIssueEvidence,
+} from "../issueEvidence";
 import {
   distance,
   inside,
@@ -47,28 +51,42 @@ export function compareSheets(a: string, b: string): number {
   return a.localeCompare(b, "en", { numeric: true });
 }
 
-type RevisionEvidence = { addendumFile: number; lastIssue: string };
+type RevisionEvidence = { isAddendum: boolean; issue: IssueEvidence };
 
-/** Addendum file number and the latest dated entry of the page's issue table. */
+/**
+ * Document type (addendum vs base set) and the page's own validated issue
+ * table. Addendum NUMBERS (often read from the file name) never order pages.
+ */
 export function revisionEvidence(p: PageRecord): RevisionEvidence {
-  const last = latestIssue(issuesFromText(p.titleBlock ?? ""));
   return {
-    addendumFile: p.fileKind === "addendum" ? 1000 + (p.addendumNo ?? 0) : 0,
-    lastIssue: last ? `${last.date} ${last.label}` : "",
+    isAddendum: p.fileKind === "addendum",
+    issue: validateIssueEvidence({ blockText: p.titleBlock ?? "" }),
   };
 }
 
-function compareEvidence(a: RevisionEvidence, b: RevisionEvidence): number {
-  return (
-    a.addendumFile - b.addendumFile ||
-    a.lastIssue.slice(0, 10).localeCompare(b.lastIssue.slice(0, 10))
-  );
+/**
+ * true = `a` is a later issue than `b`; false = not later; null = the two
+ * contradict (valid issue tables against document type, or date vs sequence).
+ */
+function laterThan(a: RevisionEvidence, b: RevisionEvidence): boolean | null {
+  if (a.issue.status === "valid" && b.issue.status === "valid") {
+    const c = compareIssueEvidence(a.issue, b.issue);
+    if (c === null) return null;
+    if (c !== 0 && a.isAddendum !== b.isAddendum && c > 0 !== a.isAddendum)
+      return null;
+    if (c !== 0) return c > 0;
+  }
+  if (a.issue.status === "conflict" || b.issue.status === "conflict")
+    return null;
+  return a.isAddendum && !b.isAddendum;
 }
 
 function evidenceText(e: RevisionEvidence): string {
   return [
-    e.addendumFile ? `addendum file ${e.addendumFile - 1000}` : "base file",
-    e.lastIssue ? `issue table ${e.lastIssue}` : "no issue table read",
+    e.isAddendum ? "addendum file" : "base file",
+    e.issue.status === "valid"
+      ? `issue table ${e.issue.latest.date} ${e.issue.latest.label}`
+      : `issue table ${e.issue.status} (${e.issue.why})`,
   ].join(", ");
 }
 
@@ -118,6 +136,7 @@ export function indexSheets(
     by.set(key, [...(by.get(key) ?? []), p]);
   }
   const out: SheetIssue[] = [];
+  const anyBuilding = pages.some((p) => !!p.building);
   for (const [key, list] of by) {
     const code = key.slice(key.indexOf("|") + 1);
     const building = list[0].building ?? null;
@@ -125,13 +144,27 @@ export function indexSheets(
     const sheet = building ? `${building}-${code}` : code;
     const evidence = list.map((p) => ({ p, ev: revisionEvidence(p) }));
     evidence.sort(
-      (a, b) =>
-        compareEvidence(a.ev, b.ev) ||
-        a.p.fileName.localeCompare(b.p.fileName) ||
-        a.p.page - b.p.page,
+      (a, b) => a.p.fileSha.localeCompare(b.p.fileSha) || a.p.page - b.p.page,
     );
-    const top = evidence[evidence.length - 1];
-    const tied = evidence.filter((e) => compareEvidence(e.ev, top.ev) === 0);
+    // Identity is established when the building is read, or when no page
+    // of the package names a building (a single-building set).
+    const identityKnown = building !== null || !anyBuilding;
+    let contradiction = false;
+    const beaten = new Set<(typeof evidence)[number]>();
+    if (identityKnown)
+      for (const a of evidence)
+        for (const b of evidence) {
+          if (a === b) continue;
+          const l = laterThan(a.ev, b.ev);
+          if (l === null) contradiction = true;
+          else if (l) beaten.add(b);
+        }
+    const unbeaten =
+      identityKnown && !contradiction
+        ? evidence.filter((e) => !beaten.has(e))
+        : evidence;
+    const top = unbeaten[unbeaten.length - 1] ?? evidence[evidence.length - 1];
+    const tied = unbeaten.length ? unbeaten : evidence;
     const candidateSet =
       tied.length > 1 ? candidateSetOf(tied.map((e) => e.p)) : undefined;
     const toIssue = (
@@ -169,7 +202,13 @@ export function indexSheets(
             e.p.fileSha === decision.choice.fileSha &&
             e.p.page === decision.choice.page,
         );
-        if (pick && decision.candidateSet === candidateSet) {
+        const versionsMatch = (decision.candidates ?? []).every((c) => {
+          const now = tied.find(
+            (e) => e.p.fileSha === c.fileSha && e.p.page === c.page,
+          );
+          return !!now && (c.version ?? null) === (now.p.version ?? null);
+        });
+        if (pick && decision.candidateSet === candidateSet && versionsMatch) {
           chosen = pick.p;
           chosenWhy = `estimator selected this issue (${decision.actor ?? "unknown user"}, ${decision.at.slice(0, 10)}): ${decision.reason}`;
           decisionLog?.applied.push(decision);
@@ -186,7 +225,7 @@ export function indexSheets(
           });
         }
       }
-      if (!chosen) {
+      if (!chosen && identityKnown && !contradiction) {
         const fps = tied.map((e) => contentFingerprint(e.p));
         if (fps[0] && fps.every((f) => f === fps[0])) {
           chosen = tied[0].p;
@@ -199,7 +238,7 @@ export function indexSheets(
           id: `dup-sheet-${key}`,
           severity: "blocker",
           topic: "Duplicate sheet",
-          message: `${label} appears ${tied.length} times with no later issue on any of them (${tied.map((e) => `${e.p.fileName} p.${e.p.page}`).join(", ")}). Its quantities are unresolved, not counted, until you choose the valid issue.`,
+          message: `${label} appears ${tied.length} times ${!identityKnown ? "but its building was not read, so the copies cannot be compared" : contradiction ? "with contradictory issue evidence (issue dates, sequence numbers or document type disagree)" : "with no validated later issue on any of them"} (${tied.map((e) => `${e.p.fileName} p.${e.p.page}`).join(", ")}). Its quantities are unresolved, not counted, until you choose the valid issue.`,
           sheet,
           fileName: top.p.fileName,
           page: top.p.page,

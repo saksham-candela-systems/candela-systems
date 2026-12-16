@@ -112,10 +112,24 @@ describe("count aggregation and duplicate prevention", () => {
     expect(nac?.reasons).toContain("possible_duplicate");
   });
 
-  it("counts the same drawing sheet supplied twice only once", () => {
+  it("counts the same source page supplied twice only once", () => {
     const ds = [
-      det({ id: "a", qty: 4, sheetId: 1 }),
-      det({ id: "b", qty: 4, sheetId: 7 }), // same sheetKey E201 in a second file
+      det({
+        id: "a",
+        qty: 4,
+        sheetId: 1,
+        fileHash: "f",
+        page: 2,
+        identityVersion: 1,
+      }),
+      det({
+        id: "b",
+        qty: 4,
+        sheetId: 7,
+        fileHash: "f",
+        page: 2,
+        identityVersion: 1,
+      }),
     ];
     expect(aggregateDetections(ds, decideDetections(ds))[0].qty).toBe(4);
   });
@@ -267,27 +281,21 @@ describe("general pipeline: repeated sheet copies (Part 1 §3)", () => {
     expect(row.calcText).toMatch(/unresolved duplicate/);
   });
 
-  it("a later issue date wins regardless of page order", () => {
+  it("a model-reported date alone (no issue-block text) cannot supersede", () => {
     const ds = [
       det({ id: "new", sheetId: 1, qty: 4, revisionDate: "2026-03-01" }),
       det({ id: "old", sheetId: 2, qty: 9, revisionDate: "2025-11-01" }),
     ];
-    const dec = decideDetections(ds);
-    const [row] = aggregateDetections(ds, dec);
-    expect(row.qty).toBe(4);
-    expect(dec.find((d) => d.id === "old")?.excludedReason).toMatch(
-      /Superseded/,
-    );
+    const [row] = aggregateDetections(ds, decideDetections(ds));
+    expect(row.qty).toBeNull();
   });
 
-  it("identical tied copies are reconciled once with evidence", () => {
+  it("equal counts on different source pages are not proof of a duplicate", () => {
     const ds = [
-      det({ id: "a", sheetId: 1, qty: 3 }),
-      det({ id: "b", sheetId: 2, qty: 3 }),
+      det({ id: "a", sheetId: 1, qty: 3, fileHash: "x", identityVersion: 1 }),
+      det({ id: "b", sheetId: 2, qty: 3, fileHash: "y", identityVersion: 1 }),
     ];
-    const dec = decideDetections(ds);
-    const [row] = aggregateDetections(ds, dec);
-    expect(row.qty).toBe(3);
-    expect(dec.find((d) => d.id === "b")?.excludedReason).toMatch(/identical/);
+    const [row] = aggregateDetections(ds, decideDetections(ds));
+    expect(row.qty).toBeNull();
   });
 });

@@ -79,10 +79,21 @@ import {
   CONDITION_LABEL,
   type CountGroup,
   type LightingLine,
-  type LightingSettings,
 } from "@/lib/takeoff/lighting/types";
 import { computeStack } from "@/lib/takeoff/lighting/workbook";
 import {
+  describeSource,
+  PERCENT_KEYS,
+  percentFromInput,
+  percentToInput,
+  type ProfitPolicy,
+  SETTING_KEYS,
+  SETTING_LABEL,
+  type SettingKey,
+  toLightingSettings,
+} from "@/lib/takeoff/est/settingsContract";
+import {
+  decideSheetIssue,
   rebuildLightingTakeoff,
   updateLightingSettings,
   type LightingTakeoffView as View,
@@ -252,6 +263,7 @@ export function LightingTakeoffView({
         </TabsList>
         {r?.bid && (
           <TabsContent value="bid">
+            <BidEstimateCard view={v} />
             <BidReport bid={r.bid} />
           </TabsContent>
         )}
@@ -268,7 +280,7 @@ export function LightingTakeoffView({
           <FilesTab view={v} />
         </TabsContent>
         <TabsContent value="sheets">
-          {r ? <SheetsTab view={v} /> : <NotYet />}
+          {r ? <SheetsTab view={v} projectId={projectId} /> : <NotYet />}
         </TabsContent>
         <TabsContent value="settings">
           <SettingsTab view={v} projectId={projectId} />
@@ -293,11 +305,9 @@ function NotYet() {
 
 function EstimateTab({ view }: { view: View }) {
   const r = view.result;
-  const lines = useMemo(
-    () => (r ? pricedLines(r.lines, view.settings) : []),
-    [r, view.settings],
-  );
-  const stack = computeStack(lines, view.settings);
+  const ls = useMemo(() => toLightingSettings(view.settings), [view.settings]);
+  const lines = useMemo(() => (r ? pricedLines(r.lines, ls) : []), [r, ls]);
+  const stack = computeStack(lines, ls);
   const [open, setOpen] = useState<LightingLine | null>(null);
   if (!r) return null;
   return (
@@ -680,8 +690,91 @@ function FilesTab({ view }: { view: View }) {
   );
 }
 
-function SheetsTab({ view }: { view: View }) {
+function BidEstimateCard({ view }: { view: View }) {
+  const e = view.estimate;
+  const conflicts = view.settings.conflicts;
+  if (!e) return null;
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle className="text-base font-medium">Estimate totals</CardTitle>
+        <CardDescription>
+          Same calculation and settings as the exported workbook.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {conflicts.length > 0 && (
+          <Alert>
+            <AlertTitle>Settings need a decision</AlertTitle>
+            <AlertDescription>
+              {conflicts.map((c) => (
+                <div key={c.key}>{c.note}</div>
+              ))}
+            </AlertDescription>
+          </Alert>
+        )}
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
+          {e.rows.map((r) => (
+            <div
+              key={r.label}
+              className="flex justify-between gap-4 border-b py-1"
+            >
+              <span
+                className={r.label === "BASE BID PRICE" ? "font-medium" : ""}
+              >
+                {r.label}
+              </span>
+              <span className="tabular-nums">
+                {r.value === null ? "Incomplete" : money(r.value)}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="text-muted-foreground">
+          Priced portion (material + labor of priced lines):{" "}
+          {e.pricedPortion === null ? "none" : money(e.pricedPortion)}
+          {e.unpricedLines ? ` · ${e.unpricedLines} line(s) not priced` : ""}
+          {e.missingInputs.length
+            ? ` · missing inputs: ${e.missingInputs.join(", ")}`
+            : ""}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SheetsTab({ view, projectId }: { view: View; projectId: number }) {
+  const qc = useQueryClient();
   const sheets = (view.result?.sheets ?? []).filter((s) => s.kind !== "other");
+  const [pick, setPick] = useState<(typeof sheets)[number] | null>(null);
+  const [reason, setReason] = useState("");
+  const decide = useMutation({
+    mutationFn: () => {
+      if (!pick?.issueKey) throw new Error("Nothing selected");
+      return decideSheetIssue({
+        data: {
+          projectId,
+          takeoffId: view.id,
+          issueKey: pick.issueKey,
+          fileSha: pick.fileSha,
+          page: pick.page,
+          reason,
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Issue chosen — counts recalculated.");
+      setPick(null);
+      setReason("");
+      qc.invalidateQueries({
+        queryKey: lightingTakeoffKey(projectId, view.id),
+      });
+    },
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not save"),
+  });
+  const statusOf = (s: (typeof sheets)[number]) =>
+    s.status ?? (s.superseded ? "superseded" : "current");
   return (
     <Card>
       <CardContent className="p-0">
@@ -707,22 +800,64 @@ function SheetsTab({ view }: { view: View }) {
                 <TableCell className="text-xs">{s.issue}</TableCell>
                 <TableCell className="text-xs">
                   {s.fileName} p.{s.page}
+                  {s.revisionReason && (
+                    <div className="text-muted-foreground">
+                      {s.revisionReason}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={s.superseded ? "outline" : "secondary"}>
-                    {s.superseded ? "Superseded" : "Current"}
-                  </Badge>
+                  {statusOf(s) === "unresolved" ? (
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge variant="destructive">Unresolved</Badge>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPick(s)}
+                      >
+                        Use this copy
+                      </Button>
+                    </div>
+                  ) : (
+                    <Badge variant={s.superseded ? "outline" : "secondary"}>
+                      {s.superseded ? "Superseded" : "Current"}
+                    </Badge>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </CardContent>
+      <Dialog open={!!pick} onOpenChange={(o) => !o && setPick(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Use {pick?.fileName} p.{pick?.page} for {pick?.sheet}?
+            </DialogTitle>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="issue-reason">Reason</FieldLabel>
+            <Input
+              id="issue-reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Confirmed with architect: Addendum 2 copy is current"
+            />
+          </Field>
+          <Button
+            onClick={() => decide.mutate()}
+            disabled={!reason.trim() || decide.isPending}
+          >
+            Save choice and recalculate
+          </Button>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
 
-type RateKey = keyof LightingSettings["rates"];
+type RateKey = keyof View["settings"]["rates"];
 const RATE_LABEL: Record<RateKey, string> = {
   remove: "Remove existing lighting fixture",
   reinstall: "Remove and reinstall existing fixture",
@@ -731,17 +866,77 @@ const RATE_LABEL: Record<RateKey, string> = {
   new: "Install new fixture",
 };
 
+const SHOWN_KEYS: SettingKey[] = [
+  "laborRate",
+  "overhead",
+  "profit",
+  "bond",
+  "glWorkersComp",
+  "pmFees",
+  "materialTax",
+  "laborTax",
+  "allowance",
+  "mobilization",
+  "subcontracts",
+  "bidSecurity",
+];
+
 function SettingsTab({ view, projectId }: { view: View; projectId: number }) {
   const qc = useQueryClient();
-  const [s, setS] = useState<LightingSettings>(view.settings);
-  useEffect(() => setS(view.settings), [view.settings]);
-  const save = useMutation({
-    mutationFn: () =>
-      updateLightingSettings({
-        data: { projectId, takeoffId: view.id, settings: s },
+  const st = view.settings;
+  const toForm = () =>
+    Object.fromEntries(
+      SETTING_KEYS.map((k) => {
+        const v = st.values[k].value;
+        const shown = PERCENT_KEYS.has(k) ? percentToInput(v) : v;
+        return [k, shown === null ? "" : String(shown)];
       }),
+    ) as Record<SettingKey, string>;
+  const [form, setForm] = useState(toForm);
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [profitBase, setProfitBase] = useState<ProfitPolicy>(
+    st.profitBase.value,
+  );
+  const [rates, setRates] = useState(st.rates);
+  const [includeNew, setIncludeNew] = useState(st.includeNewFixtures);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on server data
+  useEffect(() => {
+    setForm(toForm());
+    setTouched(new Set());
+    setProfitBase(st.profitBase.value);
+    setRates(st.rates);
+    setIncludeNew(st.includeNewFixtures);
+  }, [view.settings]);
+  const save = useMutation({
+    mutationFn: (confirmAll: boolean) => {
+      const values: Partial<Record<SettingKey, number | null>> = {};
+      for (const k of SETTING_KEYS) {
+        if (!touched.has(k)) continue;
+        const raw = form[k].trim();
+        const n = raw === "" ? null : Number(raw);
+        if (n !== null && !Number.isFinite(n))
+          throw new Error(`${SETTING_LABEL[k]} must be a number or blank.`);
+        values[k] = PERCENT_KEYS.has(k) ? percentFromInput(n) : n;
+      }
+      const confirm = confirmAll
+        ? [...SHOWN_KEYS, "profitBase" as const, "rates" as const]
+        : ([...touched] as SettingKey[]);
+      return updateLightingSettings({
+        data: {
+          projectId,
+          takeoffId: view.id,
+          patch: {
+            values,
+            confirm,
+            profitBase: touched.has("profitBase") ? profitBase : undefined,
+            rates: touched.has("rates") ? rates : undefined,
+            includeNewFixtures: includeNew,
+          },
+        },
+      });
+    },
     onSuccess: () => {
-      toast.success("Settings saved — the next export uses them.");
+      toast.success("Settings saved — the estimate and export use them.");
       qc.invalidateQueries({
         queryKey: lightingTakeoffKey(projectId, view.id),
       });
@@ -749,40 +944,27 @@ function SettingsTab({ view, projectId }: { view: View; projectId: number }) {
     onError: (e) =>
       toast.error(e instanceof Error ? e.message : "Could not save"),
   });
-  const pct = (
-    k:
-      | "overheadPct"
-      | "profitPct"
-      | "glWorkersCompPct"
-      | "pmFeesPct"
-      | "bondingPct",
-    label: string,
-    hint: string,
-  ) => (
-    <Field>
-      <FieldLabel htmlFor={k}>{label} (%)</FieldLabel>
-      <Input
-        id={k}
-        type="number"
-        step="0.01"
-        value={Number((s[k] * 100).toFixed(4))}
-        onChange={(e) => setS({ ...s, [k]: Number(e.target.value) / 100 })}
-      />
-      <p className="text-xs text-muted-foreground">{hint}</p>
-    </Field>
-  );
+  const touch = (k: string) => setTouched((t) => new Set(t).add(k));
   return (
     <Card>
       <CardContent className="flex flex-col gap-6 p-6">
+        {st.conflicts.length > 0 && (
+          <Alert>
+            <AlertTitle>Saved settings disagree</AlertTitle>
+            <AlertDescription>
+              {st.conflicts.map((c) => (
+                <div key={c.key}>{c.note}</div>
+              ))}
+            </AlertDescription>
+          </Alert>
+        )}
         <FieldSet>
           <FieldLegend>Scope</FieldLegend>
           <Field orientation="horizontal">
             <Checkbox
               id="inc-new"
-              checked={s.includeNewFixtures}
-              onCheckedChange={(v) =>
-                setS({ ...s, includeNewFixtures: v === true })
-              }
+              checked={includeNew}
+              onCheckedChange={(v) => setIncludeNew(v === true)}
             />
             <FieldLabel htmlFor="inc-new">
               Include new fixtures (supply priced by quotation)
@@ -790,7 +972,61 @@ function SettingsTab({ view, projectId }: { view: View; projectId: number }) {
           </Field>
         </FieldSet>
         <FieldSet>
-          <FieldLegend>Unit rates</FieldLegend>
+          <FieldLegend>Cost stack</FieldLegend>
+          <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {SHOWN_KEYS.map((k) => (
+              <Field key={k}>
+                <FieldLabel htmlFor={`set-${k}`}>
+                  {SETTING_LABEL[k]}
+                  {PERCENT_KEYS.has(k) ? " (%)" : ""}
+                </FieldLabel>
+                <Input
+                  id={`set-${k}`}
+                  type="number"
+                  step="0.01"
+                  placeholder="Not set"
+                  value={form[k]}
+                  onChange={(e) => {
+                    setForm({ ...form, [k]: e.target.value });
+                    touch(k);
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {touched.has(k)
+                    ? "Will be saved as estimator confirmed."
+                    : describeSource(st.values[k])}
+                </p>
+              </Field>
+            ))}
+            <Field>
+              <FieldLabel htmlFor="pbase">Profit applies to</FieldLabel>
+              <NativeSelect
+                id="pbase"
+                value={profitBase}
+                onChange={(e) => {
+                  setProfitBase(
+                    e.target.value === "direct"
+                      ? "direct"
+                      : "direct_plus_overhead",
+                  );
+                  touch("profitBase");
+                }}
+              >
+                <NativeSelectOption value="direct_plus_overhead">
+                  Direct cost + overhead
+                </NativeSelectOption>
+                <NativeSelectOption value="direct">
+                  Direct cost only
+                </NativeSelectOption>
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">
+                {describeSource(st.profitBase)}
+              </p>
+            </Field>
+          </FieldGroup>
+        </FieldSet>
+        <FieldSet>
+          <FieldLegend>Lighting unit rates</FieldLegend>
           <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {(Object.keys(RATE_LABEL) as RateKey[]).map((k) => (
               <div key={k} className="grid grid-cols-2 gap-2">
@@ -804,115 +1040,55 @@ function SettingsTab({ view, projectId }: { view: View; projectId: number }) {
                     step="0.01"
                     disabled={k === "new"}
                     placeholder={k === "new" ? "By quotation" : undefined}
-                    value={k === "new" ? "" : (s.rates[k].material ?? "")}
-                    onChange={(e) =>
-                      k !== "new" &&
-                      setS({
-                        ...s,
-                        rates: {
-                          ...s.rates,
-                          [k]: {
-                            ...s.rates[k],
-                            material: Number(e.target.value),
-                          },
-                        },
-                      })
-                    }
+                    value={k === "new" ? "" : (rates[k].material ?? "")}
+                    onChange={(e) => {
+                      if (k === "new") return;
+                      setRates({
+                        ...rates,
+                        [k]: { ...rates[k], material: Number(e.target.value) },
+                      });
+                      touch("rates");
+                    }}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor={`${k}-l`}>
-                    Labour hours / unit
-                  </FieldLabel>
+                  <FieldLabel htmlFor={`${k}-l`}>Labor hours / unit</FieldLabel>
                   <Input
                     id={`${k}-l`}
                     type="number"
                     step="0.05"
-                    value={s.rates[k].labor}
-                    onChange={(e) =>
-                      setS({
-                        ...s,
-                        rates: {
-                          ...s.rates,
-                          [k]: { ...s.rates[k], labor: Number(e.target.value) },
-                        },
-                      })
-                    }
+                    value={rates[k].labor}
+                    onChange={(e) => {
+                      setRates({
+                        ...rates,
+                        [k]: { ...rates[k], labor: Number(e.target.value) },
+                      });
+                      touch("rates");
+                    }}
                   />
                 </Field>
               </div>
             ))}
           </FieldGroup>
         </FieldSet>
-        <FieldSet>
-          <FieldLegend>Cost stack</FieldLegend>
-          <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Field>
-              <FieldLabel htmlFor="lab">Labor per hour ($)</FieldLabel>
-              <Input
-                id="lab"
-                type="number"
-                step="0.01"
-                value={s.laborRatePerHour}
-                onChange={(e) =>
-                  setS({ ...s, laborRatePerHour: Number(e.target.value) })
-                }
-              />
-              <p className="text-xs text-muted-foreground">
-                Labour cost = total hours × this rate.
-              </p>
-            </Field>
-            {pct(
-              "overheadPct",
-              "Overheads",
-              "Applied to Total (material + labour cost).",
-            )}
-            {pct("profitPct", "Profit", "Base chosen below.")}
-            <Field>
-              <FieldLabel htmlFor="pbase">Profit applies to</FieldLabel>
-              <NativeSelect
-                id="pbase"
-                value={s.profitBase}
-                onChange={(e) =>
-                  setS({
-                    ...s,
-                    profitBase:
-                      e.target.value === "total"
-                        ? "total"
-                        : "total_plus_overheads",
-                  })
-                }
-              >
-                <NativeSelectOption value="total_plus_overheads">
-                  Total + Overheads
-                </NativeSelectOption>
-                <NativeSelectOption value="total">
-                  Total only
-                </NativeSelectOption>
-              </NativeSelect>
-            </Field>
-            {pct(
-              "glWorkersCompPct",
-              "GL & Worker's Comp.",
-              "Applied to Total.",
-            )}
-            {pct("pmFeesPct", "PM fees", "Applied to Total.")}
-            {pct(
-              "bondingPct",
-              "Bonding",
-              "Applied to Total + Overheads + Profit + PM fees.",
-            )}
-          </FieldGroup>
-          <p className="text-xs text-muted-foreground">
-            These bases were inferred from the reference workbook and are
-            flagged in the export for the estimator to confirm.
-          </p>
-        </FieldSet>
-        <div className="flex gap-2">
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>
-            Save settings
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => save.mutate(false)} disabled={save.isPending}>
+            Save changes
           </Button>
-          <Button variant="ghost" onClick={() => setS(view.settings)}>
+          <Button
+            variant="outline"
+            onClick={() => save.mutate(true)}
+            disabled={save.isPending}
+          >
+            Save and confirm all shown values
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setForm(toForm());
+              setTouched(new Set());
+            }}
+          >
             Discard changes
           </Button>
         </div>

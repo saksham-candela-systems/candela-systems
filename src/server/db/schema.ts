@@ -2257,8 +2257,10 @@ export const lightingTakeoffs = pgTable("lighting_takeoffs", {
     .default("uploading"),
   /** JSON `PackageFile[]` — classification, hashes, ignored list. */
   files: text("files").notNull().default("[]"),
-  /** JSON `LightingSettings`. */
+  /** JSON settings: versioned `TakeoffSettings` (v2) or a legacy shape, read via `adaptSettings`. */
   settings: text("settings").notNull(),
+  /** JSON `TakeoffDecision[]` — estimator decisions (issue selection), with reason/actor/time. */
+  decisions: text("decisions").notNull().default("[]"),
   /** Use the picture reader for pages the text layer cannot cover. */
   useVision: boolean("use_vision").notNull().default(true),
   /** JSON `LightingResult`. */

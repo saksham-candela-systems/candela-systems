@@ -1,0 +1,1 @@
+ALTER TABLE "lighting_takeoffs" ADD COLUMN "decisions" text DEFAULT '[]' NOT NULL;

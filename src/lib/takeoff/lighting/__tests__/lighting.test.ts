@@ -286,7 +286,12 @@ describe("full package: supersession, counts, lines", () => {
 
   it("aggregates by condition, sums across area sheets and never double counts ERL", async () => {
     const r = await pkg();
-    const line = (k: string) => r.lines.find((l) => l.key === k);
+    const line = (k: string) =>
+      r.lines.find((l) =>
+        k.startsWith("new:")
+          ? l.kind === "new" && l.definition?.tag === k.slice(4)
+          : l.key === k,
+      );
     expect(line("remove")).toMatchObject({ qty: 3, dwg: "ED201,ED202" });
     expect(line("reinstall")).toMatchObject({ qty: 1, dwg: "ED201" });
     expect(line("track_head_remove")).toMatchObject({ qty: 2 });

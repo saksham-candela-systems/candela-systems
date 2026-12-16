@@ -4,7 +4,7 @@
  * their per-sheet counts, so AMS and CRES quantities never merge.
  */
 import type { BidLine, BidResult } from "../bid/types";
-import type { LightingSettings } from "../lighting/types";
+import { adaptSettings, calcInput, type SettingKey } from "./settingsContract";
 import { normalizeUnit } from "./quantities";
 import { scopeKey, scopeOf } from "./stated";
 import type { EstimateLine, EstimateSettings } from "./workbook";
@@ -15,62 +15,175 @@ export function buildingOfSheet(sheet: string): string | null {
   );
 }
 
-export function sectionOf(
-  l: Pick<BidLine, "trade" | "scope" | "description" | "unit">,
-): string {
+export const UNRESOLVED_SECTION = "UNRESOLVED – REVIEW CLASSIFICATION";
+
+export type Classification = {
+  section: string;
+  basis: "system" | "trade" | "scope" | "csi" | "description" | "none";
+  resolved: boolean;
+  why: string;
+};
+
+type Classifiable = Pick<BidLine, "trade" | "scope" | "description" | "unit"> &
+  Partial<Pick<BidLine, "csi" | "csiFromSpecs" | "system">>;
+
+const SYSTEM_SECTION: Record<string, string> = {
+  lighting_fixture: "LIGHTING FIXTURES",
+  lighting_control: "LIGHTING CONTROLS",
+  data_network: "LOW VOLTAGE SYSTEM",
+  access_control: "SECURITY SYSTEM",
+  security: "SECURITY SYSTEM",
+  fire_alarm: "FIRE ALARM SYSTEM",
+  audio_visual: "AUDIO/VISUAL",
+  wiring_device: "WIRING DEVICES",
+  permanent_equipment: "EQUIPMENT",
+  temporary_work: "TEMPORARY POWER ALLOWANCES",
+};
+
+/** CSI families that discriminate systems (only when read from the specs). */
+function csiSection(csi: string): string | null {
+  const d = csi.replace(/\D/g, "");
+  if (/^015/.test(d)) return "TEMPORARY POWER ALLOWANCES";
+  if (/^2632/.test(d)) return "EQUIPMENT";
+  if (/^2609/.test(d)) return "LIGHTING CONTROLS";
+  if (/^265/.test(d)) return "LIGHTING FIXTURES";
+  if (/^2813/.test(d) || /^281[0-9]/.test(d) || /^282/.test(d))
+    return "SECURITY SYSTEM";
+  if (/^283|^2846/.test(d)) return "FIRE ALARM SYSTEM";
+  if (/^274/.test(d)) return "AUDIO/VISUAL";
+  if (/^27/.test(d)) return "LOW VOLTAGE SYSTEM";
+  return null;
+}
+
+/**
+ * Section of an estimate line. Explicit system fields and definition context
+ * win; spec CSI next; description rules are a discriminating fallback; with
+ * no evidence the line stays UNRESOLVED instead of being guessed.
+ */
+export function classifyLine(l: Classifiable): Classification {
   const d = l.description.toUpperCase();
+  const sys = l.system ? SYSTEM_SECTION[l.system] : undefined;
+  if (sys)
+    return {
+      section: sys,
+      basis: "system",
+      resolved: true,
+      why: `system: ${l.system}`,
+    };
   if (
     l.trade === "theatrical" ||
     l.trade === "rigging" ||
     /THEAT|STAGE|DMX|CHROMA|SOURCE ?4|FRESNEL|FOS ?4/.test(d)
   )
-    return "THEATRE";
+    return {
+      section: "THEATRE",
+      basis: "trade",
+      resolved: true,
+      why: `trade ${l.trade}`,
+    };
   if (l.scope === "remove" || l.scope === "relocate" || l.scope === "reinstall")
-    return "DEMOLITION, RELOCATION & RE-INSTALLATION";
-  if (/TEMPORARY|GENERATOR/.test(d)) return "TEMPORARY POWER ALLOWANCES";
+    return {
+      section: "DEMOLITION, RELOCATION & RE-INSTALLATION",
+      basis: "scope",
+      resolved: true,
+      why: `work action ${l.scope}`,
+    };
+  if (l.csi && l.csiFromSpecs) {
+    const c = csiSection(l.csi);
+    if (c)
+      return {
+        section: c,
+        basis: "csi",
+        resolved: true,
+        why: `spec section ${l.csi}`,
+      };
+  }
+  const by = (section: string, why: string): Classification => ({
+    section,
+    basis: "description",
+    resolved: true,
+    why,
+  });
+  const generator = /GENERATOR|\bGENSET\b/.test(d);
+  if (/TEMPORARY|\bTEMP\.? POWER|RENTAL|PORTABLE GENERATOR/.test(d))
+    return by("TEMPORARY POWER ALLOWANCES", "temporary work");
+  if (generator) return by("EQUIPMENT", "permanent generator");
+  if (/WIRELESS ACCESS POINT|\bWAP\b|\bWI-?FI\b/.test(d))
+    return by("LOW VOLTAGE SYSTEM", "wireless access point (data/network)");
   if (
     /SMOKE|STROBE|PULL STATION|FIRE ALARM|HEAT DET|HORN|FACP|ANNUNCIAT|DOOR RELEASE|DOOR HOLDER/.test(
       d,
     )
   )
-    return "FIRE ALARM SYSTEM";
+    return by("FIRE ALARM SYSTEM", "fire alarm device");
   if (
-    /CAMERA|CARD READER|DOOR CONTACT|MOTION DET|PIR\b|INTERCOM|KEYPAD|ACCESS|DOOR STRIKE|PIM/.test(
+    /CARD (READER|ACCESS)|ACCESS CONTROL|PROX(IMITY)? READER|DOOR STRIKE|ELECTRIC STRIKE|MAG(NETIC)? LOCK|REQUEST[- ]TO[- ]EXIT|\bREX\b|KEYPAD|DOOR CONTACT|\bPIM\b/.test(
       d,
     )
   )
-    return "SECURITY SYSTEM";
+    return by("SECURITY SYSTEM", "access control");
+  if (/CAMERA|\bCCTV\b|MOTION DET|INTRUSION|INTERCOM|\bPIR\b/.test(d))
+    return by("SECURITY SYSTEM", "security");
   if (
+    l.trade === "av" ||
     /SPEAKER|CLOCK|DISPLAY|PROJECTOR|SCREEN|TELEVISION|\bAV\b|AUDIO|INTERACTIVE/.test(
       d,
-    ) ||
-    l.trade === "av"
+    )
   )
-    return "AUDIO/VISUAL";
-  if (/DATA|CAT ?6|WIRELESS|\bWAP\b|TEL\b|TELE\/|TELECOM/.test(d))
-    return "LOW VOLTAGE SYSTEM";
+    return by("AUDIO/VISUAL", "audio/visual");
+  if (/\bDATA\b|CAT ?6|NETWORK|FIBER|\bTEL\b|TELE\/|TELECOM/.test(d))
+    return by("LOW VOLTAGE SYSTEM", "data/network");
   if (
-    /SENSOR|SWITCH(?!BOARD)|DIMMER|PHOTOCELL|TIME ?CLOCK|LIGHTING CONTROL/.test(
+    /OCCUPANCY|VACANCY|DIMMER|PHOTOCELL|TIME ?CLOCK|LIGHTING CONTROL|DAYLIGHT|LOW[- ]VOLTAGE SWITCH|SENSOR/.test(
       d,
     ) &&
     !/DISCONNECT|SAFETY|MOTOR RATED/.test(d)
   )
-    return "LIGHTING CONTROLS";
-  if (/FIXTURE|LUMINAIRE|EXIT|DOWNLIGHT|\bLED\b|TROFFER/.test(d))
-    return "LIGHTING FIXTURES";
-  if (/RECEPTACLE|GFCI|GFI|FLOOR BOX|MOTOR RATED/.test(d))
-    return "WIRING DEVICES";
+    return by("LIGHTING CONTROLS", "lighting control");
+  if (/FIXTURE|LUMINAIRE|\bEXIT\b|DOWNLIGHT|\bLED\b|TROFFER/.test(d))
+    return by("LIGHTING FIXTURES", "luminaire");
+  if (/SWITCH(?!BOARD|GEAR)/.test(d) && !/DISCONNECT|SAFETY|TRANSFER/.test(d)) {
+    if (/LIGHT/.test(d))
+      return by("LIGHTING CONTROLS", "switch controlling lighting");
+    if (
+      /SINGLE[- ]POLE|\b3[- ]WAY\b|\b4[- ]WAY\b|TOGGLE|WALL SWITCH|MOTOR RATED/.test(
+        d,
+      )
+    )
+      return by("WIRING DEVICES", "wiring switch");
+    return {
+      section: UNRESOLVED_SECTION,
+      basis: "none",
+      resolved: false,
+      why: "switch with no context to tell lighting control from wiring device",
+    };
+  }
+  if (/RECEPTACLE|GFCI|\bGFI\b|FLOOR BOX/.test(d))
+    return by("WIRING DEVICES", "wiring device");
   if (/SWITCHBOARD|DISTRIBUTION BOARD|\bMDP\b|\bMSB\b|TRANSFORMER/.test(d))
-    return "DISTRIBUTION";
-  if (/PANELBOARD|PANEL\b/.test(d)) return "PANELS";
-  if (/BREAKER/.test(d)) return "BREAKERS";
-  if (/DISCONNECT|SAFETY SWITCH/.test(d)) return "DISCONNECT SWITCHES";
-  if (/GROUND/.test(d)) return "GROUNDING";
-  if (/CONDUIT|EMT|RGS|PVC|LFMC|FMC/.test(d)) return "CONDUITS";
-  if (/THHN|THWN|FEEDER|CONDUCTOR|#\d|MCM|KCMIL/.test(d)) return "CONDUCTORS";
-  if (/CONNECTION|EQUIPMENT|HAND DRYER|DAMPER|RTU|AHU|EF-|PUMP/.test(d))
-    return "EQUIPMENT";
-  return "MISCELLANEOUS";
+    return by("DISTRIBUTION", "distribution");
+  if (/PANELBOARD|PANEL\b/.test(d) && !/ACCESS PANEL/.test(d))
+    return by("PANELS", "panelboard");
+  if (/BREAKER/.test(d)) return by("BREAKERS", "breaker");
+  if (/DISCONNECT|SAFETY SWITCH/.test(d))
+    return by("DISCONNECT SWITCHES", "disconnect");
+  if (/GROUND/.test(d)) return by("GROUNDING", "grounding");
+  if (/CONDUIT|\bEMT\b|\bRGS\b|\bPVC\b|LFMC|\bFMC\b/.test(d))
+    return by("CONDUITS", "conduit");
+  if (/THHN|THWN|FEEDER|CONDUCTOR|#\d|MCM|KCMIL/.test(d))
+    return by("CONDUCTORS", "conductor");
+  if (/CONNECTION|HAND DRYER|DAMPER|\bRTU\b|\bAHU\b|EF-|PUMP/.test(d))
+    return by("EQUIPMENT", "equipment connection");
+  return {
+    section: UNRESOLVED_SECTION,
+    basis: "none",
+    resolved: false,
+    why: "no system, spec or description evidence",
+  };
+}
+
+export function sectionOf(l: Classifiable): string {
+  return classifyLine(l).section;
 }
 
 /** Splits one line into building-specific lines using its per-sheet counts. */
@@ -79,6 +192,17 @@ export function splitByBuilding(
 ): { building: string; qty: number | null; sheets: string[] }[] {
   const by = new Map<string, { qty: number | null; sheets: string[] }>();
   const entries = Object.entries(l.perSheet);
+  // Building known at aggregation (definition-level lines) wins.
+  if (l.building)
+    return [
+      {
+        building: l.building,
+        qty: l.qty,
+        sheets: entries.length
+          ? entries.map(([s]) => s)
+          : l.dwg.split(/,\s*/).filter(Boolean),
+      },
+    ];
   if (!entries.length) {
     const sheets = l.dwg.split(/,\s*/).filter(Boolean);
     const bs = [
@@ -104,11 +228,15 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
     if (l.scope === "remain") continue;
     const scope = scopeKey(scopeOf(`${l.details} ${l.notes.join(" ")}`));
     const quoted = l.notes.some((n) => /QUOTE/i.test(n));
+    const cls = classifyLine(l);
     for (const part of splitByBuilding(l)) {
       out.push({
+        definitionKey: l.definition?.key ?? null,
+        manufacturer: l.definition?.manufacturer ?? null,
+        model: l.definition?.model ?? null,
         building: part.building,
         scope,
-        section: sectionOf(l),
+        section: cls.section,
         dwg: part.sheets.join(", ") || l.dwg,
         detail: l.details,
         csi: l.csi,
@@ -127,45 +255,41 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
               : "priced",
         source: [
           l.rateSource ? `rate: ${l.rateSource}` : "rate: none matched",
+          l.definition
+            ? `definition: ${l.definition.key}${l.definition.manufacturer ? ` · ${l.definition.manufacturer}` : ""}${l.definition.model ? ` ${l.definition.model}` : ""}`
+            : "",
+          cls.resolved
+            ? `section: ${cls.why}`
+            : `section UNRESOLVED: ${cls.why}`,
           ...l.notes,
-        ].join(" · "),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     }
   }
   return out;
 }
 
-const unknown = (why: string) => ({ value: null, source: why });
-
 /**
- * Settings for the estimate. Nothing is taken from app defaults silently: a
- * rate is a value only when the estimator saved it, and its source says so.
+ * Settings for the estimate, read through the one settings contract. A value
+ * is used only when it is a real saved/confirmed value; proposed defaults
+ * and unresolved conflicts stay blank and say why.
  */
 export function estimateSettingsFromBid(
   bid: BidResult,
-  saved: Partial<LightingSettings> & {
-    estimate?: Partial<Record<string, number>>;
-  },
+  saved: unknown,
   buildings: { code: string; name: string; address: string }[],
 ): EstimateSettings {
-  const est = saved.estimate ?? {};
-  const pick = (k: string, label: string) =>
-    typeof est[k] === "number"
-      ? {
-          value: est[k] as number,
-          source: `estimator setting (${label}) — not stated in the documents`,
-        }
-      : unknown("not stated in the documents and no estimator setting saved");
-  const labor =
-    typeof saved.laborRatePerHour === "number" && "laborRatePerHour" in saved
-      ? {
-          value: saved.laborRatePerHour,
-          source:
-            "estimator setting saved on this takeoff — not stated in the documents",
-        }
-      : unknown(
-          "no labor rate in the documents or saved settings (app default NOT used)",
-        );
+  const st = adaptSettings(saved);
+  const pick = (k: SettingKey) => calcInput(st.values[k]);
+  const extra = (k: string) =>
+    st.extra[k]
+      ? calcInput(st.extra[k])
+      : {
+          value: null,
+          source: "not stated in the documents and no estimator setting saved",
+        };
   const found = [
     ...new Set(bid.index.map((x) => x.building).filter(Boolean)),
   ] as string[];
@@ -198,20 +322,20 @@ export function estimateSettingsFromBid(
     addenda: bid.header.addendaReviewed ?? "not stated",
     date: bid.header.preparedDate,
     scopeLabel: "ELECTRICAL + LV + FA",
-    laborRate: labor,
-    prevailingWage: pick("prevailingWage", "prevailing wage"),
-    materialTax: pick("materialTax", "material tax"),
-    laborTax: pick("laborTax", "labor tax"),
-    overhead: pick("overhead", "overhead"),
-    profit: pick("profit", "profit"),
-    profitBase: "direct",
-    bond: pick("bond", "bond"),
-    allowance: pick("allowance", "allowance"),
-    mobilization: pick("mobilization", "mobilization"),
-    subcontracts: pick("subcontracts", "subcontracts"),
-    bidSecurity: pick("bidSecurity", "bid security"),
-    supervisionPct: pick("supervisionPct", "supervision"),
-    manLoad: pick("manLoad", "man load"),
+    laborRate: pick("laborRate"),
+    prevailingWage: pick("prevailingWage"),
+    materialTax: pick("materialTax"),
+    laborTax: pick("laborTax"),
+    overhead: pick("overhead"),
+    profit: pick("profit"),
+    profitBase: st.profitBase.value,
+    bond: pick("bond"),
+    allowance: pick("allowance"),
+    mobilization: pick("mobilization"),
+    subcontracts: pick("subcontracts"),
+    bidSecurity: pick("bidSecurity"),
+    supervisionPct: pick("supervisionPct"),
+    manLoad: pick("manLoad"),
     buildings: list.map((b) => ({
       ...b,
       tab:
@@ -222,7 +346,7 @@ export function estimateSettingsFromBid(
         b.code === "UNASSIGNED"
           ? "Material List - Unassigned"
           : `Material List - ${b.code === "CRES" ? "Cres" : b.code}`,
-      area: pick(`area_${b.code}`, `${b.code} area`),
+      area: extra(`area_${b.code}`),
     })),
     alternates: altIds.map((id) => {
       const a = bid.alternates.find((x) => x.label.toUpperCase().includes(id));

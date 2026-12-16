@@ -39,7 +39,9 @@ export const indexPageSchema = z.object({
   ]),
   floor: nstr,
   revision: nstr,
-  revisionDate: nstr,
+  revisionDate: nstr.describe(
+    "Date of the latest entry in the sheet's revision/issue block only. Never a seal or licence expiration date, plot date or print timestamp; null if no issue date is printed.",
+  ),
   scaleText: nstr,
   scaleNone: z.boolean(),
   contents: z.array(str).max(60),

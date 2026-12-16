@@ -11,7 +11,9 @@ import {
   normalizeSheet,
 } from "./pageAnalysis";
 import type {
+  Box,
   CountGroup,
+  DefinitionRef,
   FixtureCondition,
   FixtureCount,
   FixtureType,
@@ -22,10 +24,12 @@ import type {
   PageRecord,
   ProjectHeader,
   ReviewFlag,
+  RelocationOperation,
   SheetIssue,
   TagHit,
+  TakeoffDecision,
 } from "./types";
-import { PSEUDO_TAG_LABEL, TRACK_HEAD, UNTAGGED } from "./types";
+import { PSEUDO_TAG_LABEL, TRACK_HEAD, UNTAGGED, issueStatus } from "./types";
 
 const DUP_RADIUS = 0.004;
 const MARKER_RADIUS = 0.03;
@@ -68,11 +72,36 @@ function evidenceText(e: RevisionEvidence): string {
   ].join(", ");
 }
 
-/** Latest issue of each building + sheet wins, only on real issue evidence. */
+/** Text-layer fingerprint: identical copies are provably the same drawing. */
+export function contentFingerprint(p: PageRecord): string {
+  const r = (n: number) => n.toFixed(3);
+  const toks = p.tokens
+    .map((t) => `${t.str}@${r(t.box.x)},${r(t.box.y)}`)
+    .sort();
+  const sched = (p.schedule ?? []).map((x) => `${x.tag}=${x.description}`);
+  if (!toks.length && !sched.length) return "";
+  return [p.title ?? "", ...toks, ...sched].join("|");
+}
+
+export function candidateSetOf(list: { fileSha: string; page: number }[]) {
+  return list
+    .map((p) => `${p.fileSha}:${p.page}`)
+    .sort()
+    .join(",");
+}
+
+/**
+ * Latest issue of each building + sheet wins, only on real issue evidence.
+ * Tied copies with no evidence are "unresolved": kept for evidence, never
+ * counted as confirmed, until identical content proves them the same or an
+ * estimator decision (persisted, with reason) selects the valid copy.
+ */
 export function indexSheets(
   pages: PageRecord[],
   flags: ReviewFlag[],
   log: string[],
+  decisions: TakeoffDecision[] = [],
+  decisionLog?: { applied: TakeoffDecision[]; stale: TakeoffDecision[] },
 ): SheetIssue[] {
   const by = new Map<string, PageRecord[]>();
   for (const p of pages) {
@@ -103,9 +132,11 @@ export function indexSheets(
     );
     const top = evidence[evidence.length - 1];
     const tied = evidence.filter((e) => compareEvidence(e.ev, top.ev) === 0);
+    const candidateSet =
+      tied.length > 1 ? candidateSetOf(tied.map((e) => e.p)) : undefined;
     const toIssue = (
       p: PageRecord,
-      superseded: boolean,
+      status: "current" | "superseded" | "unresolved",
       reason: string,
     ): SheetIssue => ({
       sheet,
@@ -118,42 +149,90 @@ export function indexSheets(
       issue: issueLabel(p.addendumNo, p.fileKind === "addendum"),
       addendumNo: p.addendumNo,
       supersedes: [],
-      superseded,
+      superseded: status === "superseded",
+      status,
+      issueKey: key,
+      candidateSet,
       hasText: p.hasText,
       revisionReason: reason,
     });
     const label = sheet;
+    let chosen: PageRecord | null = null;
+    let chosenWhy = "";
     if (tied.length > 1) {
-      // No evidence that one replaces another: keep all, ask for review.
-      flags.push({
-        id: `dup-sheet-${key}`,
-        severity: "review",
-        topic: "Duplicate sheet",
-        message: `${label} appears ${tied.length} times with no later issue on any of them (${tied.map((e) => `${e.p.fileName} p.${e.p.page}`).join(", ")}). None was excluded; confirm which to count.`,
-        sheet,
-        fileName: top.p.fileName,
-        page: top.p.page,
-      });
-      for (const e of evidence)
-        out.push(
-          tied.includes(e)
-            ? toIssue(e.p, false, "duplicate without later issue — review")
-            : toIssue(
-                e.p,
-                true,
-                `replaced by a later issue (${evidenceText(top.ev)})`,
-              ),
+      const decision = [...decisions]
+        .reverse()
+        .find((d) => d.kind === "select_sheet_issue" && d.subject === key);
+      if (decision) {
+        const pick = tied.find(
+          (e) =>
+            e.p.fileSha === decision.choice.fileSha &&
+            e.p.page === decision.choice.page,
         );
-      continue;
+        if (pick && decision.candidateSet === candidateSet) {
+          chosen = pick.p;
+          chosenWhy = `estimator selected this issue (${decision.actor ?? "unknown user"}, ${decision.at.slice(0, 10)}): ${decision.reason}`;
+          decisionLog?.applied.push(decision);
+        } else {
+          decisionLog?.stale.push(decision);
+          flags.push({
+            id: `stale-decision-${key}`,
+            severity: "blocker",
+            topic: "Stale decision",
+            message: `The saved issue choice for ${label} no longer matches the copies in the package (evidence changed). Choose again.`,
+            sheet,
+            fileName: top.p.fileName,
+            page: top.p.page,
+          });
+        }
+      }
+      if (!chosen) {
+        const fps = tied.map((e) => contentFingerprint(e.p));
+        if (fps[0] && fps.every((f) => f === fps[0])) {
+          chosen = tied[0].p;
+          chosenWhy = `${tied.length} copies have identical text content (same tags at the same positions); counted once`;
+          log.push(`Sheet ${label}: ${chosenWhy}.`);
+        }
+      }
+      if (!chosen) {
+        flags.push({
+          id: `dup-sheet-${key}`,
+          severity: "blocker",
+          topic: "Duplicate sheet",
+          message: `${label} appears ${tied.length} times with no later issue on any of them (${tied.map((e) => `${e.p.fileName} p.${e.p.page}`).join(", ")}). Its quantities are unresolved, not counted, until you choose the valid issue.`,
+          sheet,
+          fileName: top.p.fileName,
+          page: top.p.page,
+        });
+        for (const e of evidence)
+          out.push(
+            tied.includes(e)
+              ? toIssue(
+                  e.p,
+                  "unresolved",
+                  "duplicate without later issue — choose the valid copy",
+                )
+              : toIssue(
+                  e.p,
+                  "superseded",
+                  `replaced by a later issue (${evidenceText(top.ev)})`,
+                ),
+          );
+        continue;
+      }
     }
+    const winner = chosen ?? top.p;
     const latest = toIssue(
-      top.p,
-      false,
-      evidence.length > 1
-        ? `latest issue: ${evidenceText(top.ev)}`
-        : "only page for this building and sheet",
+      winner,
+      "current",
+      chosen
+        ? chosenWhy
+        : evidence.length > 1
+          ? `latest issue: ${evidenceText(top.ev)}`
+          : "only page for this building and sheet",
     );
-    for (const e of evidence.slice(0, -1)) {
+    for (const e of evidence) {
+      if (e.p === winner) continue;
       latest.supersedes.push({
         fileName: e.p.fileName,
         page: e.p.page,
@@ -162,14 +241,16 @@ export function indexSheets(
       out.push(
         toIssue(
           e.p,
-          true,
-          `${label} ${evidenceText(e.ev)} replaced by ${top.p.fileName} p.${top.p.page} (${evidenceText(top.ev)})`,
+          "superseded",
+          chosen && tied.some((t) => t.p === e.p)
+            ? `${label}: not counted — ${chosenWhy}`
+            : `${label} ${evidenceText(e.ev)} replaced by ${winner.fileName} p.${winner.page} (${evidenceText(revisionEvidence(winner))})`,
         ),
       );
     }
     if (latest.supersedes.length)
       log.push(
-        `Sheet ${label}: using ${latest.issue} (${top.p.fileName} p.${top.p.page}) — ${latest.revisionReason}.`,
+        `Sheet ${label}: using ${latest.issue} (${winner.fileName} p.${winner.page}) — ${latest.revisionReason}.`,
       );
     out.push(latest);
   }
@@ -321,10 +402,50 @@ function shortDescription(d: string): string {
   return sentence(words).replace(/\.$/, "").toLowerCase();
 }
 
+export const LINK_RADIUS = 0.02;
+
+/** Product identity of a schedule row (definition key + spec fields). */
+export function definitionRef(t: FixtureType): DefinitionRef {
+  return {
+    key:
+      t.definitionKey ??
+      `${t.building ?? "?"}|${t.sourceSheet}|${t.tag}|${t.sourceIssue}`,
+    building: t.building ?? null,
+    tag: t.tag,
+    description: t.description,
+    manufacturer: t.manufacturer,
+    model: t.model,
+    sourceSheet: t.sourceSheet,
+    sourceIssue: t.sourceIssue,
+    emergency: /\bEM\b|EMERGENCY|BATTERY/i.test(
+      `${t.description} ${t.model ?? ""} ${t.notes ?? ""}`,
+    ),
+  };
+}
+
+/**
+ * Resolves a tag on a plan in `building` to ONE definition. Building-specific
+ * schedules only serve their own building; a schedule with no building only
+ * applies when no schedule in the package names a building. Anything else
+ * stays unresolved (null) instead of borrowing another building's product.
+ */
+export function makeDefinitionResolver(types: FixtureType[]) {
+  const anyBuilding = types.some((t) => t.building);
+  return (building: string | null, tag: string): FixtureType | null => {
+    const c = types.filter(
+      (t) =>
+        t.tag === tag &&
+        (anyBuilding ? !!building && t.building === building : true),
+    );
+    return c.length === 1 ? c[0] : null;
+  };
+}
+
 export function buildLightingResult(input: {
   files: PackageFile[];
   pages: PageRecord[];
   projectName: string | null;
+  decisions?: TakeoffDecision[];
 }): LightingResult {
   const flags: ReviewFlag[] = [];
   const log: string[] = [];
@@ -342,8 +463,19 @@ export function buildLightingResult(input: {
       );
   }
 
-  const sheets = indexSheets(pages, flags, log);
-  const current = sheets.filter((s) => !s.superseded);
+  const decisionLog = {
+    applied: [] as TakeoffDecision[],
+    stale: [] as TakeoffDecision[],
+  };
+  const sheets = indexSheets(
+    pages,
+    flags,
+    log,
+    input.decisions ?? [],
+    decisionLog,
+  );
+  const current = sheets.filter((s) => issueStatus(s) === "current");
+  const unresolved = sheets.filter((s) => issueStatus(s) === "unresolved");
 
   for (const p of pages) {
     if (
@@ -362,29 +494,33 @@ export function buildLightingResult(input: {
       });
   }
 
-  // ── fixture schedule (latest issue) ────────────────────────────────────
+  // ── fixture schedules: one definition per building + tag ───────────────
   const fixtureTypes: FixtureType[] = [];
   const schedSheets = current.filter((s) => s.kind === "fixture_schedule");
   if (!schedSheets.length)
     flag({
       severity: "blocker",
       topic: "Fixture schedule",
-      message:
-        "No lighting fixture schedule was found in the package. Nothing can be counted until the schedule sheet is readable.",
+      message: unresolved.some((s) => s.kind === "fixture_schedule")
+        ? "The fixture schedule appears more than once with no later issue. Choose the valid copy before anything is counted."
+        : "No lighting fixture schedule was found in the package. Nothing can be counted until the schedule sheet is readable.",
       sheet: null,
       fileName: null,
       page: null,
     });
   for (const s of schedSheets) {
     const p = pageOf(pages, s);
+    const building = s.building ?? null;
     for (const row of p?.schedule ?? []) {
-      const prev = fixtureTypes.find((t) => t.tag === row.tag);
+      const prev = fixtureTypes.find(
+        (t) => t.tag === row.tag && (t.building ?? null) === building,
+      );
       if (prev) {
         if (prev.description !== row.description)
           flag({
             severity: "review",
             topic: "Fixture schedule",
-            message: `Type ${row.tag} appears twice on the current schedule with different descriptions.`,
+            message: `Type ${row.tag}${building ? ` (${building})` : ""} appears twice on the current schedule with different descriptions.`,
             sheet: s.sheet,
             fileName: s.fileName,
             page: s.page,
@@ -396,6 +532,8 @@ export function buildLightingResult(input: {
         family: /^[A-Z]+/.exec(row.tag)?.[0] ?? row.tag,
         sourceSheet: s.sheet,
         sourceIssue: s.issue,
+        building,
+        definitionKey: `${building ?? "?"}|${s.sheet}|${row.tag}|${s.issue}`,
       });
       if (!row.description)
         flag({
@@ -407,12 +545,11 @@ export function buildLightingResult(input: {
           page: s.page,
         });
     }
-    // Schedule changes between issues.
     for (const old of sheets.filter(
       (o) =>
         o.superseded &&
         o.sheet === s.sheet &&
-        (o.building ?? null) === (s.building ?? null),
+        (o.building ?? null) === building,
     )) {
       const op = pageOf(pages, old);
       const oldTags = new Map((op?.schedule ?? []).map((r) => [r.tag, r]));
@@ -446,10 +583,17 @@ export function buildLightingResult(input: {
   }
   if (schedSheets.length)
     log.push(
-      `Fixture schedule: ${fixtureTypes.length} types read from ${schedSheets.map((s) => `${s.sheet} (${s.issue})`).join(", ")}.`,
+      `Fixture schedule: ${fixtureTypes.length} definitions read from ${schedSheets.map((s) => `${s.sheet} (${s.issue})`).join(", ")}.`,
     );
-  const typeByTag = new Map(fixtureTypes.map((t) => [t.tag, t]));
-  const scheduleTags = new Set(typeByTag.keys());
+  const resolveDef = makeDefinitionResolver(fixtureTypes);
+  const defByKey = new Map(
+    fixtureTypes.map((t) => [t.definitionKey as string, t]),
+  );
+  const scheduleTags = new Set(fixtureTypes.map((t) => t.tag));
+  const defKeyFor = (building: string | null, tag: string): string | null =>
+    tag === UNTAGGED || tag === TRACK_HEAD
+      ? `pseudo|${building ?? "?"}|${tag}`
+      : (resolveDef(building, tag)?.definitionKey ?? null);
 
   // ── legend definitions ────────────────────────────────────────────────
   const legend: Record<string, string> = {};
@@ -470,9 +614,9 @@ export function buildLightingResult(input: {
 
   // ── counting ──────────────────────────────────────────────────────────
   const planKinds = ["lighting_plan", "removal_plan"] as const;
-  const plans = current.filter((s) =>
-    (planKinds as readonly string[]).includes(s.kind),
-  );
+  const isPlan = (s: SheetIssue) =>
+    (planKinds as readonly string[]).includes(s.kind);
+  const plans = current.filter(isPlan);
   const enlarged = current.filter((s) => s.kind === "enlarged_plan");
   for (const s of enlarged)
     flag({
@@ -499,7 +643,7 @@ export function buildLightingResult(input: {
     const p = pageOf(pages, s);
     if (!p) continue;
     if (!p.hasText) {
-      if (p.vision) continue; // handled below
+      if (p.vision) continue;
       unknownSheets.add(s.sheet);
       flag({
         severity: "blocker",
@@ -516,8 +660,6 @@ export function buildLightingResult(input: {
     hitsBySheet.set(s.sheet, hits);
     const counted = hits.filter((h) => !h.excluded);
     if (s.kind === "removal_plan" && !p.vision) {
-      // Removed fixtures are drawn dashed and untagged: only the picture
-      // reader can count them. ERL/EXR markers are still counted from text.
       unknownSheets.add(s.sheet);
       flag({
         severity: "review",
@@ -580,37 +722,31 @@ export function buildLightingResult(input: {
       });
   }
 
-  // ERL/remain dedupe across removal and lighting plans.
-  // Tag-agnostic: removals plans often mark ERL with no type tag while the
-  // lighting plan tags the same fixture, so matching by tag would double count.
-  const onRemoval = (c: FixtureCondition, _tag: string) =>
-    raw.some((r) => r.s.kind === "removal_plan" && r.condition === c);
-  const onLighting = (c: FixtureCondition, _tag: string) =>
-    raw.some((r) => r.s.kind === "lighting_plan" && r.condition === c);
-  const kept = raw.filter((r) => {
-    if (
-      (r.condition === "reinstall" || r.condition === "relocate") &&
-      r.s.kind === "lighting_plan" &&
-      onRemoval(r.condition, r.hit.tag)
-    ) {
-      r.hit.excluded = "Reinstall location — counted on the removals plan";
-      return false;
-    }
-    if (
-      r.condition === "remain" &&
-      r.s.kind === "removal_plan" &&
-      onLighting("remain", r.hit.tag)
-    ) {
-      r.hit.excluded = "Existing to remain — counted on the lighting plan";
-      return false;
-    }
-    return true;
-  });
+  const unresolvedDefs = new Set<string>();
+  for (const r of raw) {
+    if (r.hit.tag === UNTAGGED) continue;
+    if (!defKeyFor(r.s.building ?? null, r.hit.tag))
+      unresolvedDefs.add(`${r.s.building ?? "unknown building"} ${r.hit.tag}`);
+  }
+  for (const u of unresolvedDefs)
+    flag({
+      severity: "blocker",
+      topic: "Definition unresolved",
+      message: `Type ${u.split(" ").at(-1)} on ${u.split(" ").slice(0, -1).join(" ")} plans could not be tied to one schedule definition for that building. Its count is kept but not priced as any product.`,
+      sheet: null,
+      fileName: null,
+      page: null,
+    });
+
+  // ── relocation operations: link views by physical correspondence ──────
+  const { kept, operations } = linkRelocations(raw, flag);
 
   const gmap = new Map<string, CountGroup>();
   for (const r of kept) {
     const region = regionOf(r.s.title);
-    const key = `${r.s.sheet}|${region}|${r.hit.tag}|${r.condition}`;
+    const building = r.s.building ?? null;
+    const defKey = defKeyFor(building, r.hit.tag);
+    const key = `${r.s.sheet}|${region}|${defKey ?? `unresolved:${r.hit.tag}`}|${r.condition}`;
     let g = gmap.get(key);
     if (!g) {
       g = {
@@ -627,6 +763,8 @@ export function buildLightingResult(input: {
         basis: "text",
         boxes: [],
         note: null,
+        building,
+        definitionKey: defKey,
       };
       gmap.set(key, g);
     }
@@ -635,17 +773,67 @@ export function buildLightingResult(input: {
   }
   groups.push(...gmap.values());
 
+  // Unresolved duplicate issues: evidence is kept, quantities are unknown.
+  const seenUnresolved = new Set<string>();
+  for (const s of unresolved.filter(isPlan)) {
+    if (seenUnresolved.has(s.issueKey ?? s.sheet)) continue;
+    seenUnresolved.add(s.issueKey ?? s.sheet);
+    const copies = unresolved.filter((u) => u.issueKey === s.issueKey);
+    const p = pageOf(pages, s);
+    unknownSheets.add(s.sheet);
+    plans.push(s);
+    const byTag = new Map<
+      string,
+      { n: number; cond: FixtureCondition; boxes: Box[] }
+    >();
+    for (const h of p
+      ? tagHits(p, scheduleTags).filter((x) => !x.excluded)
+      : []) {
+      const cond =
+        h.tag === UNTAGGED
+          ? markerCondition(h.markers[0], legend)
+          : conditionFor(h, s.kind, legend);
+      if (!cond) continue;
+      const k = `${h.tag}|${cond}`;
+      const e = byTag.get(k) ?? { n: 0, cond, boxes: [] };
+      e.n++;
+      e.boxes.push(h.box);
+      byTag.set(k, e);
+    }
+    for (const [k, e] of byTag) {
+      const tag = k.split("|")[0];
+      const building = s.building ?? null;
+      groups.push({
+        id: `${s.sheet}|unresolved-issue|${k}`,
+        sheet: s.sheet,
+        sheetRevision: "unresolved",
+        fileName: s.fileName,
+        fileSha: s.fileSha,
+        page: s.page,
+        region: regionOf(s.title),
+        tag,
+        condition: e.cond,
+        qty: null,
+        basis: "text",
+        boxes: e.boxes,
+        note: `Unresolved: ${copies.length} copies of ${s.sheet} with no later issue; ${e.n} on each copy read. Not counted until the valid issue is chosen.`,
+        building,
+        definitionKey: defKeyFor(building, tag),
+      });
+    }
+  }
+
   // Vision groups (pages text could not cover).
   for (const s of plans) {
+    if (issueStatus(s) !== "current") continue;
     const p = pageOf(pages, s);
     if (!p?.vision) continue;
     const hasTextHits = (hitsBySheet.get(s.sheet) ?? []).some(
       (h) => !h.excluded,
     );
-    // Lighting plans: vision only when text found nothing. Removals plans:
-    // vision supplies the dashed removals; text keeps ERL/EXR and tags.
     if (hasTextHits && s.kind !== "removal_plan") continue;
     let vi = 0;
+    const building = s.building ?? null;
     for (const v of p.vision) {
       vi++;
       const known =
@@ -667,6 +855,8 @@ export function buildLightingResult(input: {
         basis: "vision",
         boxes: v.box ? [v.box] : [],
         note: v.note,
+        building,
+        definitionKey: defKeyFor(building, v.tag),
       });
       if (v.qty === null) unknownSheets.add(s.sheet);
     }
@@ -699,14 +889,18 @@ export function buildLightingResult(input: {
       a.condition.localeCompare(b.condition),
   );
 
-  // ── per type × condition counts ───────────────────────────────────────
+  // ── per definition × condition counts ─────────────────────────────────
+  const countKey = (g: CountGroup) =>
+    `${g.definitionKey ?? `unresolved:${g.building ?? "?"}:${g.tag}`}|${g.condition}`;
   const counts: FixtureCount[] = [];
   const cmap = new Map<string, FixtureCount>();
   for (const g of groups) {
-    const key = `${g.tag}|${g.condition}`;
+    const key = countKey(g);
     let c = cmap.get(key);
     if (!c) {
       c = {
+        definitionKey: g.definitionKey ?? null,
+        building: g.building ?? null,
         tag: g.tag,
         condition: g.condition,
         perSheet: {},
@@ -730,18 +924,17 @@ export function buildLightingResult(input: {
 
   // ── cross-checks ──────────────────────────────────────────────────────
   for (const t of fixtureTypes) {
-    if (!counts.some((c) => c.tag === t.tag))
+    const own = counts.filter((c) => c.definitionKey === t.definitionKey);
+    if (!own.length)
       flag({
         severity: "review",
         topic: "Never counted",
-        message: `Type ${t.tag} is on the fixture schedule but was not found on any lighting or removals plan.`,
+        message: `Type ${t.tag}${t.building ? ` (${t.building})` : ""} is on the fixture schedule but was not found on any lighting or removals plan.`,
         sheet: t.sourceSheet,
         fileName: null,
         page: null,
       });
-    const newCount = counts.find(
-      (c) => c.tag === t.tag && c.condition === "new",
-    );
+    const newCount = own.find((c) => c.condition === "new");
     if (t.statedQty !== null && newCount?.total !== t.statedQty)
       flag({
         severity: "review",
@@ -787,7 +980,12 @@ export function buildLightingResult(input: {
         panelTotals.set(m.tag, (panelTotals.get(m.tag) ?? 0) + m.qty);
   }
   for (const [tag, qty] of panelTotals) {
-    const n = counts.find((c) => c.tag === tag && c.condition === "new")?.total;
+    const own = counts.filter((c) => c.tag === tag && c.condition === "new");
+    const n = own.some((c) => c.total === null)
+      ? null
+      : own.length
+        ? own.reduce((a, c) => a + (c.total ?? 0), 0)
+        : undefined;
     if (n !== qty)
       flag({
         severity: "review",
@@ -798,10 +996,9 @@ export function buildLightingResult(input: {
         page: null,
       });
   }
-  // Addendum changes to plan counts.
   for (const s of sheets.filter(
     (x) =>
-      !x.superseded &&
+      issueStatus(x) === "current" &&
       x.supersedes.length &&
       planKinds.includes(x.kind as never),
   )) {
@@ -833,7 +1030,7 @@ export function buildLightingResult(input: {
   }
 
   // ── estimate lines ────────────────────────────────────────────────────
-  const lines = buildLines(groups, typeByTag, plans, unknownSheets);
+  const lines = buildLines(groups, defByKey, plans, unknownSheets);
   for (const l of lines)
     if (l.flag)
       flag({
@@ -849,7 +1046,7 @@ export function buildLightingResult(input: {
     flag({
       severity: "info",
       topic: "Existing to remain",
-      message: `Existing to remain (reported, not priced): ${remain.map((c) => `${c.tag} × ${c.total ?? "?"}`).join(", ")}.`,
+      message: `Existing to remain (reported, not priced): ${remain.map((c) => `${c.building ? `${c.building} ` : ""}${c.tag} × ${c.total ?? "?"}`).join(", ")}.`,
       sheet: null,
       fileName: null,
       page: null,
@@ -865,7 +1062,118 @@ export function buildLightingResult(input: {
     lines,
     flags,
     log,
+    operations,
+    decisions: decisionLog,
   };
+}
+
+/**
+ * Pairs the two views of one relocation/reinstall (removals plan = source,
+ * lighting plan = destination) only on physical correspondence: same
+ * building, same area, compatible tag, and the same position. One clear
+ * match merges (counted once, on the removals plan). Several candidates, or
+ * a same-building marker elsewhere, is uncertain: both are kept and flagged.
+ */
+export function linkRelocations(
+  raw: { s: SheetIssue; hit: TagHit; condition: FixtureCondition }[],
+  flag: (f: Omit<ReviewFlag, "id">) => void,
+) {
+  const operations: RelocationOperation[] = [];
+  const dropped = new Set<(typeof raw)[number]>();
+  const linkedSource = new Set<(typeof raw)[number]>();
+  const view = (r: (typeof raw)[number]) => ({
+    sheet: r.s.sheet,
+    page: r.s.page,
+    fileSha: r.s.fileSha,
+    box: r.hit.box,
+  });
+  const tagOk = (a: string, b: string) =>
+    a === b || a === UNTAGGED || b === UNTAGGED;
+  const pass = (
+    conds: FixtureCondition[],
+    destKind: "lighting_plan" | "removal_plan",
+    srcKind: "lighting_plan" | "removal_plan",
+  ) => {
+    for (const d of raw) {
+      if (!conds.includes(d.condition) || d.s.kind !== destKind) continue;
+      const sameBuilding = raw.filter(
+        (r) =>
+          r.s.kind === srcKind &&
+          r.condition === d.condition &&
+          (r.s.building ?? null) === (d.s.building ?? null) &&
+          tagOk(r.hit.tag, d.hit.tag),
+      );
+      const matches = sameBuilding.filter(
+        (r) =>
+          !linkedSource.has(r) &&
+          regionOf(r.s.title) === regionOf(d.s.title) &&
+          distance(r.hit.box, d.hit.box) < LINK_RADIUS,
+      );
+      const id = `op${operations.length + 1}`;
+      const tag =
+        d.hit.tag === UNTAGGED && matches[0] ? matches[0].hit.tag : d.hit.tag;
+      if (matches.length === 1) {
+        const src = matches[0];
+        linkedSource.add(src);
+        dropped.add(d);
+        d.hit.excluded =
+          d.condition === "remain"
+            ? "Existing to remain — same fixture as on the other plan"
+            : "Reinstall location — same operation as on the removals plan";
+        operations.push({
+          id,
+          building: d.s.building ?? null,
+          tag,
+          condition: d.condition,
+          source: view(srcKind === "removal_plan" ? src : d),
+          destination: view(srcKind === "removal_plan" ? d : src),
+          decision: "merged",
+          evidence: `Same building, area "${regionOf(d.s.title)}", compatible tag and position (within ${LINK_RADIUS}) on ${src.s.sheet} and ${d.s.sheet}.`,
+        });
+      } else if (matches.length > 1 || sameBuilding.length) {
+        operations.push({
+          id,
+          building: d.s.building ?? null,
+          tag,
+          condition: d.condition,
+          source: null,
+          destination: view(d),
+          decision: "kept_both_uncertain",
+          evidence:
+            matches.length > 1
+              ? `${matches.length} candidate source markers at this position; not merged.`
+              : `Same-building ${d.condition} marker(s) on ${[...new Set(sameBuilding.map((r) => r.s.sheet))].join(", ")} but not at the same position; not merged.`,
+        });
+        flag({
+          severity: "review",
+          topic: "Possible duplicate relocation",
+          message: `${d.hit.tag} (${d.condition}) on ${d.s.sheet}: may be the same fixture as a marker on the removals plan, but the correspondence is not certain. Both were kept — confirm and correct the count.`,
+          sheet: d.s.sheet,
+          fileName: d.s.fileName,
+          page: d.s.page,
+        });
+      }
+    }
+  };
+  pass(["reinstall", "relocate"], "lighting_plan", "removal_plan");
+  pass(["remain"], "removal_plan", "lighting_plan");
+  for (const r of raw)
+    if (
+      (r.condition === "reinstall" || r.condition === "relocate") &&
+      r.s.kind === "removal_plan" &&
+      !linkedSource.has(r)
+    )
+      operations.push({
+        id: `op${operations.length + 1}`,
+        building: r.s.building ?? null,
+        tag: r.hit.tag,
+        condition: r.condition,
+        source: view(r),
+        destination: null,
+        decision: "single_view",
+        evidence: `Shown only on ${r.s.sheet}.`,
+      });
+  return { kept: raw.filter((r) => !dropped.has(r)), operations };
 }
 
 function emptyPage(): PageRecord {
@@ -894,7 +1202,7 @@ function emptyPage(): PageRecord {
 
 export function buildLines(
   groups: CountGroup[],
-  typeByTag: Map<string, FixtureType>,
+  defByKey: Map<string, FixtureType>,
   plans: SheetIssue[],
   unknownSheets: Set<string>,
 ): LightingLine[] {
@@ -905,9 +1213,14 @@ export function buildLines(
       .sort(compareSheets);
   const removalOrder = orderedOf("removal_plan");
   const lightingOrder = orderedOf("lighting_plan");
-  const unknownOf = (kind: string) =>
+  const unknownOf = (kind: string, building: string | null | undefined) =>
     plans
-      .filter((p) => p.kind === kind && unknownSheets.has(p.sheet))
+      .filter(
+        (p) =>
+          p.kind === kind &&
+          unknownSheets.has(p.sheet) &&
+          (building === undefined || (p.building ?? null) === building),
+      )
       .map((p) => p.sheet);
 
   const sum = (gs: CountGroup[]) =>
@@ -918,20 +1231,23 @@ export function buildLines(
   const lines: LightingLine[] = [];
   const agg = (
     kind: LightingLine["kind"],
+    key: string,
     description: string,
     gs: CountGroup[],
     planKind: "removal_plan" | "lighting_plan",
+    building: string | null,
+    definition: DefinitionRef | null,
   ) => {
-    const unknown = unknownOf(planKind);
-    if (!gs.length && !(kind === "remove" && unknown.length)) return;
+    const unknown = unknownOf(planKind, building);
+    if (!gs.length && !(kind === "remove" && unknown.length)) return null;
     const qty = sum(gs);
     const order = planKind === "removal_plan" ? removalOrder : lightingOrder;
     const partial =
       unknown.length && kind !== "new"
         ? `Partial: excludes unread sheet(s) ${unknown.join(", ")}.`
         : "";
-    lines.push({
-      key: kind,
+    const line: LightingLine = {
+      key,
       kind,
       dwg: dwgRange(
         gs.map((g) => g.sheet),
@@ -951,64 +1267,114 @@ export function buildLines(
               ? "Includes picture-reader counts — check."
               : null),
       groupIds: gs.map((g) => g.id),
-    });
+      building,
+      definition,
+    };
+    lines.push(line);
+    return line;
   };
 
   const track = (g: CountGroup) =>
-    g.tag === TRACK_HEAD || isTrackHead(typeByTag.get(g.tag));
-  agg(
-    "remove",
-    "Remove Existing Lighting Fixture.",
-    groups.filter((g) => g.condition === "remove" && !track(g)),
-    "removal_plan",
-  );
-  agg(
-    "reinstall",
-    "Remove And Reinstall Existing Lighting Fixture.",
-    groups.filter((g) => g.condition === "reinstall"),
-    "removal_plan",
-  );
-  agg(
-    "relocate",
-    "Relocate Existing Lighting Fixture.",
-    groups.filter((g) => g.condition === "relocate"),
-    "removal_plan",
-  );
-  agg(
-    "track_head_remove",
-    "Remove Existing Lighting Track Head.",
-    groups.filter((g) => g.condition === "remove" && track(g)),
-    "removal_plan",
-  );
-  const newTags = [
-    ...new Set(groups.filter((g) => g.condition === "new").map((g) => g.tag)),
-  ].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-  for (const tag of newTags) {
-    const t = typeByTag.get(tag);
-    const gs = groups.filter((g) => g.condition === "new" && g.tag === tag);
-    const before = lines.length;
+    g.tag === TRACK_HEAD ||
+    isTrackHead(g.definitionKey ? defByKey.get(g.definitionKey) : undefined);
+  const buildings = [
+    ...new Set([
+      ...groups.map((g) => g.building ?? null),
+      ...plans.map((p) => p.building ?? null),
+    ]),
+  ].sort((a, b) => (a ?? "").localeCompare(b ?? ""));
+  const multi = buildings.length > 1;
+  const bk = (b: string | null) => b ?? "-";
+  const bTxt = (b: string | null) =>
+    multi ? ` (${b ?? "building not identified"})` : "";
+  for (const b of buildings) {
+    const mine = groups.filter((g) => (g.building ?? null) === b);
     agg(
-      "new",
-      `Furnish And Install New Lighting Fixture ${tag}${t?.description ? ` - ${shortDescription(t.description)}` : ""}.`,
-      gs,
-      "lighting_plan",
+      "remove",
+      b ? `remove:${b}` : "remove",
+      `Remove Existing Lighting Fixture${bTxt(b)}.`,
+      mine.filter((g) => g.condition === "remove" && !track(g)),
+      "removal_plan",
+      b,
+      null,
     );
-    const l = lines[before];
-    if (l) {
-      l.key = `new:${tag}`;
-      const unknown = unknownOf("lighting_plan");
-      l.details = unknown.length
-        ? `Partial: excludes unread sheet(s) ${unknown.join(", ")}.`
+    agg(
+      "reinstall",
+      b ? `reinstall:${b}` : "reinstall",
+      `Remove And Reinstall Existing Lighting Fixture${bTxt(b)}.`,
+      mine.filter((g) => g.condition === "reinstall"),
+      "removal_plan",
+      b,
+      null,
+    );
+    agg(
+      "relocate",
+      b ? `relocate:${b}` : "relocate",
+      `Relocate Existing Lighting Fixture${bTxt(b)}.`,
+      mine.filter((g) => g.condition === "relocate"),
+      "removal_plan",
+      b,
+      null,
+    );
+    agg(
+      "track_head_remove",
+      b ? `track_head_remove:${b}` : "track_head_remove",
+      `Remove Existing Lighting Track Head${bTxt(b)}.`,
+      mine.filter((g) => g.condition === "remove" && track(g)),
+      "removal_plan",
+      b,
+      null,
+    );
+    const newKeys = [
+      ...new Set(
+        mine
+          .filter((g) => g.condition === "new")
+          .map((g) => g.definitionKey ?? `unresolved:${g.tag}`),
+      ),
+    ].sort((x, y) => x.localeCompare(y, "en", { numeric: true }));
+    for (const dk of newKeys) {
+      const t = defByKey.get(dk);
+      const gs = mine.filter(
+        (g) =>
+          g.condition === "new" &&
+          (g.definitionKey ?? `unresolved:${g.tag}`) === dk,
+      );
+      const tag = gs[0].tag;
+      const def = t ? definitionRef(t) : null;
+      const spec = def
+        ? [def.manufacturer, def.model].filter(Boolean).join(" ")
         : "";
-      l.flag = [
-        "Supply priced by quotation.",
-        unknown.length ? l.details : "",
-        gs.some((g) => g.basis === "vision")
-          ? "Includes picture-reader counts."
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
+      const l = agg(
+        "new",
+        `new:${def ? def.key : `unresolved:${bk(b)}:${tag}`}`,
+        def
+          ? `Furnish And Install New Lighting Fixture ${tag}${t?.description ? ` - ${shortDescription(t.description)}` : ""}${spec ? ` (${spec})` : ""}${bTxt(b)}.`
+          : `Furnish And Install New Lighting Fixture ${tag} — definition unresolved${bTxt(b)}.`,
+        gs,
+        "lighting_plan",
+        b,
+        def,
+      );
+      if (l) {
+        const unknown = unknownOf("lighting_plan", b);
+        l.details = unknown.length
+          ? `Partial: excludes unread sheet(s) ${unknown.join(", ")}.`
+          : "";
+        l.flag = [
+          def
+            ? "Supply priced by quotation."
+            : "Definition unresolved for this building — not priced as any product.",
+          unknown.length ? l.details : "",
+          gs.some((g) => g.basis === "vision")
+            ? "Includes picture-reader counts."
+            : "",
+          gs.some((g) => g.qty === null)
+            ? "Quantity unknown — see Review."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
     }
   }
   return lines;

@@ -11,7 +11,7 @@ import {
 } from "../est/stated";
 import { compareSheets, markerCondition } from "../lighting/build";
 import { toLines } from "../lighting/pageAnalysis";
-import { UNTAGGED } from "../lighting/types";
+import { UNTAGGED, issueStatus } from "../lighting/types";
 import type {
   LightingResult,
   PackageFile,
@@ -126,7 +126,7 @@ export function plausibleDefinition(
 
 export function sheetIndex(sheets: SheetIssue[]): IndexRow[] {
   const current = new Map(
-    sheets.filter((s) => !s.superseded).map((s) => [s.sheet, s]),
+    sheets.filter((s) => issueStatus(s) === "current").map((s) => [s.sheet, s]),
   );
   return sheets.map((s) => ({
     sheet: s.sheet,
@@ -137,7 +137,7 @@ export function sheetIndex(sheets: SheetIssue[]): IndexRow[] {
     issue: s.issue,
     fileName: s.fileName,
     page: s.page,
-    status: s.superseded ? "superseded" : s.hasText ? "current" : "current",
+    status: issueStatus(s),
     supersededBy: s.superseded ? (current.get(s.sheet)?.issue ?? null) : null,
     revisionReason: s.revisionReason ?? null,
   }));
@@ -543,10 +543,40 @@ function readTrade(
   }
 
   // Numbered devices (schedule rows "103 | BP2E").
+  // Same code defined differently in two buildings is not one product.
+  const buildingOfDef = new Map(
+    defSheets.map((s) => [s.sheet, s.building ?? null]),
+  );
+  for (const c of codes.values()) {
+    const bs = new Set(
+      [...c.defSheets].map((x) => buildingOfDef.get(x) ?? null),
+    );
+    if (bs.size > 1 && c.descriptions.length > 1)
+      openItems.push(
+        `${trade.tab}: symbol ${c.code} is defined differently on ${[...c.defSheets].join(", ")} (${c.descriptions.join(" / ")}). Counts are per sheet; confirm the product for each building before pricing.`,
+      );
+  }
+  // Keyed by building: AMS device 103 and CRES device 103 are different devices.
   const deviceType = new Map<string, string>();
+  const devKey = (b: string | null | undefined, no: string) =>
+    `${b ?? ""}#${no}`;
   for (const s of defSheets)
     for (const d of numberedDevicesOn(itemsOf(s), new Set(codes.keys())))
-      if (!deviceType.has(d.no)) deviceType.set(d.no, d.type);
+      if (!deviceType.has(devKey(s.building, d.no)))
+        deviceType.set(devKey(s.building, d.no), d.type);
+  const anyBuildingDevices = [...deviceType.keys()].some(
+    (k) => !k.startsWith("#"),
+  );
+  // A device schedule naming no building serves plans only when no schedule
+  // names one; otherwise an unknown-building plan stays unmatched.
+  const devBuilding = (b: string | null | undefined) =>
+    anyBuildingDevices ? (b ?? "\u0000none") : "";
+  const devNumbersFor = (b: string | null | undefined) =>
+    new Set(
+      [...deviceType.keys()]
+        .filter((k) => k.startsWith(`${devBuilding(b)}#`))
+        .map((k) => k.slice(k.indexOf("#") + 1)),
+    );
   const numberedTypes = new Set(deviceType.values());
   const schedCount = new Map<string, number>();
   for (const t of deviceType.values())
@@ -600,15 +630,16 @@ function readTrade(
     // Numbered devices: each number counted once, on the first plan it is on.
     for (const no of drawnDeviceNumbers(
       items,
-      new Set(deviceType.keys()),
+      devNumbersFor(s.building),
       p.excludedRegions,
     )) {
-      if (seenNumbers.has(no)) {
-        repeatNumbers.push(`${no} (${seenNumbers.get(no)} and ${s.sheet})`);
+      const nk = `${devBuilding(s.building)}#${no}`;
+      if (seenNumbers.has(nk)) {
+        repeatNumbers.push(`${no} (${seenNumbers.get(nk)} and ${s.sheet})`);
         continue;
       }
-      seenNumbers.set(no, s.sheet);
-      bump(deviceType.get(no) as string, removal ? "remove" : "new", s.sheet);
+      seenNumbers.set(nk, s.sheet);
+      bump(deviceType.get(nk) as string, removal ? "remove" : "new", s.sheet);
     }
     const countable = countableFor(s.sheet, s.title);
     for (const c of codes.values())
@@ -905,7 +936,11 @@ function lightingLines(
       if (!(sh in perSheet)) perSheet[sh] = null;
     const scope = scopeOf[l.kind];
     const csi = csiFor(trade, "LUMINAIRE", scope, specs);
-    const tag = l.key.startsWith("new:") ? l.key.slice(4) : null;
+    const tag =
+      l.definition?.tag ??
+      (l.kind === "new" && l.key.startsWith("new:") && !l.key.includes("|")
+        ? l.key.slice(4)
+        : (gs[0]?.tag ?? null));
     const what = l.description
       .replace(
         /^(Furnish And Install New|Remove And Reinstall Existing|Remove Existing|Relocate Existing)\s*/i,
@@ -951,6 +986,9 @@ function lightingLines(
       laborHours: null,
       rateSource: null,
       notes,
+      building: l.building ?? null,
+      definition: l.definition ?? null,
+      system: "lighting_fixture",
     });
   }
   const mismatches = lighting.flags
@@ -1059,7 +1097,7 @@ export function buildBid(input: {
 }): BidResult {
   const { files, pages, lighting } = input;
   const builtAt = new Date().toISOString();
-  const current = lighting.sheets.filter((s) => !s.superseded);
+  const current = lighting.sheets.filter((s) => issueStatus(s) === "current");
   const index = sheetIndex(lighting.sheets);
   const unreadable = unreadablePages(pages);
   const specs = specSections(pages);

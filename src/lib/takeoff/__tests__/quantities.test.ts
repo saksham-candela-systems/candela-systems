@@ -251,3 +251,43 @@ describe("calibrated measurement", () => {
     ).toBe(150);
   });
 });
+
+describe("general pipeline: repeated sheet copies (Part 1 §3)", () => {
+  it("tied copies with different counts are unresolved, never a confirmed sum", () => {
+    const ds = [
+      det({ id: "a", sheetId: 1, qty: 1 }),
+      det({ id: "b", sheetId: 2, qty: 2 }),
+    ];
+    const dec = decideDetections(ds);
+    expect(dec.every((d) => d.excludedReason === null)).toBe(true);
+    expect(dec.every((d) => d.unresolvedIssue)).toBe(true);
+    const [row] = aggregateDetections(ds, dec);
+    expect(row.qty).toBeNull();
+    expect(row.reasons).toContain("possible_duplicate");
+    expect(row.calcText).toMatch(/unresolved duplicate/);
+  });
+
+  it("a later issue date wins regardless of page order", () => {
+    const ds = [
+      det({ id: "new", sheetId: 1, qty: 4, revisionDate: "2026-03-01" }),
+      det({ id: "old", sheetId: 2, qty: 9, revisionDate: "2025-11-01" }),
+    ];
+    const dec = decideDetections(ds);
+    const [row] = aggregateDetections(ds, dec);
+    expect(row.qty).toBe(4);
+    expect(dec.find((d) => d.id === "old")?.excludedReason).toMatch(
+      /Superseded/,
+    );
+  });
+
+  it("identical tied copies are reconciled once with evidence", () => {
+    const ds = [
+      det({ id: "a", sheetId: 1, qty: 3 }),
+      det({ id: "b", sheetId: 2, qty: 3 }),
+    ];
+    const dec = decideDetections(ds);
+    const [row] = aggregateDetections(ds, dec);
+    expect(row.qty).toBe(3);
+    expect(dec.find((d) => d.id === "b")?.excludedReason).toMatch(/identical/);
+  });
+});

@@ -278,51 +278,7 @@ export async function advanceLightingTakeoff(
       return { done: false, message: "Trade sheets read." };
     }
     if (run.status === "building") {
-      const [project] = await db
-        .select({
-          name: S.projects.name,
-          customer: S.projects.customer,
-          address: S.projects.address,
-          city: S.projects.city,
-          state: S.projects.state,
-          postalCode: S.projects.postalCode,
-        })
-        .from(S.projects)
-        .where(eq(S.projects.id, run.projectId));
-      const { TO_CONFIRM, projectAutofill } = await import(
-        "@/lib/takeoff/lighting/projectAutofill"
-      );
-      const pages = await loadPages(takeoffId);
-      const result = buildLightingResult({
-        files,
-        pages,
-        projectName:
-          project && project.name !== TO_CONFIRM ? project.name : null,
-      });
-      result.log.unshift(...(JSON.parse(run.intakeLog) as string[]));
-      result.bid = await buildPricedBid(
-        files,
-        pages,
-        result,
-        JSON.parse(run.settings),
-      );
-      if (project) {
-        const patch = projectAutofill(project, result.header);
-        if (Object.keys(patch).length) {
-          await db
-            .update(S.projects)
-            .set(patch)
-            .where(eq(S.projects.id, run.projectId));
-          result.log.push(
-            `Project details filled from the drawings: ${Object.keys(patch).join(", ")}.`,
-          );
-        }
-      }
-      await update(takeoffId, {
-        status: "ready",
-        result: JSON.stringify(result),
-        error: null,
-      });
+      await buildAndStoreResult(takeoffId);
       return { done: true, message: "Takeoff ready." };
     }
     return { done: true, message: run.status };
@@ -437,12 +393,73 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
 
 // ─── bid takeoff (multi-trade) ─────────────────────────────────────────────
 
+/**
+ * Rebuilds the stored result from the stored page records, the persisted
+ * estimator decisions and the saved settings. No PDF is re-read, so a
+ * decision or repricing never needs re-extraction.
+ */
+export async function buildAndStoreResult(takeoffId: number) {
+  const { db, S, eq } = await deps();
+  const [run] = await db
+    .select()
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+  if (!run) throw new Error("That lighting takeoff no longer exists.");
+  const files = JSON.parse(run.files) as PackageFile[];
+  const [project] = await db
+    .select({
+      name: S.projects.name,
+      customer: S.projects.customer,
+      address: S.projects.address,
+      city: S.projects.city,
+      state: S.projects.state,
+      postalCode: S.projects.postalCode,
+    })
+    .from(S.projects)
+    .where(eq(S.projects.id, run.projectId));
+  const { TO_CONFIRM, projectAutofill } = await import(
+    "@/lib/takeoff/lighting/projectAutofill"
+  );
+  const pages = await loadPages(takeoffId);
+  const result = buildLightingResult({
+    files,
+    pages,
+    projectName: project && project.name !== TO_CONFIRM ? project.name : null,
+    decisions: JSON.parse(run.decisions || "[]"),
+  });
+  result.log.unshift(...(JSON.parse(run.intakeLog) as string[]));
+  result.bid = await buildPricedBid(
+    files,
+    pages,
+    result,
+    JSON.parse(run.settings),
+  );
+  if (project) {
+    const patch = projectAutofill(project, result.header);
+    if (Object.keys(patch).length) {
+      await db
+        .update(S.projects)
+        .set(patch)
+        .where(eq(S.projects.id, run.projectId));
+      result.log.push(
+        `Project details filled from the drawings: ${Object.keys(patch).join(", ")}.`,
+      );
+    }
+  }
+  await update(takeoffId, {
+    status: "ready",
+    result: JSON.stringify(result),
+    error: null,
+  });
+  return result;
+}
+
 /** Items, counts, catalogue pricing and the step-7 checks. */
 export async function buildPricedBid(
   files: PackageFile[],
   pages: PageRecord[],
   lighting: import("@/lib/takeoff/lighting/types").LightingResult,
-  settings: Partial<import("@/lib/takeoff/lighting/types").LightingSettings>,
+  settings: unknown,
 ) {
   const { buildBid } = await import("@/lib/takeoff/bid/build");
   const { applyRates } = await import("@/lib/takeoff/bid/pricing");
@@ -450,8 +467,8 @@ export async function buildPricedBid(
   const { bidSheets, workbookChecks } = await import(
     "@/lib/takeoff/bid/workbook"
   );
-  const { DEFAULT_LIGHTING_SETTINGS } = await import(
-    "@/lib/takeoff/lighting/types"
+  const { adaptSettings, toLightingSettings } = await import(
+    "@/lib/takeoff/est/settingsContract"
   );
   const { loadCatalogueIndex } = await import("./catalogueIndex");
   const { db, S, sql } = await deps();
@@ -461,7 +478,7 @@ export async function buildPricedBid(
     .from(S.catalogueLabor);
   bid.lines = applyRates(bid.lines, await loadCatalogueIndex(), n);
   bid.checks = lineChecks(bid);
-  const st = { ...DEFAULT_LIGHTING_SETTINGS, ...settings };
+  const st = toLightingSettings(adaptSettings(settings));
   const names = bidFileNames(files);
   bid.checks.push(
     ...workbookChecks(bid, bidSheets(bid, st, names.read, names.other)),
@@ -618,6 +635,7 @@ async function tradeLegendStep(
     "@/lib/takeoff/bid/trades"
   );
   const { definitionsOn } = await import("@/lib/takeoff/bid/extract");
+  // Legends are read from every non-superseded copy, unresolved ones included.
   const current = indexSheets(pages, [], []).filter((s) => !s.superseded);
   const target = current
     .map((s) => ({

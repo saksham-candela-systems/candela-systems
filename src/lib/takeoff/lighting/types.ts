@@ -172,6 +172,9 @@ export type CountGroup = {
   basis: "text" | "vision";
   boxes: Box[];
   note: string | null;
+  building?: string | null;
+  /** Null = the tag could not be tied to one definition (unresolved). */
+  definitionKey?: string | null;
 };
 
 export type ReviewFlag = {
@@ -201,15 +204,81 @@ export type SheetIssue = {
   building?: string | null;
   /** Why this page is or is not superseded. */
   revisionReason?: string;
+  /**
+   * Explicit issue state. "unresolved" = tied copies with no evidence of
+   * which one is valid: kept for evidence, never summed into a confirmed
+   * total. Older saved results have no status; read them via `issueStatus`.
+   */
+  status?: "current" | "superseded" | "unresolved";
+  /** Key shared by every copy of one building + sheet ("AMS|E101"). */
+  issueKey?: string;
+  /** Fingerprint of the tied candidate set a decision was made against. */
+  candidateSet?: string;
+};
+
+export function issueStatus(
+  s: SheetIssue,
+): "current" | "superseded" | "unresolved" {
+  return s.status ?? (s.superseded ? "superseded" : "current");
+}
+
+/** Persisted estimator decision. Never inferred; always reason + actor. */
+export type TakeoffDecision = {
+  id: string;
+  kind: "select_sheet_issue";
+  /** `SheetIssue.issueKey`. */
+  subject: string;
+  choice: { fileSha: string; page: number };
+  /** Candidate fingerprint the decision applied to; a changed set = stale. */
+  candidateSet: string;
+  reason: string;
+  actor: string | null;
+  at: string;
 };
 
 export type FixtureType = ScheduleRow & {
   family: string;
   sourceSheet: string;
   sourceIssue: string;
+  /** Building of the schedule sheet; null = schedule names no building. */
+  building?: string | null;
+  /** building + schedule sheet + tag + effective issue. */
+  definitionKey?: string;
+};
+
+/** Product identity carried from definition to estimate line. */
+export type DefinitionRef = {
+  key: string;
+  building: string | null;
+  tag: string;
+  description: string;
+  manufacturer: string | null;
+  model: string | null;
+  sourceSheet: string;
+  sourceIssue: string;
+  emergency: boolean;
+};
+
+/** One relocation/reinstall operation linking its two views. */
+export type RelocationOperation = {
+  id: string;
+  building: string | null;
+  tag: string;
+  condition: FixtureCondition;
+  source: { sheet: string; page: number; fileSha: string; box: Box } | null;
+  destination: {
+    sheet: string;
+    page: number;
+    fileSha: string;
+    box: Box;
+  } | null;
+  decision: "merged" | "kept_both_uncertain" | "single_view";
+  evidence: string;
 };
 
 export type FixtureCount = {
+  definitionKey?: string | null;
+  building?: string | null;
   tag: string;
   condition: FixtureCondition;
   perSheet: Record<string, number | null>;
@@ -237,6 +306,8 @@ export type LightingLine = {
   laborHours: number;
   flag: string | null;
   groupIds: string[];
+  building?: string | null;
+  definition?: DefinitionRef | null;
 };
 
 export type LightingSettings = {
@@ -296,6 +367,9 @@ export type LightingResult = {
   lines: LightingLine[];
   flags: ReviewFlag[];
   log: string[];
+  operations?: RelocationOperation[];
+  /** Decisions applied in this build, plus stale ones. */
+  decisions?: { applied: TakeoffDecision[]; stale: TakeoffDecision[] };
   /** Multi-trade bid takeoff (Electrical, AV, Rigging, Theatrical Lighting). */
   bid?: import("../bid/types").BidResult;
 };

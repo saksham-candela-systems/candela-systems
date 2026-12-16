@@ -17,7 +17,7 @@ export type IndexRow = {
   issue: string;
   fileName: string;
   page: number;
-  status: "current" | "superseded" | "unreadable";
+  status: "current" | "superseded" | "unresolved" | "unreadable";
   /** For superseded rows: the issue that replaced it. */
   supersededBy: string | null;
 };
@@ -46,6 +46,12 @@ export type BidLine = {
   laborHours: number | null;
   rateSource: string | null;
   notes: string[];
+  /** Building the line belongs to; set when known at aggregation. */
+  building?: string | null;
+  /** Product identity (lighting fixtures); kept through pricing/export. */
+  definition?: import("../lighting/types").DefinitionRef | null;
+  /** Explicit system/equipment class from definition context, if any. */
+  system?: string | null;
 };
 
 export type SpecSection = {

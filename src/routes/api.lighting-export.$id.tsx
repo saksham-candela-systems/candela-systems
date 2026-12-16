@@ -34,14 +34,14 @@ export const Route = createFileRoute("/api/lighting-export/$id")({
           .select({ name: projects.name, ref: projects.referenceCode })
           .from(projects)
           .where(eq(projects.id, run.projectId));
-        const { DEFAULT_LIGHTING_SETTINGS } = await import(
-          "@/lib/takeoff/lighting/types"
+        const { adaptSettings, toLightingSettings } = await import(
+          "@/lib/takeoff/est/settingsContract"
         );
         const result = JSON.parse(run.result);
-        const settings = {
-          ...DEFAULT_LIGHTING_SETTINGS,
-          ...JSON.parse(run.settings),
-        };
+        // One settings contract for the screen and the export.
+        const settings = toLightingSettings(
+          adaptSettings(JSON.parse(run.settings || "{}")),
+        );
         const files = JSON.parse(run.files);
         let bytes: Uint8Array;
         let name: string;

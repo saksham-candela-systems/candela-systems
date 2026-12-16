@@ -4,9 +4,14 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import type {
+  SettingsPatch,
+  TakeoffSettings,
+} from "@/lib/takeoff/est/settingsContract";
+import type { EstimateSummary } from "@/lib/takeoff/est/workbook";
+import type {
   LightingResult,
-  LightingSettings,
   PackageFile,
+  TakeoffDecision,
 } from "@/lib/takeoff/lighting/types";
 
 const CHUNK_MAX_B64 = 8_000_000;
@@ -84,8 +89,8 @@ export const createLightingTakeoff = createServerFn({ method: "POST" })
     const viewer = await (await import("@/server/viewer")).requireViewer(
       "start a lighting takeoff",
     );
-    const { DEFAULT_LIGHTING_SETTINGS } = await import(
-      "@/lib/takeoff/lighting/types"
+    const { defaultTakeoffSettings } = await import(
+      "@/lib/takeoff/est/settingsContract"
     );
     const { db, S, eq } = await deps();
     const [project] = await db
@@ -111,7 +116,8 @@ export const createLightingTakeoff = createServerFn({ method: "POST" })
         projectId: data.projectId,
         status: "uploading",
         files: "[]",
-        settings: JSON.stringify(DEFAULT_LIGHTING_SETTINGS),
+        // Defaults stored as PROPOSALS (source proposed_default), not confirmed.
+        settings: JSON.stringify(defaultTakeoffSettings()),
         useVision: data.useVision,
         intakeLog: JSON.stringify(data.intakeLog.slice(0, 500)),
         createdBy: viewer.name ?? viewer.email ?? null,
@@ -203,8 +209,11 @@ export type LightingTakeoffView = {
   error: string | null;
   useVision: boolean;
   files: PackageFile[];
-  settings: LightingSettings;
+  settings: TakeoffSettings;
   result: LightingResult | null;
+  /** Same numbers the export writes (null when there is no bid result). */
+  estimate: EstimateSummary | null;
+  decisions: TakeoffDecision[];
   pagesRead: number;
   /** Read by an older version of the reader — "Re-read drawings" fixes it. */
   outdated: boolean;
@@ -223,11 +232,11 @@ export const getLightingTakeoff = createServerFn({ method: "GET" })
       .select({ n: count() })
       .from(S.lightingTakeoffPages)
       .where(eq(S.lightingTakeoffPages.takeoffId, run.id));
-    const { DEFAULT_LIGHTING_SETTINGS } = await import(
-      "@/lib/takeoff/lighting/types"
-    );
     const { PAGE_ANALYSIS_VERSION } = await import(
       "@/lib/takeoff/lighting/pageAnalysis"
+    );
+    const { adaptSettings } = await import(
+      "@/lib/takeoff/est/settingsContract"
     );
     const [sample] = await db
       .select({ record: S.lightingTakeoffPages.record })
@@ -246,76 +255,117 @@ export const getLightingTakeoff = createServerFn({ method: "GET" })
       error: run.error,
       useVision: run.useVision,
       files: JSON.parse(run.files),
-      settings: { ...DEFAULT_LIGHTING_SETTINGS, ...JSON.parse(run.settings) },
+      settings: adaptSettings(JSON.parse(run.settings || "{}")),
       result: run.result ? JSON.parse(run.result) : null,
+      estimate: run.result ? await estimateFor(run) : null,
+      decisions: JSON.parse(run.decisions || "[]"),
       pagesRead: Number(n),
       createdAt: run.createdAt.toISOString(),
     };
   });
 
-function validSettings(s: LightingSettings): LightingSettings {
-  const pct = (v: number, name: string) => {
-    if (!Number.isFinite(v) || v < 0 || v > 5)
-      throw new Error(`${name} must be between 0% and 500%.`);
-    return v;
-  };
-  const num = (v: number, name: string) => {
-    if (!Number.isFinite(v) || v < 0 || v > 1_000_000)
-      throw new Error(`${name} must be a positive number.`);
-    return v;
-  };
-  const r = s.rates;
-  return {
-    includeNewFixtures: Boolean(s.includeNewFixtures),
-    laborRatePerHour: num(s.laborRatePerHour, "Labor per hour"),
-    overheadPct: pct(s.overheadPct, "Overheads"),
-    profitPct: pct(s.profitPct, "Profit"),
-    profitBase: s.profitBase === "total" ? "total" : "total_plus_overheads",
-    glWorkersCompPct: pct(s.glWorkersCompPct, "GL & Worker's Comp."),
-    pmFeesPct: pct(s.pmFeesPct, "PM fees"),
-    bondingPct: pct(s.bondingPct, "Bonding"),
-    rates: {
-      remove: {
-        material: num(r.remove.material, "Rate"),
-        labor: num(r.remove.labor, "Hours"),
-      },
-      reinstall: {
-        material: num(r.reinstall.material, "Rate"),
-        labor: num(r.reinstall.labor, "Hours"),
-      },
-      relocate: {
-        material: num(r.relocate.material, "Rate"),
-        labor: num(r.relocate.labor, "Hours"),
-      },
-      track_head_remove: {
-        material: num(r.track_head_remove.material, "Rate"),
-        labor: num(r.track_head_remove.labor, "Hours"),
-      },
-      new: { material: null, labor: num(r.new.labor, "Hours") },
-    },
-  };
+async function estimateFor(run: { result: string | null; settings: string }) {
+  const result = run.result ? (JSON.parse(run.result) as LightingResult) : null;
+  if (!result?.bid) return null;
+  const { estimateLinesFromBid, estimateSettingsFromBid } = await import(
+    "@/lib/takeoff/est/fromBid"
+  );
+  const { summarizeEstimate } = await import("@/lib/takeoff/est/workbook");
+  const saved = JSON.parse(run.settings || "{}");
+  return summarizeEstimate(
+    estimateLinesFromBid(result.bid),
+    estimateSettingsFromBid(result.bid, saved, []),
+  );
 }
 
 export const updateLightingSettings = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: {
-      projectId: number;
-      takeoffId: number;
-      settings: LightingSettings;
-    }) => input,
+    (input: { projectId: number; takeoffId: number; patch: SettingsPatch }) =>
+      input,
   )
   .handler(async ({ data }) => {
-    await (await import("@/server/viewer")).requireViewer("change settings");
+    const viewer = await (await import("@/server/viewer")).requireViewer(
+      "change a takeoff",
+    );
+    const actor = viewer.name ?? viewer.email ?? null;
     const run = await loadRun(data.takeoffId);
     if (run.projectId !== data.projectId)
       throw new Error("That takeoff belongs to another project.");
-    const settings = validSettings(data.settings);
+    const { adaptSettings, applySettingsPatch } = await import(
+      "@/lib/takeoff/est/settingsContract"
+    );
+    const settings = applySettingsPatch(
+      adaptSettings(JSON.parse(run.settings || "{}")),
+      data.patch,
+      actor,
+    );
     const { db, S, eq } = await deps();
     await db
       .update(S.lightingTakeoffs)
       .set({ settings: JSON.stringify(settings), updatedAt: new Date() })
       .where(eq(S.lightingTakeoffs.id, run.id));
     return settings;
+  });
+
+/**
+ * Persists the estimator's choice of the valid copy of a duplicated sheet
+ * and rebuilds the result from stored pages (no re-reading).
+ */
+export const decideSheetIssue = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      projectId: number;
+      takeoffId: number;
+      issueKey: string;
+      fileSha: string;
+      page: number;
+      reason: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const viewer = await (await import("@/server/viewer")).requireViewer(
+      "change a takeoff",
+    );
+    const actor = viewer.name ?? viewer.email ?? null;
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    const reason = String(data.reason ?? "")
+      .trim()
+      .slice(0, 500);
+    if (!reason) throw new Error("Give a reason for choosing this issue.");
+    const result = run.result
+      ? (JSON.parse(run.result) as LightingResult)
+      : null;
+    const copies = (result?.sheets ?? []).filter(
+      (s) => s.issueKey === data.issueKey && s.status === "unresolved",
+    );
+    const pick = copies.find(
+      (s) => s.fileSha === data.fileSha && s.page === data.page,
+    );
+    if (!pick?.candidateSet)
+      throw new Error("That copy is not one of the unresolved duplicates.");
+    const decisions = JSON.parse(run.decisions || "[]") as TakeoffDecision[];
+    decisions.push({
+      id: `d${Date.now()}`,
+      kind: "select_sheet_issue",
+      subject: data.issueKey,
+      choice: { fileSha: data.fileSha, page: data.page },
+      candidateSet: pick.candidateSet,
+      reason,
+      actor,
+      at: new Date().toISOString(),
+    });
+    const { db, S, eq } = await deps();
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ decisions: JSON.stringify(decisions), updatedAt: new Date() })
+      .where(eq(S.lightingTakeoffs.id, run.id));
+    const { buildAndStoreResult } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    await buildAndStoreResult(run.id);
+    return { ok: true };
   });
 
 /** Rebuilds the result from the stored page records (no re-reading). */

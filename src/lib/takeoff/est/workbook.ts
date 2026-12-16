@@ -32,6 +32,10 @@ export type EstimateLine = {
   responsibility: "included" | "quoted" | "by_others" | "existing";
   status: string;
   source: string;
+  /** Product identity (building + schedule + tag + issue); never merged. */
+  definitionKey?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
 };
 
 export type Input<T> = { value: T | null; source: string };
@@ -89,6 +93,7 @@ export const SECTION_ORDER = [
   "DEMOLITION, RELOCATION & RE-INSTALLATION",
   "THEATRE",
   "TEMPORARY POWER ALLOWANCES",
+  "UNRESOLVED – REVIEW CLASSIFICATION",
 ] as const;
 
 const RECAP = "Bid Recap & Summary";
@@ -756,5 +761,63 @@ export function writeEstimateWorkbook(
     }),
     sheets,
     formulas: check.formulas,
+  };
+}
+
+export type EstimateSummary = {
+  rows: { label: string; value: number | null }[];
+  baseBid: number | null;
+  /** Material + labor of the lines that are priced (known portion). */
+  pricedPortion: number | null;
+  missingInputs: string[];
+  unpricedLines: number;
+};
+
+/**
+ * The displayed estimate. Read from the SAME workbook build the export
+ * writes (cached formula values), so screen and file cannot disagree.
+ */
+export function summarizeEstimate(
+  lines: EstimateLine[],
+  st: EstimateSettings,
+): EstimateSummary {
+  const { sheets } = writeEstimateWorkbook(lines, st);
+  const recapSheet = sheets[0];
+  const rows: { label: string; value: number | null }[] = [];
+  let started = false;
+  for (const row of recapSheet.rows) {
+    const label = row[2];
+    const val = row[4];
+    if (label?.t === "s" && label.v === "TOTAL MATERIAL COST") started = true;
+    if (!started || label?.t !== "s") continue;
+    const cached = val && val.t === "f" ? val.cached : null;
+    rows.push({
+      label: String(label.v),
+      value: typeof cached === "number" ? cached : null,
+    });
+    if (label.v === "BASE BID PRICE") break;
+  }
+  const get = (l: string) => rows.find((r) => r.label === l)?.value ?? null;
+  const ins: [string, { value: number | null }][] = [
+    ["labor rate", st.laborRate],
+    ["material tax", st.materialTax],
+    ["labor tax", st.laborTax],
+    ["overhead", st.overhead],
+    ["profit", st.profit],
+    ["bond", st.bond],
+    ["allowance", st.allowance],
+    ["mobilization", st.mobilization],
+    ["subcontracts", st.subcontracts],
+    ["bid security", st.bidSecurity],
+  ];
+  const mat = get("TOTAL MATERIAL COST");
+  const lab = get("TOTAL LABOR COST");
+  return {
+    rows,
+    baseBid: get("BASE BID PRICE"),
+    pricedPortion:
+      mat === null && lab === null ? null : (mat ?? 0) + (lab ?? 0),
+    missingInputs: ins.filter(([, v]) => v.value === null).map(([k]) => k),
+    unpricedLines: lines.filter((l) => l.status !== "priced").length,
   };
 }

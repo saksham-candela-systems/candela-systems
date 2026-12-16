@@ -46,6 +46,9 @@ export type DetectionInput = {
   context: CountContext;
   ambiguous: boolean;
   locator: Locator | null;
+  /** Issue evidence printed on the sheet (not plot or licence dates). */
+  revision?: string | null;
+  revisionDate?: string | null;
 };
 
 export type DetectionDecision = {
@@ -53,7 +56,95 @@ export type DetectionDecision = {
   /** null = contributes; otherwise why it was dropped. */
   excludedReason: string | null;
   possibleDuplicate: boolean;
+  /**
+   * Set when this sheet number was supplied more than once and no copy has a
+   * later issue: the count is kept as evidence but is not a confirmed total.
+   */
+  unresolvedIssue?: string | null;
 };
+
+function issueRank(d: {
+  revision?: string | null;
+  revisionDate?: string | null;
+}): [number, number] {
+  const t = d.revisionDate ? Date.parse(d.revisionDate) : Number.NaN;
+  const r = /\d+/.exec(d.revision ?? "")?.[0];
+  return [Number.isNaN(t) ? -1 : t, r === undefined ? -1 : Number(r)];
+}
+
+function cmpRank(a: [number, number], b: [number, number]) {
+  return a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1];
+}
+
+/**
+ * For each sheet number supplied on more than one page: the copy with a
+ * strictly later issue (revision date, then revision number) is current and
+ * the others superseded. Copies tied on issue evidence are reconciled only
+ * when their counts are identical; otherwise every copy is unresolved.
+ * Page / file order is never used to choose.
+ */
+export function resolveSheetCopies(
+  detections: DetectionInput[],
+): Map<
+  number,
+  { status: "current" | "superseded" | "unresolved"; why: string }
+> {
+  const bySheetKey = new Map<string, Map<number, DetectionInput[]>>();
+  for (const d of detections) {
+    if (!d.sheetKey) continue;
+    const m = bySheetKey.get(d.sheetKey) ?? new Map<number, DetectionInput[]>();
+    m.set(d.sheetId, [...(m.get(d.sheetId) ?? []), d]);
+    bySheetKey.set(d.sheetKey, m);
+  }
+  const out = new Map<
+    number,
+    { status: "current" | "superseded" | "unresolved"; why: string }
+  >();
+  for (const [key, copies] of bySheetKey) {
+    if (copies.size < 2) continue;
+    const ids = [...copies.keys()];
+    const rank = (id: number) => issueRank(copies.get(id)?.[0] ?? {});
+    const best = ids.reduce((a, b) => (cmpRank(rank(b), rank(a)) > 0 ? b : a));
+    const tied = ids.filter((id) => cmpRank(rank(id), rank(best)) === 0);
+    const label = copies.get(best)?.[0]?.sheetLabel ?? key;
+    if (tied.length === 1) {
+      for (const id of ids)
+        out.set(id, {
+          status: id === best ? "current" : "superseded",
+          why:
+            id === best
+              ? `Latest issue of ${label}`
+              : `Superseded by a later issue of ${label}`,
+        });
+      continue;
+    }
+    const fp = (id: number) =>
+      (copies.get(id) ?? [])
+        .map((d) => `${itemKey(d)}|${d.qty}`)
+        .sort()
+        .join(";");
+    const identical = tied.every((id) => fp(id) === fp(tied[0]));
+    const keep = Math.min(...tied);
+    for (const id of ids) {
+      if (!tied.includes(id))
+        out.set(id, {
+          status: "superseded",
+          why: `Superseded by a later issue of ${label}`,
+        });
+      else if (identical)
+        out.set(id, {
+          status: id === keep ? "current" : "superseded",
+          why: `${tied.length} copies of ${label} have identical counts; counted once`,
+        });
+      else
+        out.set(id, {
+          status: "unresolved",
+          why: `${label} supplied ${tied.length} times with no later issue on any copy; quantity unresolved until the valid issue is chosen`,
+        });
+    }
+  }
+  return out;
+}
 
 /**
  * Drops detections that would double-count, and says why.
@@ -77,13 +168,7 @@ export function decideDetections(
       .map((d) => itemKey(d)),
   );
 
-  // First sheet id seen for each normalised sheet key.
-  const canonicalSheet = new Map<string, number>();
-  for (const d of detections) {
-    if (!d.sheetKey) continue;
-    if (!canonicalSheet.has(d.sheetKey))
-      canonicalSheet.set(d.sheetKey, d.sheetId);
-  }
+  const copies = resolveSheetCopies(detections);
 
   // Exact repeats of a group on one sheet (same symbol, region and count) are
   // suspicious — overlapping tiles produce exactly this — so they are flagged,
@@ -111,10 +196,17 @@ export function decideDetections(
       planItems.has(itemKey(d))
     ) {
       excludedReason = "Shown on riser/diagram and counted on plans";
-    } else if (d.sheetKey && canonicalSheet.get(d.sheetKey) !== d.sheetId) {
-      excludedReason = "Same drawing sheet supplied more than once";
+    } else if (copies.get(d.sheetId)?.status === "superseded") {
+      excludedReason = copies.get(d.sheetId)?.why ?? "Superseded sheet copy";
     }
-    return { id: d.id, excludedReason, possibleDuplicate };
+    const c = copies.get(d.sheetId);
+    return {
+      id: d.id,
+      excludedReason,
+      possibleDuplicate,
+      unresolvedIssue:
+        !excludedReason && c?.status === "unresolved" ? c.why : null,
+    };
   });
 }
 
@@ -183,11 +275,17 @@ export function aggregateDetections(
   const rows: AggregatedRow[] = [];
   for (const [rowKey, list] of groups) {
     const first = list[0];
-    const known = list.filter((d) => d.qty !== null);
+    const unresolved = list.filter(
+      (d) => decisionById.get(d.id)?.unresolvedIssue,
+    );
+    const known = list.filter(
+      (d) => d.qty !== null && !decisionById.get(d.id)?.unresolvedIssue,
+    );
     const unknownGroups = list.length - known.length;
     const knownQty = round4(known.reduce((s, d) => s + (d.qty ?? 0), 0));
     const reasons = new Set<ReviewReason>();
-    if (unknownGroups > 0) reasons.add("missing_quantity");
+    if (unknownGroups > unresolved.length) reasons.add("missing_quantity");
+    if (unresolved.length > 0) reasons.add("possible_duplicate");
     if (list.some((d) => d.ambiguous)) reasons.add("ambiguous_symbol");
     if (list.some((d) => decisionById.get(d.id)?.possibleDuplicate)) {
       reasons.add("possible_duplicate");
@@ -203,7 +301,12 @@ export function aggregateDetections(
       bySheet.set(label, round4((bySheet.get(label) ?? 0) + (d.qty ?? 0)));
     }
     const parts = [...bySheet].map(([s, q]) => `${s}: ${fmt(q)}`);
-    if (unknownGroups) parts.push(`${unknownGroups} group(s) unreadable`);
+    const unreadable = unknownGroups - unresolved.length;
+    if (unreadable) parts.push(`${unreadable} group(s) unreadable`);
+    if (unresolved.length)
+      parts.push(
+        `${unresolved.length} group(s) on unresolved duplicate sheets (${[...new Set(unresolved.map((d) => decisionById.get(d.id)?.unresolvedIssue))].join("; ")})`,
+      );
 
     rows.push({
       rowKey,

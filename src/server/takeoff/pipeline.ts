@@ -1045,6 +1045,8 @@ export async function buildRows(run: Run): Promise<void> {
         sheetId: s.id,
         sheetLabel: s.sheetLabel,
         sheetKey: s.sheetKey ?? `${s.fileId}:${s.pageNumber}`,
+        revision: s.revision,
+        revisionDate: s.revisionDate,
         sheetKind: (s.kind ?? "other") as SheetKind,
         floor: s.floor,
         symbolKey,

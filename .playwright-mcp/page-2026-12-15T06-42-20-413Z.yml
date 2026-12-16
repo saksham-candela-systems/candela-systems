@@ -1,0 +1,100 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e2]:
+    - generic [ref=f3e6]:
+      - list [ref=f3e8]:
+        - listitem [ref=f3e9]:
+          - button [ref=f3e10]
+      - generic [ref=f3e15]:
+        - generic [ref=f3e16]:
+          - generic: Navigation
+          - list [ref=f3e18]:
+            - listitem [ref=f3e19]:
+              - link "Projects" [ref=f3e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f3e121]:
+              - link "Manager View" [ref=f3e122] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f3e31]:
+              - link "Drafts" [ref=f3e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f3e36]:
+              - link "Audits & Files" [ref=f3e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f3e42]:
+              - link "Equipment & Material Prices" [ref=f3e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f3e46]:
+              - link "Installation Time" [ref=f3e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f3e51]:
+              - link "Approvals" [ref=f3e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f3e57]:
+              - link "Settings" [ref=f3e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f3e62]:
+              - link "Profile" [ref=f3e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f3e68]:
+          - generic: Tools
+          - list [ref=f3e70]:
+            - listitem [ref=f3e71]:
+              - link "Lumen AI" [ref=f3e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f3e80]:
+              - link "Background jobs" [ref=f3e81] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f3e86]:
+              - link "Rate Catalogue" [ref=f3e87] [cursor=pointer]:
+                - /url: /rate-catalogue
+      - button "U" [ref=f3e93]
+    - main [ref=f3e96]:
+      - generic [ref=f3e97]:
+        - generic [ref=f3e98]:
+          - generic [ref=f3e99]:
+            - button "Toggle Sidebar" [ref=f3e100]
+            - separator [ref=f3e102]
+            - navigation "breadcrumb" [ref=f3e103]:
+              - list [ref=f3e104]:
+                - listitem [ref=f3e105]:
+                  - generic [ref=f3e106]: Candela Systems
+                - listitem [ref=f3e107]
+                - listitem [ref=f3e110]:
+                  - link "Drawing Takeoff" [disabled] [ref=f3e111]
+          - textbox "Search projects…" [ref=f3e113]
+        - main [ref=f3e114]:
+          - generic [ref=f3e116]:
+            - generic [ref=f3e117]:
+              - link "Back to quote" [ref=f3e118] [cursor=pointer]:
+                - /url: /quote/12
+              - heading "Drawing Takeoff" [level=1] [ref=f3e119]
+            - generic [ref=f3e127]:
+              - generic [ref=f3e128]:
+                - generic [ref=f3e129]: Takeoffs for this project
+                - button "New takeoff" [ref=f3e130]
+              - table [ref=f3e133]:
+                - rowgroup [ref=f3e134]:
+                  - row [ref=f3e135]:
+                    - columnheader "#" [ref=f3e136]
+                    - columnheader "Status" [ref=f3e137]
+                    - columnheader "Scope" [ref=f3e138]
+                    - columnheader "Started" [ref=f3e139]
+                    - columnheader "Revision of" [ref=f3e140]
+                    - columnheader "Applied" [ref=f3e141]
+                - rowgroup
+            - generic [ref=f3e142]:
+              - generic [ref=f3e143]: Lighting fixture takeoffs
+              - table [ref=f3e147]:
+                - rowgroup [ref=f3e148]:
+                  - row [ref=f3e149]:
+                    - columnheader "#" [ref=f3e150]
+                    - columnheader "Status" [ref=f3e151]
+                    - columnheader "Files" [ref=f3e152]
+                    - columnheader "Started" [ref=f3e153]
+                - rowgroup [ref=f3e154]:
+                  - row [ref=f3e155] [cursor=pointer]:
+                    - cell "8" [ref=f3e156]
+                    - cell "Ready" [ref=f3e157]
+                    - cell "11" [ref=f3e159]
+                    - cell "12/14/2026, 2:35:07 AM · Shubham Chaudhary" [ref=f3e160]
+  - region "Notifications alt+T"

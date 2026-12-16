@@ -1,0 +1,59 @@
+- generic [active] [ref=f12e1]:
+  - generic [ref=f12e2]:
+    - generic [ref=f12e6]:
+      - list [ref=f12e8]:
+        - listitem [ref=f12e9]:
+          - button [ref=f12e10]
+      - generic [ref=f12e15]:
+        - generic [ref=f12e16]:
+          - generic: Navigation
+          - list [ref=f12e18]:
+            - listitem [ref=f12e19]:
+              - link "Projects" [ref=f12e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f12e31]:
+              - link "Drafts" [ref=f12e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f12e36]:
+              - link "Audits & Files" [ref=f12e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f12e42]:
+              - link "Approvals" [ref=f12e43] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f12e48]:
+              - link "Settings" [ref=f12e49] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f12e53]:
+              - link "Profile" [ref=f12e54] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f12e59]:
+          - generic: Tools
+          - list [ref=f12e61]:
+            - listitem [ref=f12e62]:
+              - link "Lumen AI" [ref=f12e63] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f12e71]:
+              - link "Background jobs" [ref=f12e72] [cursor=pointer]:
+                - /url: /jobs
+      - button "U" [ref=f12e79]
+    - main [ref=f12e82]:
+      - generic [ref=f12e83]:
+        - generic [ref=f12e84]:
+          - generic [ref=f12e85]:
+            - button "Toggle Sidebar" [ref=f12e86]
+            - separator [ref=f12e88]
+            - navigation "breadcrumb" [ref=f12e89]:
+              - list [ref=f12e90]:
+                - listitem [ref=f12e91]:
+                  - generic [ref=f12e92]: Candela Systems
+                - listitem [ref=f12e93]
+                - listitem [ref=f12e96]:
+                  - link "Page" [disabled] [ref=f12e97]
+          - textbox "Search projects…" [ref=f12e99]
+        - main [ref=f12e100]:
+          - generic [ref=f12e103]:
+            - link "Back to quote" [ref=f12e104] [cursor=pointer]:
+              - /url: /quote/3
+            - heading "Drawing Takeoff" [level=1] [ref=f12e105]
+            - button "All takeoffs" [ref=f12e106]
+  - region "Notifications alt+T"

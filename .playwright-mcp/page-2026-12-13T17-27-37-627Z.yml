@@ -1,0 +1,174 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e188]:
+              - link "Manager View" [ref=e189] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Approvals" [ref=e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e57]:
+              - link "Settings" [ref=e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e62]:
+              - link "Profile" [ref=e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e68]:
+          - generic: Tools
+          - list [ref=e70]:
+            - listitem [ref=e71]:
+              - link "Lumen AI" [ref=e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e80]:
+              - link "Background jobs" [ref=e81] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=e86]:
+              - link "Rate Catalogue" [ref=e87] [cursor=pointer]:
+                - /url: /rate-catalogue
+      - button "U" [ref=e93]
+    - main [ref=e96]:
+      - generic [ref=e97]:
+        - generic [ref=e98]:
+          - generic [ref=e99]:
+            - button "Toggle Sidebar" [ref=e100]
+            - separator [ref=e102]
+            - navigation "breadcrumb" [ref=e103]:
+              - list [ref=e104]:
+                - listitem [ref=e105]:
+                  - generic [ref=e106]: Candela Systems
+                - listitem [ref=e107]
+                - listitem [ref=e110]:
+                  - link "Projects" [disabled] [ref=e111]
+          - textbox "Search projects…" [ref=e113]
+        - main [ref=e114]:
+          - generic [ref=e116]:
+            - generic [ref=e117]:
+              - generic [ref=e118]:
+                - heading "Good evening" [level=1] [ref=e119]
+                - paragraph [ref=e194]: No quotes awaiting approval · 2 audit files on file
+              - button "New Project" [ref=e121]
+            - generic [ref=e122]:
+              - generic [ref=e196]:
+                - paragraph [ref=e197]: Open projects
+                - paragraph [ref=e198]: "3"
+                - paragraph [ref=e199]: new + draft
+              - generic [ref=e201]:
+                - paragraph [ref=e202]: In progress
+                - paragraph [ref=e203]: "0"
+              - generic [ref=e205]:
+                - paragraph [ref=e206]: Awaiting approval
+                - paragraph [ref=e207]: "0"
+              - generic [ref=e209]:
+                - paragraph [ref=e210]: Open pipeline (net)
+                - paragraph [ref=e211]: $0
+                - paragraph [ref=e212]: 3 open projects · excludes sent
+            - generic [ref=e127]:
+              - generic [ref=e128]:
+                - button "All" [ref=e129]
+                - button "Mine" [ref=e130]
+                - button "Turnkey" [ref=e131]
+                - button "Labor-only" [ref=e132]
+                - button "Needs action" [ref=e133]
+                - textbox "Search by name, customer, reference…" [ref=e135]
+                - button "Export CSV" [ref=e213]
+              - table [ref=e215]:
+                - rowgroup [ref=e216]:
+                  - row [ref=e217]:
+                    - columnheader "Project" [ref=e218]
+                    - columnheader "Reference" [ref=e219]
+                    - columnheader "Type" [ref=e220]
+                    - columnheader "Fixtures" [ref=e221]
+                    - columnheader "Net" [ref=e222]
+                    - columnheader "Status" [ref=e223]
+                    - columnheader [ref=e224]
+                - rowgroup [ref=e225]:
+                  - row [ref=e226] [cursor=pointer]:
+                    - cell "North Colonie Central School District, 2024 Capital Project – Phase 3 LATHAM" [ref=e227]:
+                      - generic [ref=e228]:
+                        - paragraph [ref=e229]: North Colonie Central School District, 2024 Capital Project – Phase 3
+                        - paragraph [ref=e230]:
+                          - generic [ref=e234]: LATHAM
+                    - cell "IL-20261213-TOB" [ref=e235]
+                    - cell [ref=e236]
+                    - cell "0" [ref=e243]
+                    - cell "—" [ref=e244]
+                    - cell [ref=e245]
+                    - cell [ref=e250]:
+                      - generic [ref=e251]:
+                        - button "Form" [ref=e252]
+                        - button "Copy" [ref=e253]
+                        - button "View" [ref=e254]
+                        - button "Delete North Colonie Central School District, 2024 Capital Project – Phase 3" [ref=e255]
+                  - row [ref=e256] [cursor=pointer]:
+                    - cell "To be confirmed To be confirmed" [ref=e257]:
+                      - generic [ref=e258]:
+                        - paragraph [ref=e259]: To be confirmed
+                        - paragraph [ref=e260]:
+                          - generic [ref=e264]: To be confirmed
+                    - cell "IL-20261213-TOB" [ref=e265]
+                    - cell [ref=e266]
+                    - cell "0" [ref=e273]
+                    - cell "—" [ref=e274]
+                    - cell [ref=e275]
+                    - cell [ref=e280]:
+                      - generic [ref=e281]:
+                        - button "Form" [ref=e282]
+                        - button "Copy" [ref=e283]
+                        - button "View" [ref=e284]
+                        - button "Delete To be confirmed" [ref=e285]
+                  - row [ref=e286] [cursor=pointer]:
+                    - cell "North Colonie Central School District, 2024 Capital Project – Phase 3 LATHAM" [ref=e287]:
+                      - generic [ref=e288]:
+                        - paragraph [ref=e289]: North Colonie Central School District, 2024 Capital Project – Phase 3
+                        - paragraph [ref=e290]:
+                          - generic [ref=e294]: LATHAM
+                    - cell "IL-20261213-TOB" [ref=e295]
+                    - cell [ref=e296]
+                    - cell "0" [ref=e303]
+                    - cell "—" [ref=e304]
+                    - cell [ref=e305]
+                    - cell [ref=e310]:
+                      - generic [ref=e311]:
+                        - button "Form" [ref=e312]
+                        - button "Copy" [ref=e313]
+                        - button "View" [ref=e314]
+                        - button "Delete North Colonie Central School District, 2024 Capital Project – Phase 3" [ref=e315]
+            - generic [ref=e316]:
+              - generic [ref=e317]: Recent audits & files
+              - generic [ref=e320]:
+                - generic [ref=e321]:
+                  - generic [ref=e325]:
+                    - paragraph [ref=e326]: THE CHILDREN'S VILLAGE, INC - Mansab.ods
+                    - paragraph [ref=e327]: No project · 38 KB
+                  - generic [ref=e328]: audit
+                - generic [ref=e329]:
+                  - generic [ref=e333]:
+                    - paragraph [ref=e334]: THE CHILDREN'S VILLAGE, INC - Mansab.ods
+                    - paragraph [ref=e335]: No project · 38 KB
+                  - generic [ref=e336]: audit
+  - region "Notifications alt+T"
+  - generic [ref=e338]:
+    - button "Ask Lumen AI" [ref=e339]
+    - generic: Ask Lumen AI

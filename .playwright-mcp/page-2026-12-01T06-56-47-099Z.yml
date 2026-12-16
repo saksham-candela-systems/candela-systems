@@ -1,0 +1,23 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]: Candela Systems
+    - generic [ref=e16]:
+      - generic [ref=e17]:
+        - generic [ref=e18]: Sign in to your account
+        - generic [ref=e19]: Use your AiSquared workspace email and password.
+      - generic [ref=e22]:
+        - group [ref=e23]:
+          - generic [ref=e24]: Email
+          - textbox "Email" [ref=e25]:
+            - /placeholder: you@company.com
+        - group [ref=e26]:
+          - generic [ref=e27]: Password
+          - generic [ref=e28]:
+            - textbox "Password" [ref=e29]:
+              - /placeholder: ••••••••
+            - button "Show password" [ref=e30]
+        - group [ref=e34]:
+          - button "Sign in" [ref=e35]
+          - paragraph [ref=e36]: Accounts and passwords are managed in your AiSquared workspace.
+    - paragraph [ref=e37]: © 2026 Candela Systems. All rights reserved.
+  - region "Notifications alt+T"

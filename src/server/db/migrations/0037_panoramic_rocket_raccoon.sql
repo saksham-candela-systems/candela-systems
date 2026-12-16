@@ -1,0 +1,1 @@
+ALTER TABLE "pricing_settings" ADD COLUMN "manager_view_enabled" boolean DEFAULT true NOT NULL;

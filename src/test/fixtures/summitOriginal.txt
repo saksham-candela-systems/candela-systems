@@ -1,0 +1,93 @@
+Create a new draft turnkey quote for Summit Manufacturing Group for "Dallas Production Campus — Full LED Lighting Conversion" at 2450 Innovation Drive, Dallas, TX 75207, United States.
+Open the quote-creation confirmation modal first. After I confirm, populate the existing New Project form, save it as a draft, and reopen it with Lumen visible.
+Project Details
+
+• Customer: Summit Manufacturing Group.
+• Contractor: Candela Systems.
+• Building Type: Manufacturing / Industrial Facility.
+• Building/Unit: Production Building, Warehouse & Exterior Areas.
+• Currency: USD.
+• Use my signed-in profile for estimator name/email.
+• Leave optional customer contact name/email blank.
+Add Exactly These 25 Fixture Lines
+#Existing FixtureReplacementQtyMaterial CostLabor MinLabor/FixtureMisc./FixtureOld WNew W12×4 3-Lamp T8 Troffer2×4 LED Panel140$5230$45.00$4963622×2 2-Lamp T8 Troffer2×2 LED Panel85$4125$37.50$3642834-Lamp T8 TrofferLED Retrofit Kit70$6435$52.50$51284444ft T8 Strip Fixture4ft LED Strip110$3720$30.00$3642558ft T8 Strip Fixture8ft LED Strip45$7440$60.00$5110486Fluorescent WraparoundLED Wraparound60$6030$45.00$4803276-Lamp T8 High BayLED Linear High Bay55$12845$67.50$81929084-Lamp T5HO High BayLED High Bay50$11545$67.50$72341109250W Metal Halide High Bay100W LED High Bay44$15250$75.00$829010010400W Metal Halide High Bay150W LED High Bay32$20860$90.00$10455150111000W Metal Halide High Bay320W LED High Bay12$38590$135.00$15108032012HID Wall PackLED Wall Pack36$9135$52.50$51755513Exterior Metal Halide FloodlightLED Floodlight22$16445$67.50$72508514Parking Lot Pole FixtureLED Area Light28$23875$112.50$1240014015Parking Garage FixtureLED Garage Fixture54$11645$67.50$61505016Exterior Canopy FixtureLED Canopy Fixture30$10940$60.00$51755517CFL Recessed DownlightLED Downlight90$2715$22.50$2421418Incandescent DownlightLED Downlight Retrofit65$1915$22.50$2651019Decorative Pendant FixtureLED Pendant Retrofit24$8435$52.50$5903020Stairwell Fluorescent FixtureLED Stairwell Fixture38$7735$52.50$4642221Corridor Linear FixtureLED Linear Fixture72$6930$45.00$4803022Machine Task LightLED Task Light42$5825$37.50$3602023Existing Exit SignLED Exit Sign48$4420$30.00$325424Emergency Twin-Head UnitLED Emergency Unit34$9340$60.00$5401225Loading Dock FixtureLED Dock Light26$12650$75.00$617560
+Create 25 separate fixture rows. Do not merge, duplicate, omit, or reorder them.
+Pricing Rules
+Use:
+
+• Material markup: 12% on cost.
+• Labor rate: $90/hour.
+• Labor markup: 5%.
+• Miscellaneous markup: 0%.
+• Sales tax: 0%.
+• Discount: $0.
+• Incentives/Rebates: $0.
+• Freight: $750.
+• Permit allowance: $300.
+• Equipment allowance: $500.
+• Contingency: $250.
+• Separate recycling charge: $0.
+Calculate material selling price as:
+Material Cost × 1.12
+Labor minutes and Labor/Fixture represent the same base labor charge. Use the labor minutes and $90/hour rate to validate Labor/Fixture and count the base labor only once. Apply the 5% labor markup once to the calculated base labor.
+The Misc./Fixture amount includes small installation materials and recycling. Count it once with 0% markup. If Miscellaneous and Recycling are separate fields, enter the full allowance under Miscellaneous and set Recycling to $0.
+Energy Rates
+Use these project-specific values:
+
+• Electricity Rate: $0.12/kWh.
+• Annual Operating Hours: 4,800 hrs/year.
+• Incentive Rate: $0.00/W.
+Calculate the existing connected load, proposed connected load, total kW reduction, annual kWh savings, and estimated annual electricity cost savings. Do not apply any incentive deduction.
+Scope
+Include removal of existing lamps, ballasts, HID components, and fixtures where applicable; installation of LED retrofit kits or replacement fixtures; fixture-level electrical connections; mounting; functional testing; cleanup; and recycling of removed components.
+Treat the fixture specifications and wattages as test assumptions pending field verification. Leave manufacturer, model, SKU, and DLC information unspecified.
+Exclusions
+Exclude:
+
+• After-hours and weekend premiums.
+• New electrical panels.
+• New branch circuits.
+• Major wiring repairs.
+• Lighting controls upgrades.
+• Networked lighting controls.
+• Structural modifications.
+• Ceiling repairs.
+• Painting.
+• Hazardous-material remediation.
+• Roof repairs.
+• Generator or emergency-system upgrades beyond the listed fixtures.
+• Utility service modifications.
+Commercial Terms
+
+• Proposal type: Budgetary.
+• Work hours: Standard weekday hours.
+• Schedule: By mutual agreement after acceptance and material availability.
+• Proposal validity: 45 days.
+• Payment terms: Net 30 after project completion and invoice.
+• Deposit: $0.
+• Warranty: Manufacturer's standard product warranty.
+• Do not send the proposal automatically.
+Required Calculations
+Automatically calculate:
+
+• Total fixture quantity.
+• Material cost.
+• Material selling price.
+• Material markup.
+• Base labor hours.
+• Base labor cost.
+• Labor markup.
+• Labor selling total.
+• Miscellaneous total.
+• Existing connected load.
+• Proposed connected load.
+• kW reduction.
+• Annual kWh savings.
+• Annual electricity savings.
+• Freight.
+• Permit.
+• Equipment allowance.
+• Contingency.
+• Tax.
+• Incentive.
+• Final proposal total.

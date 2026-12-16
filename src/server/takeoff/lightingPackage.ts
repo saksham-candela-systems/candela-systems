@@ -1,0 +1,937 @@
+/**
+ * Server side of the lighting-package takeoff: reads PDF text layers with
+ * pdfjs, classifies files, stores one page record per page, runs the picture
+ * reader only where text cannot help, and builds the result. Each call to
+ * `advanceLightingTakeoff` does a bounded slice of work so a 185-page set is
+ * processed across several short requests and can resume after a failure.
+ */
+import { createHash } from "node:crypto";
+import { buildLightingResult } from "@/lib/takeoff/lighting/build";
+import { classifyFile } from "@/lib/takeoff/lighting/intake";
+import {
+  analyzePage,
+  findSheetNumber,
+  sheetKind,
+  normalizeSheet,
+} from "@/lib/takeoff/lighting/pageAnalysis";
+import {
+  type FixtureCondition,
+  type PackageFile,
+  type PageRecord,
+  type TextItem,
+  TRACK_HEAD,
+  UNTAGGED,
+  type VisionCount,
+} from "@/lib/takeoff/lighting/types";
+
+const PAGES_PER_STEP = 25;
+const SPEC_PAGES_PER_STEP = 120;
+
+// ─── bytes ─────────────────────────────────────────────────────────────────
+
+/** Recently used files (and in-flight downloads), so parallel reads share one. */
+const BYTES_CACHE_SIZE = 3;
+const bytesCache = new Map<string, Promise<Uint8Array>>();
+
+export function packageFileBytes(f: PackageFile): Promise<Uint8Array> {
+  const hit = bytesCache.get(f.storageKey);
+  if (hit) {
+    bytesCache.delete(f.storageKey);
+    bytesCache.set(f.storageKey, hit);
+    return hit;
+  }
+  const p = downloadPackageFile(f);
+  bytesCache.set(f.storageKey, p);
+  p.catch(() => bytesCache.delete(f.storageKey));
+  while (bytesCache.size > BYTES_CACHE_SIZE) {
+    const oldest = bytesCache.keys().next().value;
+    if (oldest === undefined) break;
+    bytesCache.delete(oldest);
+  }
+  return p;
+}
+
+async function downloadPackageFile(f: PackageFile): Promise<Uint8Array> {
+  const { downloadFile } = await import("@/server/s3/client");
+  const parts = await Promise.all(
+    Array.from({ length: f.chunks }, async (_, i) => {
+      const part = await downloadFile(`${f.storageKey}/${i}`);
+      if (!part)
+        throw new Error(`Part ${i + 1} of "${f.name}" is missing in storage.`);
+      return part;
+    }),
+  );
+  const total = parts.reduce((a, p) => a + p.length, 0);
+  const bytes = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) {
+    bytes.set(p, o);
+    o += p.length;
+  }
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  if (sha !== f.sha256)
+    throw new Error(
+      `"${f.name}" did not arrive intact (checksum mismatch). Upload it again.`,
+    );
+  return bytes;
+}
+
+// ─── pdf text ──────────────────────────────────────────────────────────────
+
+type PdfDoc = {
+  numPages: number;
+  getPage: (n: number) => Promise<{
+    getViewport: (o: { scale: number }) => {
+      width: number;
+      height: number;
+      convertToViewportPoint: (x: number, y: number) => number[];
+    };
+    getTextContent: () => Promise<{
+      items: {
+        str?: string;
+        transform?: number[];
+        width?: number;
+        height?: number;
+      }[];
+    }>;
+    cleanup: () => void;
+  }>;
+  destroy: () => Promise<void>;
+};
+
+export async function openPdf(bytes: Uint8Array): Promise<PdfDoc> {
+  // In the published (bundled) server pdfjs cannot locate its worker file by
+  // relative path, so every PDF failed to open. Loading the worker module
+  // ourselves and exposing it on globalThis makes pdfjs use it directly.
+  const g = globalThis as { pdfjsWorker?: unknown };
+  if (!g.pdfjsWorker)
+    g.pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = pdfjs.getDocument({
+    data: bytes.slice(),
+    isEvalSupported: false,
+    useSystemFonts: false,
+    disableFontFace: true,
+    verbosity: 0,
+  });
+  return (await task.promise) as unknown as PdfDoc;
+}
+
+export async function pageItems(doc: PdfDoc, n: number): Promise<TextItem[]> {
+  const page = await doc.getPage(n);
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent();
+  const out: TextItem[] = [];
+  for (const it of tc.items) {
+    if (!it.str || !it.transform) continue;
+    const [a, b, , , e, f] = it.transform;
+    const size = Math.hypot(a, b) || it.height || 1;
+    const w = it.width ?? 0;
+    const angle = Math.atan2(b, a);
+    // Corners of the text run in PDF space → viewport (handles /Rotate).
+    const x2 = e + Math.cos(angle) * w;
+    const y2 = f + Math.sin(angle) * w;
+    const x3 = e - Math.sin(angle) * size;
+    const y3 = f + Math.cos(angle) * size;
+    const pts = [
+      vp.convertToViewportPoint(e, f),
+      vp.convertToViewportPoint(x2, y2),
+      vp.convertToViewportPoint(x3, y3),
+      vp.convertToViewportPoint(x2 + (x3 - e), y2 + (y3 - f)),
+    ];
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    out.push({
+      str: it.str,
+      size: size / Math.max(vp.width, vp.height),
+      box: {
+        x: x0 / vp.width,
+        y: y0 / vp.height,
+        w: Math.max(Math.max(...xs) - x0, 0.5) / vp.width,
+        h: Math.max(Math.max(...ys) - y0, 0.5) / vp.height,
+      },
+    });
+  }
+  page.cleanup();
+  return out;
+}
+
+/** One page of a PDF as its own small PDF (thumbnail and picture reader). */
+export async function singlePagePdf(
+  bytes: Uint8Array,
+  page: number,
+): Promise<Uint8Array> {
+  const { PDFDocument } = await import("pdf-lib");
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const out = await PDFDocument.create();
+  const [p] = await out.copyPages(src, [page - 1]);
+  out.addPage(p);
+  return out.save();
+}
+
+// ─── db helpers ────────────────────────────────────────────────────────────
+
+async function deps() {
+  const { getDb } = await import("@/lib/db");
+  const S = await import("@/server/db/schema");
+  const o = await import("drizzle-orm");
+  return { db: await getDb(), S, ...o };
+}
+
+export async function loadPages(takeoffId: number): Promise<PageRecord[]> {
+  const { db, S, eq } = await deps();
+  const rows = await db
+    .select({ record: S.lightingTakeoffPages.record })
+    .from(S.lightingTakeoffPages)
+    .where(eq(S.lightingTakeoffPages.takeoffId, takeoffId));
+  return rows.map((r) => JSON.parse(r.record) as PageRecord);
+}
+
+async function savePage(takeoffId: number, rec: PageRecord) {
+  const { db, S } = await deps();
+  await db
+    .insert(S.lightingTakeoffPages)
+    .values({
+      takeoffId,
+      fileSha: rec.fileSha,
+      page: rec.page,
+      sheet: rec.sheet,
+      kind: rec.kind,
+      record: JSON.stringify(rec),
+    })
+    .onConflictDoUpdate({
+      target: [
+        S.lightingTakeoffPages.takeoffId,
+        S.lightingTakeoffPages.fileSha,
+        S.lightingTakeoffPages.page,
+      ],
+      set: { sheet: rec.sheet, kind: rec.kind, record: JSON.stringify(rec) },
+    });
+}
+
+async function update(
+  takeoffId: number,
+  set: Partial<
+    typeof import("@/server/db/schema").lightingTakeoffs.$inferInsert
+  >,
+) {
+  const { db, S, eq } = await deps();
+  await db
+    .update(S.lightingTakeoffs)
+    .set({ ...set, updatedAt: new Date() })
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+}
+
+// ─── the state machine ─────────────────────────────────────────────────────
+
+export type LightingAdvance = { done: boolean; message: string };
+
+export async function advanceLightingTakeoff(
+  takeoffId: number,
+): Promise<LightingAdvance> {
+  const { db, S, eq } = await deps();
+  const [run] = await db
+    .select()
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+  if (!run) throw new Error("That takeoff no longer exists.");
+  if (run.status === "ready" || run.status === "failed")
+    return { done: true, message: run.status };
+  if (run.status === "uploading")
+    return { done: false, message: "Waiting for the upload to finish." };
+
+  const files = JSON.parse(run.files) as PackageFile[];
+  try {
+    if (run.status === "extracting") {
+      const next = files.find(
+        (f) =>
+          f.kind === null ||
+          ((f.kind === "drawings" ||
+            f.kind === "addendum" ||
+            f.kind === "specs") &&
+            f.pageCount !== null &&
+            f.pagesDone < f.pageCount),
+      );
+      if (next) {
+        const msg = await extractStep(takeoffId, next);
+        await update(takeoffId, { files: JSON.stringify(files) });
+        return { done: false, message: msg };
+      }
+      await update(takeoffId, {
+        status: run.useVision ? "vision" : "trades",
+      });
+      return { done: false, message: "All files read." };
+    }
+    if (run.status === "vision") {
+      const msg = await visionStep(takeoffId, files, run.projectId);
+      if (msg) return { done: false, message: msg };
+      await update(takeoffId, { status: "trades" });
+      return { done: false, message: "Picture reading finished." };
+    }
+    if (run.status === "trades") {
+      const msg = await tradesStep(takeoffId, files);
+      await update(takeoffId, { files: JSON.stringify(files) });
+      if (msg) return { done: false, message: msg };
+      await update(takeoffId, { status: "building" });
+      return { done: false, message: "Trade sheets read." };
+    }
+    if (run.status === "building") {
+      const [project] = await db
+        .select({
+          name: S.projects.name,
+          customer: S.projects.customer,
+          address: S.projects.address,
+          city: S.projects.city,
+          state: S.projects.state,
+          postalCode: S.projects.postalCode,
+        })
+        .from(S.projects)
+        .where(eq(S.projects.id, run.projectId));
+      const { TO_CONFIRM, projectAutofill } = await import(
+        "@/lib/takeoff/lighting/projectAutofill"
+      );
+      const pages = await loadPages(takeoffId);
+      const result = buildLightingResult({
+        files,
+        pages,
+        projectName:
+          project && project.name !== TO_CONFIRM ? project.name : null,
+      });
+      result.log.unshift(...(JSON.parse(run.intakeLog) as string[]));
+      result.bid = await buildPricedBid(
+        files,
+        pages,
+        result,
+        JSON.parse(run.settings),
+      );
+      if (project) {
+        const patch = projectAutofill(project, result.header);
+        if (Object.keys(patch).length) {
+          await db
+            .update(S.projects)
+            .set(patch)
+            .where(eq(S.projects.id, run.projectId));
+          result.log.push(
+            `Project details filled from the drawings: ${Object.keys(patch).join(", ")}.`,
+          );
+        }
+      }
+      await update(takeoffId, {
+        status: "ready",
+        result: JSON.stringify(result),
+        error: null,
+      });
+      return { done: true, message: "Takeoff ready." };
+    }
+    return { done: true, message: run.status };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await update(takeoffId, { status: "failed", error: message });
+    return { done: true, message };
+  }
+}
+
+async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
+  const isPdf = /\.pdf$/i.test(f.name);
+  if (!isPdf) {
+    const c = classifyFile({ name: f.name, firstPageText: null });
+    Object.assign(f, { kind: c.kind, reason: c.reason, pageCount: null });
+    return `Classified ${f.name} as ${c.kind}.`;
+  }
+  const bytes = await packageFileBytes(f);
+  let doc: PdfDoc;
+  try {
+    doc = await openPdf(bytes);
+  } catch {
+    Object.assign(f, {
+      kind: "unsupported",
+      reason: "PDF could not be opened (damaged or password protected).",
+      pageCount: null,
+    });
+    return `Could not open ${f.name}.`;
+  }
+  try {
+    if (f.kind === null) {
+      const items = await pageItems(doc, 1);
+      const text = items.map((i) => i.str).join(" ");
+      // A drawing set's cover often has no sheet number; look at page 2 too.
+      let sheetLike = !!findSheetNumber(items);
+      if (!sheetLike && doc.numPages > 1)
+        sheetLike = !!findSheetNumber(await pageItems(doc, 2));
+      const c = classifyFile({
+        name: f.name,
+        firstPageText: text,
+        sheetLike,
+        pageCount: doc.numPages,
+      });
+      Object.assign(f, {
+        kind: c.kind,
+        reason: c.reason,
+        addendumNo: c.addendumNo,
+        pageCount: doc.numPages,
+        pagesDone: 0,
+      });
+      if (c.kind === "admin" || c.kind === "unsupported") {
+        // Keep page 1 for header facts (advertisement: owner, bid date).
+        await savePage(
+          takeoffId,
+          analyzePage({
+            fileSha: f.sha256,
+            fileName: f.name,
+            fileKind: c.kind,
+            addendumNo: null,
+            page: 1,
+            items,
+          }),
+        );
+        f.pagesDone = doc.numPages;
+      }
+      return `Classified ${f.name} as ${c.kind}.`;
+    }
+    const total = f.pageCount ?? doc.numPages;
+    const from = f.pagesDone + 1;
+    const step = f.kind === "specs" ? SPEC_PAGES_PER_STEP : PAGES_PER_STEP;
+    const to = Math.min(total, f.pagesDone + step);
+    for (let p = from; p <= to; p++) {
+      const items = await pageItems(doc, p);
+      if (f.kind === "specs") {
+        const text = items.map((i) => i.str).join(" ");
+        if (
+          /SECTION\s+26\s?5[0-9]\s?\d\d/i.test(text) &&
+          /LIGHTING|LUMINAIRE/i.test(text)
+        )
+          await savePage(takeoffId, {
+            ...analyzePage({
+              fileSha: f.sha256,
+              fileName: f.name,
+              fileKind: "specs",
+              addendumNo: null,
+              page: p,
+              items: [],
+            }),
+            title:
+              /SECTION\s+26\s?5[0-9]\s?\d\d[^.]{0,60}/i.exec(text)?.[0] ?? null,
+          });
+        continue;
+      }
+      await savePage(
+        takeoffId,
+        analyzePage({
+          fileSha: f.sha256,
+          fileName: f.name,
+          fileKind: f.kind,
+          addendumNo: f.addendumNo,
+          page: p,
+          items,
+        }),
+      );
+    }
+    f.pagesDone = to;
+    return `Read ${f.name} pages ${from}–${to} of ${total}.`;
+  } finally {
+    await doc.destroy();
+  }
+}
+
+// ─── bid takeoff (multi-trade) ─────────────────────────────────────────────
+
+/** Items, counts, catalogue pricing and the step-7 checks. */
+export async function buildPricedBid(
+  files: PackageFile[],
+  pages: PageRecord[],
+  lighting: import("@/lib/takeoff/lighting/types").LightingResult,
+  settings: Partial<import("@/lib/takeoff/lighting/types").LightingSettings>,
+) {
+  const { buildBid } = await import("@/lib/takeoff/bid/build");
+  const { applyRates } = await import("@/lib/takeoff/bid/pricing");
+  const { lineChecks } = await import("@/lib/takeoff/bid/verify");
+  const { bidSheets, workbookChecks } = await import(
+    "@/lib/takeoff/bid/workbook"
+  );
+  const { DEFAULT_LIGHTING_SETTINGS } = await import(
+    "@/lib/takeoff/lighting/types"
+  );
+  const { loadCatalogueIndex } = await import("./catalogueIndex");
+  const { db, S, sql } = await deps();
+  const bid = buildBid({ files, pages, lighting });
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(S.catalogueLabor);
+  bid.lines = applyRates(bid.lines, await loadCatalogueIndex(), n);
+  bid.checks = lineChecks(bid);
+  const st = { ...DEFAULT_LIGHTING_SETTINGS, ...settings };
+  const names = bidFileNames(files);
+  bid.checks.push(
+    ...workbookChecks(bid, bidSheets(bid, st, names.read, names.other)),
+  );
+  return bid;
+}
+
+export function bidFileNames(files: PackageFile[]) {
+  return {
+    read: files
+      .filter((f) => ["drawings", "addendum", "specs"].includes(f.kind ?? ""))
+      .map((f) => f.name),
+    other: files
+      .filter((f) => !["drawings", "addendum", "specs"].includes(f.kind ?? ""))
+      .map((f) => f.name),
+  };
+}
+
+// ─── trade sheets: full text for the bid takeoff ──────────────────────────
+
+const TRADE_PAGES_PER_STEP = 30;
+const SPEC_SCAN_PER_STEP = 150;
+
+/**
+ * Stores the full text layer of every trade sheet (E/ED/T/TD/AV/TR/TL) and
+ * every addendum sheet, marks addendum drawing-list pages, and scans the
+ * specs for section headings. Bounded per call; returns null when done.
+ * Existing page data (picture-reader counts included) is kept.
+ */
+async function tradesStep(
+  takeoffId: number,
+  files: PackageFile[],
+): Promise<string | null> {
+  const { ENRICH_PREFIXES, compactItems, isDrawingList, sheetPrefix } =
+    await import("@/lib/takeoff/bid/trades");
+  const pages = await loadPages(takeoffId);
+  const todo = pages.filter(
+    (p) =>
+      (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+      p.sheet &&
+      p.hasText &&
+      !p.textItems &&
+      (p.fileKind === "addendum" || ENRICH_PREFIXES.has(sheetPrefix(p.sheet))),
+  );
+  if (todo.length) {
+    const sha = todo[0].fileSha;
+    const f = files.find((x) => x.sha256 === sha);
+    const batch = todo
+      .filter((p) => p.fileSha === sha)
+      .sort((a, b) => a.page - b.page)
+      .slice(0, TRADE_PAGES_PER_STEP);
+    if (!f) {
+      for (const p of batch) await savePage(takeoffId, { ...p, textItems: [] });
+      return `Skipped ${batch.length} page(s) of a missing file.`;
+    }
+    const doc = await openPdf(await packageFileBytes(f));
+    try {
+      for (const p of batch) {
+        const items = await pageItems(doc, p.page);
+        await savePage(takeoffId, {
+          ...p,
+          textItems: compactItems(items),
+          drawingList: p.fileKind === "addendum" && isDrawingList(items),
+        });
+      }
+    } finally {
+      await doc.destroy();
+    }
+    return `Read trade sheets in ${f.name} (${todo.length - batch.length} page(s) left).`;
+  }
+  const legendMsg = await tradeLegendStep(takeoffId, files, pages);
+  if (legendMsg) return legendMsg;
+  const spec = files.find(
+    (f) =>
+      (f.kind === "specs" || f.kind === "addendum") &&
+      f.pageCount !== null &&
+      (f.specScanned ?? 0) < f.pageCount,
+  );
+  if (!spec) return null;
+  const { specSectionOf, specSectionWanted } = await import(
+    "@/lib/takeoff/bid/trades"
+  );
+  // Never overwrite a drawing sheet (addenda mix sheets and spec pages).
+  const specBase = (n: number): PageRecord | null => {
+    const existing = pages.find(
+      (p) => p.fileSha === spec.sha256 && p.page === n,
+    );
+    if (existing?.sheet) return null;
+    return (
+      existing ??
+      analyzePage({
+        fileSha: spec.sha256,
+        fileName: spec.name,
+        fileKind: spec.kind === "addendum" ? "addendum" : "specs",
+        addendumNo: spec.addendumNo,
+        page: n,
+        items: [],
+      })
+    );
+  };
+  const doc = await openPdf(await packageFileBytes(spec));
+  const from = (spec.specScanned ?? 0) + 1;
+  const to = Math.min(spec.pageCount ?? 0, from + SPEC_SCAN_PER_STEP - 1);
+  try {
+    for (let n = from; n <= to; n++) {
+      const items = await pageItems(doc, n);
+      const sec = specSectionOf(items.map((i) => i.str).join(" "));
+      if (!sec || !specSectionWanted(sec.number)) continue;
+      const base = specBase(n);
+      if (!base) continue;
+      const keepText = /^012[13]/.test(sec.number);
+      await savePage(takeoffId, {
+        ...base,
+        title: `SECTION ${sec.number} – ${sec.title}`,
+        specSection: sec,
+        textItems: keepText ? compactItems(items) : undefined,
+      });
+      // Allowance / alternate schedules sit on the section's later pages.
+      for (
+        let k = n + 1;
+        keepText && k <= Math.min(n + 6, spec.pageCount ?? n);
+        k++
+      ) {
+        const more = await pageItems(doc, k);
+        if (specSectionOf(more.map((i) => i.str).join(" "))) break;
+        const next = specBase(k);
+        if (!next) break;
+        await savePage(takeoffId, {
+          ...next,
+          title: `SECTION ${sec.number} – ${sec.title} (continued)`,
+          specSection: { ...sec, continued: true },
+          textItems: compactItems(more),
+        });
+      }
+    }
+  } finally {
+    await doc.destroy();
+  }
+  spec.specScanned = to;
+  return `Scanned ${spec.name} for spec sections (pages ${from}–${to}).`;
+}
+
+/**
+ * Legend sheets of the trades whose symbols are drawn as graphics (the text
+ * layer has descriptions but no codes) are read once by the picture reader.
+ */
+async function tradeLegendStep(
+  takeoffId: number,
+  files: PackageFile[],
+  pages: PageRecord[],
+): Promise<string | null> {
+  const { indexSheets } = await import("@/lib/takeoff/lighting/build");
+  const { tradeOfSheet, expandItems, isLegendSheet } = await import(
+    "@/lib/takeoff/bid/trades"
+  );
+  const { definitionsOn } = await import("@/lib/takeoff/bid/extract");
+  const current = indexSheets(pages, [], []).filter((s) => !s.superseded);
+  const target = current
+    .map((s) => ({
+      s,
+      p: pages.find((p) => p.fileSha === s.fileSha && p.page === s.page),
+    }))
+    .find(
+      ({ s, p }) =>
+        p &&
+        tradeOfSheet(s.sheet) &&
+        isLegendSheet(s.title) &&
+        p.legendSymbols === undefined &&
+        definitionsOn(expandItems(p.textItems), { allowRoomLike: false })
+          .length < 5,
+    );
+  if (!target?.p) return null;
+  const page = target.p;
+  const { aiKeyPresent } = await import("./ai");
+  const f = files.find((x) => x.sha256 === page.fileSha);
+  if (!aiKeyPresent() || !f) {
+    await savePage(takeoffId, {
+      ...page,
+      legendSymbols: [],
+      legendError: "Picture reader is not configured.",
+    });
+    return `Legend on ${target.s.sheet} could not be picture-read.`;
+  }
+  try {
+    const { callStage } = await import("./ai");
+    const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+    const { tiledPagePdf } = await import("./tiles");
+    const bytes = await packageFileBytes(f);
+    const tiled = await tiledPagePdf(bytes, page.page);
+    const pdfBase64 =
+      tiled?.b64 ??
+      Buffer.from(await singlePagePdf(bytes, page.page)).toString("base64");
+    const tiling = tiled
+      ? `PDF page 1 is the whole sheet; pages 2-${tiled.tiles + 1} are zoomed tiles of it (${tiled.cols} columns × ${tiled.rows} rows, left-to-right, top-to-bottom). Read the legends from the tiles; list each symbol once even if it appears on two tiles. `
+      : "";
+    const { data } = await callStage({
+      promptKey: "takeoff_legend",
+      pdfBase64,
+      instruction: `${tiling}Read ONLY the symbol legends / symbol keys / device keys on this sheet (${target.s.sheet}). Return one entry per legend symbol that carries letters or a tag printed beside or inside the symbol: "tag" exactly as printed (for example F, FS, DH, WAP, D), "description" exactly as printed in the legend. Skip symbols with no printed letters, abbreviation lists and general notes. condition "existing" only when the legend says existing.`,
+      schema: legendResponseSchema,
+      refId: `bid-${takeoffId}-legend-${page.page}`,
+    });
+    await savePage(takeoffId, {
+      ...page,
+      legendSymbols: data.symbols.map((x) => ({
+        tag: x.tag.toUpperCase().replace(/\s+/g, ""),
+        description: x.description,
+        condition: x.condition,
+      })),
+      legendError: null,
+    });
+  } catch (err) {
+    await savePage(takeoffId, {
+      ...page,
+      legendSymbols: [],
+      legendError: err instanceof Error ? err.message : String(err),
+    });
+  }
+  return `Picture-read the legend on ${target.s.sheet}.`;
+}
+
+// ─── picture reader (vision) — only where text cannot help ────────────────
+
+async function visionStep(
+  takeoffId: number,
+  files: PackageFile[],
+  _projectId: number,
+): Promise<string | null> {
+  const pages = await loadPages(takeoffId);
+  const { aiKeyPresent } = await import("./ai");
+  const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
+
+  // 1) Pages with no text layer: read the title block by picture.
+  const noTextPages = pages.filter(
+    (p) =>
+      (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+      !p.hasText &&
+      p.indexSource === "none" &&
+      !p.visionError,
+  );
+  if (noTextPages.length) {
+    if (!aiKeyPresent()) {
+      await markAllVisionUnavailable(takeoffId, pages);
+      return "Picture reader is not configured; unreadable pages are flagged.";
+    }
+    const batch = noTextPages
+      .filter((p) => fileOf(p.fileSha))
+      .slice(0, VISION_PARALLEL);
+    if (!batch.length) return null;
+    const done = await Promise.all(
+      batch.map((p) =>
+        readNoTextPage(takeoffId, p, fileOf(p.fileSha) as PackageFile),
+      ),
+    );
+    return done.join(" ");
+  }
+  return visionSchedulesAndPlans(takeoffId, files, pages);
+}
+
+const VISION_PARALLEL = 3;
+
+async function readNoTextPage(
+  takeoffId: number,
+  noText: PageRecord,
+  f: PackageFile,
+): Promise<string> {
+  try {
+    const { callStage } = await import("./ai");
+    const { indexResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+    const one = await singlePagePdf(await packageFileBytes(f), noText.page);
+    const { data } = await callStage({
+      promptKey: "takeoff_index",
+      pdfBase64: Buffer.from(one).toString("base64"),
+      instruction: "Index PDF page 1 of this drawing.",
+      schema: indexResponseSchema,
+      refId: `lighting-${takeoffId}-index-${noText.page}`,
+    });
+    const ip = data.pages[0];
+    const sheet = ip?.sheetLabel ? normalizeSheet(ip.sheetLabel) : null;
+    noText.sheet = sheet;
+    noText.title = ip?.title ?? null;
+    noText.kind = sheetKind(sheet, noText.title, false);
+    noText.indexSource = "vision";
+  } catch (err) {
+    noText.visionError = err instanceof Error ? err.message : String(err);
+  }
+  if (!noText.sheet && !noText.visionError)
+    noText.visionError = "No sheet number could be read.";
+  await savePage(takeoffId, noText);
+  return `Picture-read sheet index for ${noText.fileName} p.${noText.page}.`;
+}
+
+async function visionSchedulesAndPlans(
+  takeoffId: number,
+  files: PackageFile[],
+  pages: PageRecord[],
+): Promise<string | null> {
+  const { aiKeyPresent } = await import("./ai");
+  const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
+  const provisional = buildLightingResult({ files, pages, projectName: null });
+  const pageOf = (s: { fileSha: string; page: number }) =>
+    pages.find((x) => x.fileSha === s.fileSha && x.page === s.page);
+
+  // 2) Fixture schedule whose cells are drawn as graphics (only the type
+  //    tags are text): read the descriptions by picture.
+  const sched = provisional.sheets
+    .filter((s) => !s.superseded && s.kind === "fixture_schedule")
+    .map((s) => ({ s, p: pageOf(s) }))
+    .find(
+      ({ p }) =>
+        p?.schedule &&
+        p.scheduleSource === "text" &&
+        p.schedule.filter((r) => !r.description).length > p.schedule.length / 2,
+    );
+  if (sched?.p) {
+    const page = sched.p;
+    if (!aiKeyPresent()) {
+      page.scheduleSource = "vision_failed";
+      await savePage(takeoffId, page);
+      return "Picture reader is not configured; schedule descriptions are blank.";
+    }
+    const f = fileOf(page.fileSha);
+    if (!f) return null;
+    try {
+      const { callStage } = await import("./ai");
+      const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+      const one = await singlePagePdf(await packageFileBytes(f), page.page);
+      const tags = (page.schedule ?? []).map((r) => r.tag);
+      const { data } = await callStage({
+        promptKey: "takeoff_legend",
+        pdfBase64: Buffer.from(one).toString("base64"),
+        instruction: `Read ONLY the LIGHTING FIXTURE SCHEDULE on this page (ignore panelboard schedules). Return one symbol per fixture type row, with "tag" exactly as printed. The types on this schedule are: ${tags.join(", ")}. For each give description, manufacturer, model (catalog number), rating (voltage / wattage / lumens as printed), mounting and notes. sourceKind "fixture_schedule", discipline "electrical", condition "new" unless the row says existing.`,
+        schema: legendResponseSchema,
+        refId: `lighting-${takeoffId}-schedule-${page.page}`,
+      });
+      const bySym = new Map(
+        data.symbols.map((s) => [s.tag.toUpperCase().replace(/\s+/g, ""), s]),
+      );
+      let filled = 0;
+      for (const r of page.schedule ?? []) {
+        const s = bySym.get(r.tag);
+        if (!s) continue;
+        filled++;
+        r.description ||= s.description;
+        r.manufacturer ??= s.manufacturer;
+        r.model ??= s.model;
+        r.mounting ??= s.mounting;
+        r.wattage ??= s.rating;
+        r.notes ??= s.notes;
+      }
+      page.scheduleSource = filled ? "vision" : "vision_failed";
+    } catch (err) {
+      page.scheduleSource = "vision_failed";
+      page.visionError = err instanceof Error ? err.message : String(err);
+    }
+    await savePage(takeoffId, page);
+    return `Picture-read the fixture schedule on ${sched.s.sheet}.`;
+  }
+
+  // 3) Plans: every removals plan (dashed removals are never tagged) and
+  //    lighting plans where the text layer gave no fixture tags.
+  const tags = provisional.fixtureTypes.map((t) => t.tag);
+  const counted = new Set(
+    provisional.groups.filter((g) => g.basis === "text").map((g) => g.sheet),
+  );
+  const targets = provisional.sheets.filter((s) => {
+    if (s.superseded) return false;
+    const p = pageOf(s);
+    if (!p || p.vision || p.visionError) return false;
+    if (s.kind === "removal_plan") return true;
+    return s.kind === "lighting_plan" && !counted.has(s.sheet) && tags.length;
+  });
+  if (!targets.length) return null;
+  if (!aiKeyPresent()) {
+    await markAllVisionUnavailable(takeoffId, pages);
+    return "Picture reader is not configured; untagged fixtures are flagged.";
+  }
+  if (!fileOf(targets[0].fileSha)) return null;
+  // Each plan is read independently, so a few are read at the same time.
+  const batch = targets
+    .filter((t) => fileOf(t.fileSha))
+    .slice(0, VISION_PARALLEL);
+  const done = await Promise.all(
+    batch.map((t) =>
+      readPlanByPicture(
+        takeoffId,
+        t,
+        pageOf(t) as PageRecord,
+        fileOf(t.fileSha) as PackageFile,
+        tags,
+      ),
+    ),
+  );
+  return done.join(" ");
+}
+
+async function readPlanByPicture(
+  takeoffId: number,
+  target: { sheet: string; kind: string },
+  page: PageRecord,
+  f: PackageFile,
+  tags: string[],
+): Promise<string> {
+  try {
+    const { callStage } = await import("./ai");
+    const { planResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+    const { tiledPagePdf } = await import("./tiles");
+    const one = await singlePagePdf(await packageFileBytes(f), page.page);
+    const tiled = await tiledPagePdf(one, 1);
+    const removal = target.kind === "removal_plan";
+    const view = tiled
+      ? `Page 1 is the whole sheet for orientation; pages 2-${tiled.tiles + 1} are zoomed tiles in reading order (${tiled.cols} across, ${tiled.rows} down). Count from the tiles; count each fixture once even if it touches two tiles.`
+      : "";
+    const instruction = removal
+      ? `Sheet ${target.sheet} is an ELECTRICAL REMOVALS plan. ${view} Count ONLY existing LIGHT FIXTURES drawn DASHED (to be removed). Do NOT count fixtures marked ERL or EXR, and ignore receptacles, switches, sensors, devices, panels, fire alarm, data, security, AV, theatrical and rigging items. Report condition "demolish". Use tag "TRACK HEAD" for track lighting heads; use the fixture's type tag only if one is printed next to it (types: ${tags.join(", ") || "none"}); otherwise tag "EXISTING". One count per room or area. If a group can't be counted reliably give qty null and ambiguous true.`
+      : `Sheet ${target.sheet} — LIGHTING plan. ${view} Count ONLY lighting fixtures, using ONLY these schedule types: ${tags.join(", ")}. Ignore controls, sensors, devices, panels and all other trades. "ERL" next to a fixture = condition "relocated". "EXR" = condition "existing". Untagged fixtures: use the type only when certain; otherwise qty null and ambiguous true.`;
+    const { data } = await callStage({
+      promptKey: "takeoff_plan",
+      pdfBase64: tiled?.b64 ?? Buffer.from(one).toString("base64"),
+      instruction,
+      schema: planResponseSchema,
+      refId: `lighting-${takeoffId}-plan-${target.sheet}`,
+    });
+    const map: Record<string, FixtureCondition> = {
+      new: removal ? "remove" : "new",
+      demolish: "remove",
+      relocated: "reinstall",
+      existing: "remain",
+    };
+    page.vision = data.counts
+      .filter((c) => c.context === "plan")
+      .map((c): VisionCount => {
+        const raw = c.tag.toUpperCase().replace(/\s+/g, " ").trim();
+        const tag = tags.includes(raw.replace(/\s/g, ""))
+          ? raw.replace(/\s/g, "")
+          : /TRACK/.test(raw)
+            ? TRACK_HEAD
+            : UNTAGGED;
+        return {
+          tag,
+          condition: map[c.condition] ?? (removal ? "remove" : "new"),
+          qty: c.ambiguous ? null : c.qty,
+          region: c.region,
+          box: c.box,
+          note: c.note,
+        };
+      })
+      .filter((v) => removal || v.tag !== UNTAGGED);
+  } catch (err) {
+    page.visionError = err instanceof Error ? err.message : String(err);
+  }
+  await savePage(takeoffId, page);
+  return `Picture-read ${target.sheet}.`;
+}
+
+async function markAllVisionUnavailable(
+  takeoffId: number,
+  pages: PageRecord[],
+) {
+  for (const p of pages) {
+    if (
+      (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+      ((!p.hasText && p.indexSource === "none") ||
+        p.kind === "removal_plan" ||
+        p.kind === "lighting_plan") &&
+      !p.vision &&
+      !p.visionError
+    ) {
+      p.visionError = "The picture reader (AI) is not configured.";
+      await savePage(takeoffId, p);
+    }
+  }
+}

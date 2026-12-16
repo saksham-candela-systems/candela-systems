@@ -1,0 +1,1 @@
+ALTER TABLE "prompt_configs" ADD COLUMN "is_customized" boolean DEFAULT false NOT NULL;

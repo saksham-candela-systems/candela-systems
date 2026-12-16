@@ -1,0 +1,100 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Approvals" [ref=e43] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e48]:
+              - link "Team" [ref=e49] [cursor=pointer]:
+                - /url: /team
+            - listitem [ref=e55]:
+              - link "Settings" [ref=e56] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e60]:
+              - link "Profile" [ref=e61] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e66]:
+          - generic: Tools
+          - list [ref=e68]:
+            - listitem [ref=e69]:
+              - link "Lumen AI" [ref=e70] [cursor=pointer]:
+                - /url: /lumen-ai
+      - button "U" [ref=e80]
+    - main [ref=e83]:
+      - generic [ref=e84]:
+        - generic [ref=e85]:
+          - generic [ref=e86]:
+            - button "Toggle Sidebar" [ref=e87]
+            - separator [ref=e89]
+            - navigation "breadcrumb" [ref=e90]:
+              - list [ref=e91]:
+                - listitem [ref=e92]:
+                  - generic [ref=e93]: Candela Systems
+                - listitem [ref=e94]
+                - listitem [ref=e97]:
+                  - link "Audits & Files" [disabled] [ref=e98]
+          - textbox "Search projects…" [ref=e100]
+        - main [ref=e101]:
+          - generic [ref=e103]:
+            - generic [ref=e104]:
+              - generic [ref=e105]:
+                - heading "Audits & Files" [level=1] [ref=e106]
+                - paragraph [ref=e107]: Uploaded lighting audits, floor plans, and supporting documents.
+              - button "Upload File" [ref=e108]
+            - generic [ref=e109]:
+              - generic [ref=e111]:
+                - text: All files
+                - generic [ref=e116]: "2"
+              - table [ref=e120]:
+                - rowgroup [ref=e121]:
+                  - row [ref=e122]:
+                    - columnheader "File" [ref=e123]
+                    - columnheader "Type" [ref=e124]
+                    - columnheader "Project" [ref=e125]
+                    - columnheader "Size" [ref=e126]
+                    - columnheader "Uploaded" [ref=e127]
+                    - columnheader [ref=e128]
+                - rowgroup [ref=e129]:
+                  - row [ref=e130]:
+                    - cell [ref=e131]:
+                      - button "brisa-padel-clubs-2026-08-18.csv" [ref=e137]
+                    - cell "audit" [ref=e138]
+                    - cell [ref=e140]:
+                      - button "Brother Hood" [ref=e141]
+                    - cell "1 KB" [ref=e145]
+                    - cell "Aug 26, 2026" [ref=e146]
+                    - cell [ref=e147]:
+                      - generic [ref=e148]:
+                        - button "Preview" [ref=e149]
+                        - button "Download" [ref=e150]
+                        - button "Delete" [ref=e151]
+                  - row [ref=e152]:
+                    - cell [ref=e153]:
+                      - button "https___www_aryathreads_com_shopify.csv" [ref=e159]
+                    - cell "audit" [ref=e160]
+                    - cell [ref=e162]:
+                      - button "Brother Hood" [ref=e163]
+                    - cell "177 KB" [ref=e167]
+                    - cell "Aug 26, 2026" [ref=e168]
+                    - cell [ref=e169]:
+                      - generic [ref=e170]:
+                        - button "Preview" [ref=e171]
+                        - button "Download" [ref=e172]
+                        - button "Delete" [ref=e173]
+  - region "Notifications alt+T"

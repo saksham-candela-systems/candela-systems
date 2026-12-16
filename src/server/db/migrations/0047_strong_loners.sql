@@ -1,0 +1,1 @@
+ALTER TABLE "quote_draft_states" ADD COLUMN "source_draft_id" integer;

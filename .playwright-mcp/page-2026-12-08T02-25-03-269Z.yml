@@ -1,0 +1,109 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e112]:
+              - link "Manager View" [ref=e113] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Approvals" [ref=e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e57]:
+              - link "Settings" [ref=e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e62]:
+              - link "Profile" [ref=e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e68]:
+          - generic: Tools
+          - list [ref=e70]:
+            - listitem [ref=e71]:
+              - link "Lumen AI" [ref=e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e80]:
+              - link "Background jobs" [ref=e81] [cursor=pointer]:
+                - /url: /jobs
+      - button "U" [ref=e88]
+    - main [ref=e91]:
+      - generic [ref=e92]:
+        - generic [ref=e93]:
+          - generic [ref=e94]:
+            - button "Toggle Sidebar" [ref=e95]
+            - separator [ref=e97]
+            - navigation "breadcrumb" [ref=e98]:
+              - list [ref=e99]:
+                - listitem [ref=e100]:
+                  - generic [ref=e101]: Candela Systems
+                - listitem [ref=e102]
+                - listitem [ref=e105]:
+                  - link "Equipment & Material Prices" [disabled] [ref=e106]
+          - textbox "Search projects…" [ref=e108]
+        - main [ref=e109]:
+          - generic [ref=e118]:
+            - generic [ref=e119]:
+              - generic [ref=e120]:
+                - heading "Equipment library" [level=1] [ref=e121]
+                - paragraph [ref=e122]: Shared prices and installation times used to cost drawing takeoffs. Changing a record here never reprices an existing estimate.
+              - generic [ref=e123]:
+                - button "Import estimate workbook" [ref=e124]
+                - button "Add item" [ref=e125]
+            - tablist [ref=e127]:
+              - tab "Equipment & Material Prices" [selected] [ref=e128]
+              - tab "Installation Time" [ref=e129]
+            - generic [ref=e130]:
+              - generic [ref=e131]:
+                - generic [ref=e132]: Imports waiting for review
+                - generic [ref=e133]: Nothing from these workbooks is used until you review and apply it.
+              - generic [ref=e135]:
+                - generic [ref=e136]:
+                  - text: THE CHILDREN'S VILLAGE, INC - Mansab.ods
+                  - generic [ref=e141]: 1 rows · 12/7/2026, 1:00:41 PM
+                - link "Review" [ref=e142] [cursor=pointer]:
+                  - /url: /library/import/2
+            - generic [ref=e143]:
+              - textbox "Search description, model, alias, code…" [ref=e148]
+              - combobox [ref=e150]:
+                - option "All categories" [selected]
+                - option "Fixture"
+                - option "Electrical equipment"
+                - option "Fire alarm device"
+                - option "Communications"
+                - option "Wire"
+                - option "Cable"
+                - option "Conduit"
+                - option "Fitting / accessory"
+                - option "Other material"
+              - combobox [ref=e152]:
+                - option "All disciplines" [selected]
+                - option "Electrical"
+                - option "Fire Alarm"
+                - option "Communications"
+              - generic [ref=e153]:
+                - switch "Show archived" [ref=e154]
+                - checkbox [ref=e155]
+                - text: Show archived
+            - generic [ref=e159]:
+              - generic [ref=e160]: The library is empty
+              - generic [ref=e161]: Add items one by one, or import an estimate workbook and review its rows.
+  - region "Notifications alt+T"

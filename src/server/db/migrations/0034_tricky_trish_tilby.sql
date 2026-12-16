@@ -1,0 +1,1 @@
+ALTER TABLE "pricing_settings" ADD COLUMN "scope_jurisdiction_clause" text DEFAULT 'All electrical work will be performed by Illinois-licensed electricians in accordance with NFPA 70 (NEC 2023) and local jurisdiction requirements.' NOT NULL;

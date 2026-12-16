@@ -1,0 +1,622 @@
+- generic [ref=f20e1]:
+  - generic [ref=f20e2]:
+    - generic [ref=f20e6]:
+      - list [ref=f20e8]:
+        - listitem [ref=f20e9]:
+          - button [ref=f20e10]
+      - generic [ref=f20e15]:
+        - generic [ref=f20e16]:
+          - generic: Navigation
+          - list [ref=f20e18]:
+            - listitem [ref=f20e19]:
+              - link [ref=f20e847] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f20e848]:
+              - link [ref=f20e849] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f20e31]:
+              - link [ref=f20e854] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f20e36]:
+              - link [ref=f20e855] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f20e42]:
+              - link [ref=f20e856] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f20e48]:
+              - link [ref=f20e857] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f20e53]:
+              - link [ref=f20e858] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f20e59]:
+          - generic: Tools
+          - list [ref=f20e61]:
+            - listitem [ref=f20e62]:
+              - link [ref=f20e859] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f20e71]:
+              - link [ref=f20e860] [cursor=pointer]:
+                - /url: /jobs
+      - button [ref=f20e861]:
+        - generic [ref=f20e80]: U
+    - main [ref=f20e82]:
+      - generic [ref=f20e83]:
+        - generic [ref=f20e84]:
+          - generic [ref=f20e85]:
+            - button [ref=f20e862]:
+              - generic [ref=f20e87]: Toggle Sidebar
+            - separator [ref=f20e88]
+            - navigation [ref=f20e863]:
+              - list [ref=f20e90]:
+                - listitem [ref=f20e91]:
+                  - generic [ref=f20e92]: Candela Systems
+                - listitem [ref=f20e93]
+                - listitem [ref=f20e96]:
+                  - link [disabled] [ref=f20e864]: New Project
+          - textbox [ref=f20e865]:
+            - /placeholder: Search projects…
+        - main [ref=f20e100]:
+          - generic [ref=f20e102]:
+            - generic [ref=f20e103]:
+              - generic [ref=f20e104]:
+                - button [ref=f20e866]
+                - generic [ref=f20e106]:
+                  - generic [ref=f20e107]:
+                    - heading [level=1] [ref=f20e867]: Edit Project
+                    - generic [ref=f20e868]: QA-4
+                  - paragraph [ref=f20e109]: Change anything below, then save to rebuild this quote from the updated numbers.
+              - generic [ref=f20e110]:
+                - button [ref=f20e870]: Drawing history
+                - button [ref=f20e871]: Cancel
+                - button [ref=f20e872]: Save & Rebuild Quote
+            - paragraph [ref=f20e874]: You're editing the form behind prjt_name. Saving replaces this quote's fixture and equipment lines with what's below and recalculates the totals. The current version is kept in the quote's version history.
+            - generic [ref=f20e114]:
+              - generic [ref=f20e122]:
+                - generic [ref=f20e123]: Project Details
+                - generic [ref=f20e124]: Project-level questions and inputs that apply to the overall job. Fields marked * are required.
+              - generic [ref=f20e125]:
+                - generic [ref=f20e126]:
+                  - paragraph [ref=f20e127]: Basic information
+                  - generic [ref=f20e132]:
+                    - generic [ref=f20e133]:
+                      - generic [ref=f20e134]:
+                        - text: Customer Name
+                        - generic [ref=f20e135]: "*"
+                      - textbox [ref=f20e875]:
+                        - /placeholder: Acme Corporation
+                        - text: cust_name
+                    - generic [ref=f20e137]:
+                      - generic [ref=f20e138]: Project Name
+                      - textbox [ref=f20e876]:
+                        - /placeholder: Defaults to customer name
+                        - text: prjt_name
+                    - generic [ref=f20e140]:
+                      - generic [ref=f20e141]: Estimator
+                      - textbox [ref=f20e877]:
+                        - /placeholder: Your name
+                        - text: Shubham Chaudhary
+                    - generic [ref=f20e143]:
+                      - generic [ref=f20e144]: Estimator email
+                      - textbox [ref=f20e878]:
+                        - /placeholder: you@company.com
+                        - text: shubhamc_x+candelasystems@aisquared.ai
+                      - paragraph [ref=f20e146]: Printed in the quote letterhead as the contact for this estimate.
+                - separator [ref=f20e147]
+                - generic [ref=f20e148]:
+                  - paragraph [ref=f20e149]: Jobsite location
+                  - generic [ref=f20e153]:
+                    - generic [ref=f20e154]:
+                      - generic [ref=f20e155]:
+                        - text: Street Address
+                        - generic [ref=f20e156]: "*"
+                      - textbox [ref=f20e879]:
+                        - /placeholder: 123 Main St
+                        - text: str_add
+                    - generic [ref=f20e158]:
+                      - generic [ref=f20e159]: Building / Unit
+                      - textbox [ref=f20e880]:
+                        - /placeholder: Building C, Suite 400
+                    - generic [ref=f20e161]:
+                      - generic [ref=f20e162]:
+                        - text: City
+                        - generic [ref=f20e163]: "*"
+                      - textbox [ref=f20e881]:
+                        - /placeholder: Chicago
+                        - text: Chicago
+                    - generic [ref=f20e165]:
+                      - generic [ref=f20e166]:
+                        - text: State
+                        - generic [ref=f20e167]: "*"
+                      - textbox [ref=f20e882]:
+                        - /placeholder: IL
+                        - text: IL
+                    - generic [ref=f20e169]:
+                      - generic [ref=f20e170]: ZIP Code
+                      - textbox [ref=f20e883]:
+                        - /placeholder: "60611"
+                    - generic [ref=f20e172]:
+                      - generic [ref=f20e173]: Country
+                      - textbox [ref=f20e884]:
+                        - /placeholder: United States
+                        - text: United States
+                - separator [ref=f20e175]
+                - generic [ref=f20e176]:
+                  - paragraph [ref=f20e177]:
+                    - text: Customer details
+                    - generic [ref=f20e181]: printed on the quote — all optional
+                  - generic [ref=f20e182]:
+                    - generic [ref=f20e183]:
+                      - generic [ref=f20e184]:
+                        - generic [ref=f20e185]: Contact
+                        - button [ref=f20e885]
+                      - textbox [ref=f20e886]:
+                        - /placeholder: Dana Reyes
+                        - text: contact
+                    - generic [ref=f20e191]:
+                      - generic [ref=f20e192]:
+                        - generic [ref=f20e193]: Contact email
+                        - button [ref=f20e887]
+                      - textbox [ref=f20e888]:
+                        - /placeholder: dana@example.com
+                        - text: contact_email
+                    - generic [ref=f20e199]:
+                      - generic [ref=f20e200]:
+                        - generic [ref=f20e201]: Building type
+                        - button [ref=f20e889]
+                      - textbox [ref=f20e890]:
+                        - /placeholder: Office
+                        - text: office
+                    - generic [ref=f20e207]:
+                      - generic [ref=f20e208]:
+                        - generic [ref=f20e209]: Utility
+                        - button [ref=f20e891]
+                      - textbox [ref=f20e892]:
+                        - /placeholder: ComEd
+                        - text: edTech
+                    - generic [ref=f20e215]:
+                      - generic [ref=f20e216]:
+                        - generic [ref=f20e217]: Scope
+                        - button [ref=f20e893]
+                      - textbox [ref=f20e894]:
+                        - /placeholder: Interior LED retrofit — all floors
+                        - text: dasf
+                - separator [ref=f20e223]
+                - generic [ref=f20e224]:
+                  - paragraph [ref=f20e225]: Pricing setup
+                  - generic [ref=f20e229]:
+                    - generic [ref=f20e230]:
+                      - generic [ref=f20e231]:
+                        - generic [ref=f20e232]:
+                          - text: Internal Labor Rate ($/hr)
+                          - generic [ref=f20e233]: "*"
+                        - button [ref=f20e895]
+                      - spinbutton [ref=f20e896]: "100"
+                      - paragraph [ref=f20e239]: "Example: $100.00/hr — used to price labor minutes per fixture."
+                    - generic [ref=f20e240]:
+                      - generic [ref=f20e241]:
+                        - generic [ref=f20e242]: Default sales tax %
+                        - button [ref=f20e897]
+                      - spinbutton [ref=f20e898]
+                      - paragraph [ref=f20e248]: Used by rows set to Use project default, and by budgets and extra items. 10.5 means 10.5%; blank means 0%.
+                  - generic [ref=f20e249]:
+                    - generic [ref=f20e250]:
+                      - generic [ref=f20e251]:
+                        - text: Material Supply / Labor Only / Mix
+                        - generic [ref=f20e252]: "*"
+                      - button [ref=f20e899]
+                    - radiogroup [ref=f20e257]:
+                      - generic [ref=f20e258] [cursor=pointer]:
+                        - radio [ref=f20e900]
+                        - radio [ref=f20e262]
+                        - generic [ref=f20e263]:
+                          - generic [ref=f20e264]: Material Supply + Labor
+                          - generic [ref=f20e265]: We supply the fixtures and do the install.
+                      - generic [ref=f20e266] [cursor=pointer]:
+                        - radio [ref=f20e901]
+                        - radio [ref=f20e268]
+                        - generic [ref=f20e269]:
+                          - generic [ref=f20e270]: Labor Only
+                          - generic [ref=f20e271]: Customer supplies material — we bill labor only.
+                      - generic [ref=f20e272] [cursor=pointer]:
+                        - radio [checked] [ref=f20e902]
+                        - radio [checked] [ref=f20e274]
+                        - generic [ref=f20e275]:
+                          - generic [ref=f20e276]: Mix of Both
+                          - generic [ref=f20e277]: Some material supplied by us, some by the customer.
+                - generic [ref=f20e279]:
+                  - generic [ref=f20e286]:
+                    - generic [ref=f20e287]:
+                      - generic [ref=f20e288]: Incentives?
+                      - button [ref=f20e905]
+                    - paragraph [ref=f20e293]: Turn on if this job qualifies for a utility rebate or other incentive program.
+                  - switch [ref=f20e906]
+                  - checkbox [ref=f20e295]
+                - generic [ref=f20e296]:
+                  - generic [ref=f20e297]:
+                    - paragraph [ref=f20e300]: Energy & incentive rates
+                    - button [ref=f20e907]
+                  - paragraph [ref=f20e305]: Leave a field blank to use the workspace default. Set one here when this site's utility, tariff or operating hours differ — it changes this project only.
+                  - generic [ref=f20e306]:
+                    - generic [ref=f20e307]:
+                      - generic [ref=f20e308]:
+                        - generic [ref=f20e309]:
+                          - generic [ref=f20e310]: Energy rate
+                          - button [ref=f20e908]
+                        - button [ref=f20e909]: Use workspace default
+                      - generic [ref=f20e315]:
+                        - generic [ref=f20e316]: $
+                        - spinbutton [ref=f20e910]: "77"
+                        - generic [ref=f20e318]: /kWh
+                      - paragraph [ref=f20e319]:
+                        - text: This project only
+                        - generic [ref=f20e911]: · workspace default $0.123/kWh
+                    - generic [ref=f20e320]:
+                      - generic [ref=f20e321]:
+                        - generic [ref=f20e322]:
+                          - generic [ref=f20e323]: Operating hours
+                          - button [ref=f20e912]
+                        - button [ref=f20e913]: Use workspace default
+                      - generic [ref=f20e328]:
+                        - spinbutton [ref=f20e914]: "88"
+                        - generic [ref=f20e330]: h/yr
+                      - paragraph [ref=f20e331]:
+                        - text: This project only
+                        - generic [ref=f20e915]: · workspace default 4160h/yr
+                    - generic [ref=f20e332]:
+                      - generic [ref=f20e333]:
+                        - generic [ref=f20e334]:
+                          - generic [ref=f20e335]: Incentive rate
+                          - button [ref=f20e916]
+                        - button [ref=f20e917]: Use workspace default
+                      - generic [ref=f20e340]:
+                        - generic [ref=f20e341]: $
+                        - spinbutton [ref=f20e918]: "67"
+                        - generic [ref=f20e343]: /W
+                      - paragraph [ref=f20e344]:
+                        - text: This project only
+                        - generic [ref=f20e919]: · workspace default $0.80/W
+                - generic [ref=f20e345]:
+                  - paragraph [ref=f20e346]:
+                    - text: Overall budgets
+                    - button [ref=f20e920]
+                  - paragraph [ref=f20e354]: Every bucket below — and every additional item — is added to the customer's total as its own line on the quote.
+                  - generic [ref=f20e355]:
+                    - generic [ref=f20e356]:
+                      - generic [ref=f20e357]:
+                        - generic [ref=f20e358]: Equipment Budget
+                        - button [ref=f20e921]
+                      - generic [ref=f20e365]:
+                        - spinbutton [ref=f20e922]: "77777"
+                        - textbox [ref=f20e923]:
+                          - /placeholder: Notes (optional)
+                    - generic [ref=f20e368]:
+                      - generic [ref=f20e369]:
+                        - generic [ref=f20e370]: Dumpster Budget
+                        - button [ref=f20e924]
+                      - generic [ref=f20e379]:
+                        - spinbutton [ref=f20e925]: "7688"
+                        - textbox [ref=f20e926]:
+                          - /placeholder: Notes (optional)
+                    - generic [ref=f20e382]:
+                      - generic [ref=f20e383]:
+                        - generic [ref=f20e384]: Sample Budget
+                        - button [ref=f20e927]
+                      - generic [ref=f20e394]:
+                        - spinbutton [ref=f20e928]: "8788"
+                        - textbox [ref=f20e929]:
+                          - /placeholder: Notes (optional)
+                    - generic [ref=f20e397]:
+                      - generic [ref=f20e398]:
+                        - generic [ref=f20e399]: Misc. Costs
+                        - button [ref=f20e930]
+                      - generic [ref=f20e407]:
+                        - spinbutton [ref=f20e931]: "9898"
+                        - textbox [ref=f20e932]:
+                          - /placeholder: Notes (optional)
+                  - generic [ref=f20e410]:
+                    - generic [ref=f20e411]:
+                      - paragraph [ref=f20e412]:
+                        - text: Additional overall items
+                        - button [ref=f20e933]
+                      - button [ref=f20e934]: Add Item
+                    - paragraph [ref=f20e418]: No additional items yet.
+                - generic [ref=f20e419]:
+                  - generic [ref=f20e420]:
+                    - generic [ref=f20e421]:
+                      - generic [ref=f20e422]: File Upload
+                      - button [ref=f20e935]
+                    - generic [ref=f20e936]:
+                      - generic [ref=f20e937]: 1 file · 4.3 MB
+                      - button [ref=f20e938]: Clear all
+                  - region [ref=f20e939]:
+                    - generic [ref=f20e431] [cursor=pointer]: Drop more files or click to add (optional)
+                    - list [ref=f20e940]:
+                      - listitem [ref=f20e941]:
+                        - generic [ref=f20e945]: 41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf
+                        - generic [ref=f20e946]: (4.3 MB)
+                        - generic [ref=f20e947]: Saved
+                        - generic [ref=f20e948]:
+                          - button [ref=f20e949]: Preview
+                          - button [ref=f20e950]: Download
+                          - button [ref=f20e951]
+                  - generic [ref=f20e955]:
+                    - button [ref=f20e956]: Draft costing sheet from these documents
+                    - button [ref=f20e957]: Analyse in the background
+                    - generic [ref=f20e958]: Reviews before anything is added.
+                - generic [ref=f20e436]:
+                  - generic [ref=f20e437]:
+                    - text: General Notes
+                    - generic [ref=f20e440]: (internal — never shown to the customer)
+                  - textbox [ref=f20e959]:
+                    - /placeholder: Anything the estimating team should know about this job…
+            - generic [ref=f20e442]:
+              - generic [ref=f20e443]:
+                - generic [ref=f20e448]:
+                  - generic [ref=f20e449]: Job Costing
+                  - generic [ref=f20e450]:
+                    - text: Works like a spreadsheet.
+                    - strong [ref=f20e451]: Copy a block of cells in Excel and paste it straight in
+                    - text: — rows are created as needed. Tab and Enter move cell to cell and start a new row at the end, Ctrl+D copies the cell above, Delete empties a cell and Ctrl+Z undoes. Hover a heading for the ⓘ and its gear, or drag its edge to resize.
+                - generic [ref=f20e452]:
+                  - generic [ref=f20e453]:
+                    - button [ref=f20e960]
+                    - separator [ref=f20e454]
+                    - button [disabled]
+                  - button [ref=f20e961]: Scan
+                  - button [ref=f20e962]: CSV
+                  - button [ref=f20e963]: Add Column
+                  - button [ref=f20e964]
+                  - button [ref=f20e965]: Add Row
+                  - button [ref=f20e966]
+              - separator [ref=f20e465]
+              - table [ref=f20e469]:
+                - rowgroup [ref=f20e490]:
+                  - row [ref=f20e967]:
+                    - columnheader [ref=f20e968]: "#"
+                    - columnheader [ref=f20e969]:
+                      - generic [ref=f20e494]:
+                        - textbox [ref=f20e970]: Existing Fixture Type
+                        - generic [ref=f20e496]:
+                          - button [ref=f20e971]
+                          - button [ref=f20e972]
+                      - button [ref=f20e973]
+                    - columnheader [ref=f20e974]:
+                      - generic [ref=f20e508]:
+                        - textbox [ref=f20e975]: Proposed Retrofit Solution
+                        - generic [ref=f20e510]:
+                          - button [ref=f20e976]
+                          - button [ref=f20e977]
+                      - button [ref=f20e978]
+                    - columnheader [ref=f20e979]:
+                      - generic [ref=f20e522]:
+                        - textbox [ref=f20e980]: Qty
+                        - generic [ref=f20e524]:
+                          - button [ref=f20e981]
+                          - button [ref=f20e982]
+                      - button [ref=f20e983]
+                    - columnheader [ref=f20e984]:
+                      - generic [ref=f20e536]:
+                        - textbox [ref=f20e985]: Watts Before
+                        - generic [ref=f20e538]:
+                          - button [ref=f20e986]
+                          - button [ref=f20e987]
+                      - button [ref=f20e988]
+                    - columnheader [ref=f20e989]:
+                      - generic [ref=f20e550]:
+                        - textbox [ref=f20e990]: Watts After
+                        - generic [ref=f20e552]:
+                          - button [ref=f20e991]
+                          - button [ref=f20e992]
+                      - button [ref=f20e993]
+                    - columnheader [ref=f20e994]:
+                      - generic [ref=f20e564]:
+                        - textbox [ref=f20e995]: Labor Min/fixture
+                        - generic [ref=f20e566]:
+                          - button [ref=f20e996]
+                          - button [ref=f20e997]
+                      - button [ref=f20e998]
+                    - columnheader [ref=f20e999]:
+                      - generic [ref=f20e578]:
+                        - textbox [ref=f20e1000]: Labor $/fixture
+                        - generic [ref=f20e580]:
+                          - button [ref=f20e1001]
+                          - button [ref=f20e1002]
+                      - button [ref=f20e1003]
+                    - columnheader [ref=f20e1004]:
+                      - generic [ref=f20e592]:
+                        - textbox [ref=f20e1005]: Material cost/ea (before markup)
+                        - generic [ref=f20e594]:
+                          - button [ref=f20e1006]
+                          - button [ref=f20e1007]
+                      - button [ref=f20e1008]
+                    - columnheader [ref=f20e1009]:
+                      - generic [ref=f20e606]:
+                        - textbox [ref=f20e1010]: Markup %
+                        - generic [ref=f20e608]:
+                          - button [ref=f20e1011]
+                          - button [ref=f20e1012]
+                      - button [ref=f20e1013]
+                    - columnheader [ref=f20e1014]:
+                      - generic [ref=f20e620]:
+                        - textbox [ref=f20e1015]: Material Sell
+                        - generic [ref=f20e622]:
+                          - button [ref=f20e1016]
+                          - button [ref=f20e1017]
+                      - button [ref=f20e1018]
+                    - columnheader [ref=f20e1019]:
+                      - generic [ref=f20e634]:
+                        - textbox [ref=f20e1020]: Misc/fixture
+                        - generic [ref=f20e636]:
+                          - button [ref=f20e1021]
+                          - button [ref=f20e1022]
+                      - button [ref=f20e1023]
+                    - columnheader [ref=f20e1024]:
+                      - generic [ref=f20e648]:
+                        - textbox [ref=f20e1025]: Recycling/ea
+                        - generic [ref=f20e650]:
+                          - button [ref=f20e1026]
+                          - button [ref=f20e1027]
+                      - button [ref=f20e1028]
+                    - columnheader [ref=f20e1029]:
+                      - generic [ref=f20e662]:
+                        - textbox [ref=f20e1030]: Unit Price
+                        - generic [ref=f20e664]:
+                          - button [ref=f20e1031]
+                          - button [ref=f20e1032]
+                      - button [ref=f20e1033]
+                    - columnheader [ref=f20e1034]:
+                      - generic [ref=f20e676]:
+                        - textbox [ref=f20e1035]: Subtotal
+                        - generic: excl. tax
+                        - generic [ref=f20e678]:
+                          - button [ref=f20e1036]
+                          - button [ref=f20e1037]
+                      - button [ref=f20e1038]
+                    - columnheader [ref=f20e1039]:
+                      - generic [ref=f20e690]:
+                        - generic [ref=f20e691]: Sales tax
+                        - button [ref=f20e1040]
+                    - columnheader [ref=f20e1041]:
+                      - generic [ref=f20e697]:
+                        - generic [ref=f20e698]: Tax amount
+                        - button [ref=f20e1042]
+                    - columnheader [ref=f20e1043]:
+                      - generic [ref=f20e704]:
+                        - textbox [ref=f20e1044]: Notes
+                        - generic [ref=f20e706]:
+                          - button [ref=f20e1045]
+                          - button [ref=f20e1046]
+                      - button [ref=f20e1047]
+                    - columnheader [ref=f20e717]
+                - rowgroup [ref=f20e718]:
+                  - row [ref=f20e1048]:
+                    - cell [ref=f20e1049]: "1"
+                    - cell [ref=f20e1050]:
+                      - combobox [ref=f20e1051]
+                    - cell [ref=f20e1052]:
+                      - combobox [ref=f20e1053]
+                    - cell [ref=f20e1054]:
+                      - textbox [ref=f20e1055]: "1"
+                    - cell [ref=f20e1056]:
+                      - textbox [ref=f20e1057]:
+                        - /placeholder: —
+                        - text: "33"
+                    - cell [ref=f20e1058]:
+                      - textbox [ref=f20e1059]:
+                        - /placeholder: —
+                        - text: "12"
+                    - cell [ref=f20e1060]:
+                      - textbox [ref=f20e1061]: "12"
+                    - cell [ref=f20e1062]: $20.00
+                    - cell [ref=f20e1063]:
+                      - textbox [ref=f20e1064]: "122"
+                    - cell [ref=f20e1065]:
+                      - textbox [ref=f20e1066]: "15"
+                    - cell [ref=f20e1067]: $140.30
+                    - cell [ref=f20e1068]:
+                      - textbox [ref=f20e1069]: "22"
+                    - cell [ref=f20e1070]:
+                      - textbox [ref=f20e1071]: "322"
+                    - cell [ref=f20e1072]:
+                      - generic [ref=f20e1073]:
+                        - text: $504.30
+                        - button [ref=f20e1074]
+                    - cell [ref=f20e1078]: $504.30
+                    - cell [ref=f20e1079]:
+                      - generic [ref=f20e1080]:
+                        - textbox [ref=f20e1081]: Default
+                        - generic [ref=f20e1082]: 0%
+                        - button [ref=f20e1083]
+                    - cell [ref=f20e1086]: $0.00
+                    - cell [ref=f20e1087]:
+                      - textbox [ref=f20e1088]
+                    - cell [ref=f20e1089]:
+                      - generic [ref=f20e1090]:
+                        - button [ref=f20e1091]
+                        - button [ref=f20e1095]
+                        - button [disabled]
+                - rowgroup [ref=f20e767]:
+                  - row [ref=f20e1096]:
+                    - cell [ref=f20e1097]:
+                      - generic [ref=f20e770]:
+                        - text: Σ
+                        - button [ref=f20e1098]
+                    - cell [ref=f20e775]
+                    - cell [ref=f20e776]
+                    - cell [ref=f20e1099]: "1"
+                    - cell [ref=f20e1100]: "33"
+                    - cell [ref=f20e1101]: "12"
+                    - cell [ref=f20e780]
+                    - cell [ref=f20e1102]: $20.00
+                    - cell [ref=f20e1103]: $122.00
+                    - cell [ref=f20e783]
+                    - cell [ref=f20e1104]: $140.30
+                    - cell [ref=f20e1105]: $22.00
+                    - cell [ref=f20e1106]: $322.00
+                    - cell [ref=f20e787]
+                    - cell [ref=f20e1107]: $504.30
+                    - cell [ref=f20e789]
+                    - cell [ref=f20e1108]: $0.00
+                    - cell [ref=f20e791]
+                    - cell [ref=f20e792]
+            - generic [ref=f20e794]:
+              - generic [ref=f20e795]:
+                - generic [ref=f20e796]:
+                  - paragraph [ref=f20e797]:
+                    - text: Fixture Qty
+                    - button [ref=f20e1109]
+                  - paragraph [ref=f20e802]: "1"
+                - separator [ref=f20e803]
+                - generic [ref=f20e804]:
+                  - paragraph [ref=f20e805]:
+                    - text: Total labour
+                    - button [ref=f20e1110]
+                  - paragraph [ref=f20e810]: 12 min
+                - separator [ref=f20e811]
+                - generic [ref=f20e812]:
+                  - paragraph [ref=f20e813]:
+                    - text: Grid Subtotal
+                    - button [ref=f20e1111]
+                  - paragraph [ref=f20e818]: $504.30
+                - separator [ref=f20e819]
+                - generic [ref=f20e820]:
+                  - paragraph [ref=f20e821]:
+                    - text: Budgets + Items
+                    - button [ref=f20e1112]
+                  - paragraph [ref=f20e826]: $104,151.00
+                - separator [ref=f20e827]
+                - generic [ref=f20e828]:
+                  - paragraph [ref=f20e829]:
+                    - text: Estimated Project Total
+                    - button [ref=f20e1113]
+                  - paragraph [ref=f20e834]: $104,655.30
+              - button [ref=f20e1114]: Save & Rebuild Quote
+            - generic [ref=f20e836]:
+              - button [ref=f20e1115]
+              - generic: Ask Lumen about this costing
+  - region "Notifications alt+T"
+  - dialog [ref=f20e1119]:
+    - generic [ref=f20e1120]:
+      - heading "Read documents into the sheet" [level=2] [ref=f20e1121]
+      - paragraph [ref=f20e1125]: Photos of hand-written audits, PDFs, spreadsheets, an emailed scope — add as many as the job has. You'll see what was read and choose what to add; nothing goes in until you say so.
+    - generic [ref=f20e1126]:
+      - generic [ref=f20e1127]:
+        - paragraph [ref=f20e1128]: Drawing PDF
+        - combobox "Select drawing PDF" [active] [ref=f20e1130]:
+          - option "Select a PDF to read drawings" [selected]
+          - option "41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf"
+      - generic [ref=f20e1131]:
+        - button "Drop more documents or click to add Photos of hand-written notes and whiteboards work" [ref=f20e1132]:
+          - generic [ref=f20e1136]: Drop more documents or click to add
+          - generic [ref=f20e1137]: Photos of hand-written notes and whiteboards work
+        - list [ref=f20e1138]:
+          - listitem [ref=f20e1139]:
+            - generic [ref=f20e1143]: 41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf
+            - generic [ref=f20e1144]: Saved
+            - button "Remove 41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf" [ref=f20e1145]
+        - button "Read 1 document" [ref=f20e1150]
+    - generic [ref=f20e1152]:
+      - button "Cancel" [ref=f20e1153]
+      - button "Add to sheet" [disabled]
+    - button "Close" [ref=f20e1154]

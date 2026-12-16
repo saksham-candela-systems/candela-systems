@@ -1,0 +1,3513 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - generic [ref=f1e6]:
+      - list [ref=f1e8]:
+        - listitem [ref=f1e9]:
+          - button [ref=f1e10]
+      - generic [ref=f1e15]:
+        - generic [ref=f1e16]:
+          - generic: Navigation
+          - list [ref=f1e18]:
+            - listitem [ref=f1e19]:
+              - link "Projects" [ref=f1e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f1e112]:
+              - link "Manager View" [ref=f1e113] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f1e31]:
+              - link "Drafts" [ref=f1e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f1e36]:
+              - link "Audits & Files" [ref=f1e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f1e42]:
+              - link "Equipment & Material Prices" [ref=f1e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f1e46]:
+              - link "Installation Time" [ref=f1e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f1e51]:
+              - link "Approvals" [ref=f1e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f1e57]:
+              - link "Settings" [ref=f1e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f1e62]:
+              - link "Profile" [ref=f1e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f1e68]:
+          - generic: Tools
+          - list [ref=f1e70]:
+            - listitem [ref=f1e71]:
+              - link "Lumen AI" [ref=f1e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f1e80]:
+              - link "Background jobs" [ref=f1e81] [cursor=pointer]:
+                - /url: /jobs
+      - button "U" [ref=f1e88]
+    - main [ref=f1e91]:
+      - generic [ref=f1e92]:
+        - generic [ref=f1e93]:
+          - generic [ref=f1e94]:
+            - button "Toggle Sidebar" [ref=f1e95]
+            - separator [ref=f1e97]
+            - navigation "breadcrumb" [ref=f1e98]:
+              - list [ref=f1e99]:
+                - listitem [ref=f1e100]:
+                  - generic [ref=f1e101]: Candela Systems
+                - listitem [ref=f1e102]
+                - listitem [ref=f1e105]:
+                  - link "Page" [disabled] [ref=f1e106]
+          - textbox "Search projects…" [ref=f1e108]
+        - main [ref=f1e109]:
+          - generic [ref=f1e118]:
+            - generic [ref=f1e119]:
+              - generic [ref=f1e120]:
+                - link "Equipment library" [ref=f1e121] [cursor=pointer]:
+                  - /url: /library/prices
+                - heading "Review import · THE CHILDREN'S VILLAGE, INC - Mansab.ods" [level=1] [ref=f1e125]
+                - paragraph [ref=f1e126]: 147 rows from Electrical, FA, Communications. UNIT LAB is read as hours per unit. Workbook quantities are kept for comparison only.
+              - generic [ref=f1e127]:
+                - button "Discard import" [ref=f1e128]
+                - button "147 undecided" [disabled]
+            - generic [ref=f1e129]:
+              - generic [ref=f1e130]:
+                - generic [ref=f1e131]: Hourly labour rates found
+                - generic [ref=f1e132]: Kept separate from installation hours. Applied as workspace defaults only where no rate is set yet.
+              - generic [ref=f1e133]:
+                - generic [ref=f1e134]:
+                  - text: "Electrical: $81/h"
+                  - generic [ref=f1e135]: (row 174)
+                - generic [ref=f1e136]:
+                  - text: "FA: $77.67/h"
+                  - generic [ref=f1e137]: (row 48)
+                - generic [ref=f1e138]:
+                  - text: "Communications: $77.67/h"
+                  - generic [ref=f1e139]: (row 33)
+            - generic [ref=f1e140]:
+              - combobox [ref=f1e142]:
+                - option "All rows" [selected]
+                - option "Flagged rows"
+                - option "Undecided rows"
+              - generic [ref=f1e143]: 0 selected
+              - button "Add as new" [disabled]
+              - button "Skip" [disabled]
+              - combobox [ref=f1e145]:
+                - option "Link to existing item…" [selected]
+              - button "Link" [disabled]
+              - button "Add all unflagged as new" [ref=f1e146]
+            - table [ref=f1e150]:
+              - rowgroup [ref=f1e151]:
+                - row [ref=f1e152]:
+                  - columnheader [ref=f1e153]:
+                    - checkbox [ref=f1e154]
+                    - checkbox [ref=f1e155]
+                  - columnheader "Source" [ref=f1e156]
+                  - columnheader "Description" [ref=f1e157]
+                  - columnheader "Unit" [ref=f1e158]
+                  - columnheader "Material / unit" [ref=f1e159]
+                  - columnheader "Hours / unit" [ref=f1e160]
+                  - columnheader "Ref. qty" [ref=f1e161]
+                  - columnheader "Category" [ref=f1e162]
+                  - columnheader "Flags" [ref=f1e163]
+                  - columnheader "Decision" [ref=f1e164]
+              - rowgroup [ref=f1e165]:
+                - row [ref=f1e166]:
+                  - cell [ref=f1e167]:
+                    - checkbox [ref=f1e168]
+                    - checkbox [ref=f1e169]
+                  - cell "Electrical · row 24" [ref=f1e170]
+                  - cell "Remove Existing Equipment Connections." [ref=f1e171]
+                  - cell "EA" [ref=f1e172]
+                  - cell "$5.00" [ref=f1e173]
+                  - cell "1" [ref=f1e174]
+                  - cell "11" [ref=f1e175]
+                  - cell [ref=f1e176]:
+                    - combobox [ref=f1e178]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e179]
+                  - cell "Undecided" [ref=f1e180]
+                - row [ref=f1e182]:
+                  - cell [ref=f1e183]:
+                    - checkbox [ref=f1e184]
+                    - checkbox [ref=f1e185]
+                  - cell "Electrical · row 25" [ref=f1e186]
+                  - cell "Remove Existing Lighting Fixtures." [ref=f1e187]
+                  - cell "EA" [ref=f1e188]
+                  - cell "$1.00" [ref=f1e189]
+                  - cell "0.6" [ref=f1e190]
+                  - cell "7" [ref=f1e191]
+                  - cell [ref=f1e192]:
+                    - combobox [ref=f1e194]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e195]
+                  - cell "Undecided" [ref=f1e196]
+                - row [ref=f1e198]:
+                  - cell [ref=f1e199]:
+                    - checkbox [ref=f1e200]
+                    - checkbox [ref=f1e201]
+                  - cell "Electrical · row 26" [ref=f1e202]
+                  - 'cell "Remove Existing Electrical Panels. Note: Verify, same panel name shown on every plan." [ref=f1e203]'
+                  - cell "EA" [ref=f1e204]
+                  - cell "$20.00" [ref=f1e205]
+                  - cell "4" [ref=f1e206]
+                  - cell "9" [ref=f1e207]
+                  - cell [ref=f1e208]:
+                    - combobox [ref=f1e210]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Uncertain price" [ref=f1e211]
+                  - cell "Undecided" [ref=f1e214]
+                - row [ref=f1e216]:
+                  - cell [ref=f1e217]:
+                    - checkbox [ref=f1e218]
+                    - checkbox [ref=f1e219]
+                  - cell "Electrical · row 27" [ref=f1e220]
+                  - cell "Miscellaneous Demolition." [ref=f1e221]
+                  - cell "LS" [ref=f1e222]
+                  - cell "$350.00" [ref=f1e223]
+                  - cell "200" [ref=f1e224]
+                  - cell "1" [ref=f1e225]
+                  - cell [ref=f1e226]:
+                    - combobox [ref=f1e228]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Assumption / allowance" [ref=f1e229]
+                  - cell "Undecided" [ref=f1e232]
+                - row [ref=f1e234]:
+                  - cell [ref=f1e235]:
+                    - checkbox [ref=f1e236]
+                    - checkbox [ref=f1e237]
+                  - cell "Electrical · row 29" [ref=f1e238]
+                  - cell "Temporary lighting and power" [ref=f1e239]
+                  - cell "LS" [ref=f1e240]
+                  - cell "$4,000.00" [ref=f1e241]
+                  - cell "100" [ref=f1e242]
+                  - cell "1" [ref=f1e243]
+                  - cell [ref=f1e244]:
+                    - combobox [ref=f1e246]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e247]
+                  - cell "Undecided" [ref=f1e248]
+                - row [ref=f1e250]:
+                  - cell [ref=f1e251]:
+                    - checkbox [ref=f1e252]
+                    - checkbox [ref=f1e253]
+                  - cell "Electrical · row 30" [ref=f1e254]
+                  - cell "Testing" [ref=f1e255]
+                  - cell "LS" [ref=f1e256]
+                  - cell "$250.00" [ref=f1e257]
+                  - cell "20" [ref=f1e258]
+                  - cell "1" [ref=f1e259]
+                  - cell [ref=f1e260]:
+                    - combobox [ref=f1e262]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e263]
+                  - cell "Undecided" [ref=f1e264]
+                - row [ref=f1e266]:
+                  - cell [ref=f1e267]:
+                    - checkbox [ref=f1e268]
+                    - checkbox [ref=f1e269]
+                  - cell "Electrical · row 31" [ref=f1e270]
+                  - cell "Excavation and backfill (2x3.5x100)" [ref=f1e271]
+                  - cell "CY" [ref=f1e272]
+                  - cell "$20.00" [ref=f1e273]
+                  - cell "0.35" [ref=f1e274]
+                  - cell "26" [ref=f1e275]
+                  - cell [ref=f1e276]:
+                    - combobox [ref=f1e278]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e279]
+                  - cell "Undecided" [ref=f1e280]
+                - row [ref=f1e282]:
+                  - cell [ref=f1e283]:
+                    - checkbox [ref=f1e284]
+                    - checkbox [ref=f1e285]
+                  - cell "Electrical · row 34" [ref=f1e286]
+                  - cell "2#12 AWG MC Cable" [ref=f1e287]
+                  - cell "LF" [ref=f1e288]
+                  - cell "$0.87" [ref=f1e289]
+                  - cell "0.029" [ref=f1e290]
+                  - cell "3400" [ref=f1e291]
+                  - cell [ref=f1e292]:
+                    - combobox [ref=f1e294]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e295]
+                  - cell "Undecided" [ref=f1e298]
+                - row [ref=f1e300]:
+                  - cell [ref=f1e301]:
+                    - checkbox [ref=f1e302]
+                    - checkbox [ref=f1e303]
+                  - cell "Electrical · row 35" [ref=f1e304]
+                  - 'cell "#12 AWG (3 #12 AWG - 4350 LF)" [ref=f1e305]'
+                  - cell "LF" [ref=f1e306]
+                  - cell "$0.30" [ref=f1e307]
+                  - cell "0.008" [ref=f1e308]
+                  - cell "13050" [ref=f1e309]
+                  - cell [ref=f1e310]:
+                    - combobox [ref=f1e312]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e313]
+                  - cell "Undecided" [ref=f1e314]
+                - row [ref=f1e316]:
+                  - cell [ref=f1e317]:
+                    - checkbox [ref=f1e318]
+                    - checkbox [ref=f1e319]
+                  - cell "Electrical · row 36" [ref=f1e320]
+                  - cell "3/4\"C" [ref=f1e321]
+                  - cell "LF" [ref=f1e322]
+                  - cell "$1.13" [ref=f1e323]
+                  - cell "0.047" [ref=f1e324]
+                  - cell "4350" [ref=f1e325]
+                  - cell [ref=f1e326]:
+                    - combobox [ref=f1e328]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Duplicate in workbook" [ref=f1e329]
+                  - cell "Undecided" [ref=f1e332]
+                - row [ref=f1e334]:
+                  - cell [ref=f1e335]:
+                    - checkbox [ref=f1e336]
+                    - checkbox [ref=f1e337]
+                  - cell "Electrical · row 38" [ref=f1e338]
+                  - cell "2#12 AWG MC Cable" [ref=f1e339]
+                  - cell "LF" [ref=f1e340]
+                  - cell "$0.87" [ref=f1e341]
+                  - cell "0.029" [ref=f1e342]
+                  - cell "8850" [ref=f1e343]
+                  - cell [ref=f1e344]:
+                    - combobox [ref=f1e346]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e347]
+                  - cell "Undecided" [ref=f1e350]
+                - row [ref=f1e352]:
+                  - cell [ref=f1e353]:
+                    - checkbox [ref=f1e354]
+                    - checkbox [ref=f1e355]
+                  - cell "Electrical · row 39" [ref=f1e356]
+                  - cell "3#6 AWG MC Cable" [ref=f1e357]
+                  - cell "LF" [ref=f1e358]
+                  - cell "$3.21" [ref=f1e359]
+                  - cell "0.035" [ref=f1e360]
+                  - cell "700" [ref=f1e361]
+                  - cell [ref=f1e362]:
+                    - combobox [ref=f1e364]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e365]
+                  - cell "Undecided" [ref=f1e366]
+                - row [ref=f1e368]:
+                  - cell [ref=f1e369]:
+                    - checkbox [ref=f1e370]
+                    - checkbox [ref=f1e371]
+                  - cell "Electrical · row 40" [ref=f1e372]
+                  - 'cell "#12 AWG (3 #12 AWG - 2700 LF)" [ref=f1e373]'
+                  - cell "LF" [ref=f1e374]
+                  - cell "$0.30" [ref=f1e375]
+                  - cell "0.008" [ref=f1e376]
+                  - cell "8100" [ref=f1e377]
+                  - cell [ref=f1e378]:
+                    - combobox [ref=f1e380]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e381]
+                  - cell "Undecided" [ref=f1e382]
+                - row [ref=f1e384]:
+                  - cell [ref=f1e385]:
+                    - checkbox [ref=f1e386]
+                    - checkbox [ref=f1e387]
+                  - cell "Electrical · row 41" [ref=f1e388]
+                  - 'cell "#10 AWG (4 #10 AWG - 70 LF)" [ref=f1e389]'
+                  - cell "LF" [ref=f1e390]
+                  - cell "$0.45" [ref=f1e391]
+                  - cell "0.01" [ref=f1e392]
+                  - cell "280" [ref=f1e393]
+                  - cell [ref=f1e394]:
+                    - combobox [ref=f1e396]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e397]
+                  - cell "Undecided" [ref=f1e398]
+                - row [ref=f1e400]:
+                  - cell [ref=f1e401]:
+                    - checkbox [ref=f1e402]
+                    - checkbox [ref=f1e403]
+                  - cell "Electrical · row 42" [ref=f1e404]
+                  - cell "3/4\"C" [ref=f1e405]
+                  - cell "LF" [ref=f1e406]
+                  - cell "$1.13" [ref=f1e407]
+                  - cell "0.047" [ref=f1e408]
+                  - cell "2770" [ref=f1e409]
+                  - cell [ref=f1e410]:
+                    - combobox [ref=f1e412]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Duplicate in workbook" [ref=f1e413]
+                  - cell "Undecided" [ref=f1e416]
+                - row [ref=f1e418]:
+                  - cell [ref=f1e419]:
+                    - checkbox [ref=f1e420]
+                    - checkbox [ref=f1e421]
+                  - cell "Electrical · row 44" [ref=f1e422]
+                  - cell "#600KCMIL (4 sets of 4#600KCMIL - 100 LF)" [ref=f1e423]
+                  - cell "LF" [ref=f1e424]
+                  - cell "$25.43" [ref=f1e425]
+                  - cell "0.02" [ref=f1e426]
+                  - cell "1600" [ref=f1e427]
+                  - cell [ref=f1e428]:
+                    - combobox [ref=f1e430]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e431]
+                  - cell "Undecided" [ref=f1e432]
+                - row [ref=f1e434]:
+                  - cell [ref=f1e435]:
+                    - checkbox [ref=f1e436]
+                    - checkbox [ref=f1e437]
+                  - cell "Electrical · row 45" [ref=f1e438]
+                  - cell "4\" SCH 40 PVC (4 sets of 4\"C - 100 LF)" [ref=f1e439]
+                  - cell "LF" [ref=f1e440]
+                  - cell "$3.67" [ref=f1e441]
+                  - cell "0.08" [ref=f1e442]
+                  - cell "400" [ref=f1e443]
+                  - cell [ref=f1e444]:
+                    - combobox [ref=f1e446]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e447]
+                  - cell "Undecided" [ref=f1e448]
+                - row [ref=f1e450]:
+                  - cell [ref=f1e451]:
+                    - checkbox [ref=f1e452]
+                    - checkbox [ref=f1e453]
+                  - cell "Electrical · row 47" [ref=f1e454]
+                  - cell "#600KCMIL (4 sets of 4#600KCMIL - 20 LF)" [ref=f1e455]
+                  - cell "LF" [ref=f1e456]
+                  - cell "$25.43" [ref=f1e457]
+                  - cell "0.043" [ref=f1e458]
+                  - cell "320" [ref=f1e459]
+                  - cell [ref=f1e460]:
+                    - combobox [ref=f1e462]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e463]
+                  - cell "Undecided" [ref=f1e464]
+                - row [ref=f1e466]:
+                  - cell [ref=f1e467]:
+                    - checkbox [ref=f1e468]
+                    - checkbox [ref=f1e469]
+                  - cell "Electrical · row 48" [ref=f1e470]
+                  - cell "4\"RGSC (4 sets of 4\"C - 20 LF)" [ref=f1e471]
+                  - cell "LF" [ref=f1e472]
+                  - cell "$44.34" [ref=f1e473]
+                  - cell "0.23" [ref=f1e474]
+                  - cell "80" [ref=f1e475]
+                  - cell [ref=f1e476]:
+                    - combobox [ref=f1e478]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e479]
+                  - cell "Undecided" [ref=f1e480]
+                - row [ref=f1e482]:
+                  - cell [ref=f1e483]:
+                    - checkbox [ref=f1e484]
+                    - checkbox [ref=f1e485]
+                  - cell "Electrical · row 50" [ref=f1e486]
+                  - cell "#500KCMIL (2 sets of 4#500KCMIL - 60 LF)" [ref=f1e487]
+                  - cell "LF" [ref=f1e488]
+                  - cell "$3.70" [ref=f1e489]
+                  - cell "0.042" [ref=f1e490]
+                  - cell "480" [ref=f1e491]
+                  - cell [ref=f1e492]:
+                    - combobox [ref=f1e494]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e495]
+                  - cell "Undecided" [ref=f1e496]
+                - row [ref=f1e498]:
+                  - cell [ref=f1e499]:
+                    - checkbox [ref=f1e500]
+                    - checkbox [ref=f1e501]
+                  - cell "Electrical · row 51" [ref=f1e502]
+                  - cell "#2/0 (2 sets of 1#2/0G - 60 LF)" [ref=f1e503]
+                  - cell "LF" [ref=f1e504]
+                  - cell "$1.22" [ref=f1e505]
+                  - cell "0.03" [ref=f1e506]
+                  - cell "120" [ref=f1e507]
+                  - cell [ref=f1e508]:
+                    - combobox [ref=f1e510]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e511]
+                  - cell "Undecided" [ref=f1e512]
+                - row [ref=f1e514]:
+                  - cell [ref=f1e515]:
+                    - checkbox [ref=f1e516]
+                    - checkbox [ref=f1e517]
+                  - cell "Electrical · row 52" [ref=f1e518]
+                  - cell "3\"C (2 sets of 3\"C - 60 LF)" [ref=f1e519]
+                  - cell "LF" [ref=f1e520]
+                  - cell "$9.21" [ref=f1e521]
+                  - cell "0.19" [ref=f1e522]
+                  - cell "120" [ref=f1e523]
+                  - cell [ref=f1e524]:
+                    - combobox [ref=f1e526]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e527]
+                  - cell "Undecided" [ref=f1e528]
+                - row [ref=f1e530]:
+                  - cell [ref=f1e531]:
+                    - checkbox [ref=f1e532]
+                    - checkbox [ref=f1e533]
+                  - cell "Electrical · row 54" [ref=f1e534]
+                  - cell "#3/0 AWG (2 sets of 4#3/0 AWG - 100 LF)" [ref=f1e535]
+                  - cell "LF" [ref=f1e536]
+                  - cell "$7.01" [ref=f1e537]
+                  - cell "0.035" [ref=f1e538]
+                  - cell "800" [ref=f1e539]
+                  - cell [ref=f1e540]:
+                    - combobox [ref=f1e542]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e543]
+                  - cell "Undecided" [ref=f1e544]
+                - row [ref=f1e546]:
+                  - cell [ref=f1e547]:
+                    - checkbox [ref=f1e548]
+                    - checkbox [ref=f1e549]
+                  - cell "Electrical · row 55" [ref=f1e550]
+                  - cell "#3 (2 sets of 1#3G - 100 LF)" [ref=f1e551]
+                  - cell "LF" [ref=f1e552]
+                  - cell "$2.51" [ref=f1e553]
+                  - cell "0.019" [ref=f1e554]
+                  - cell "200" [ref=f1e555]
+                  - cell [ref=f1e556]:
+                    - combobox [ref=f1e558]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e559]
+                  - cell "Undecided" [ref=f1e560]
+                - row [ref=f1e562]:
+                  - cell [ref=f1e563]:
+                    - checkbox [ref=f1e564]
+                    - checkbox [ref=f1e565]
+                  - cell "Electrical · row 56" [ref=f1e566]
+                  - cell "2 1/2\"C (2 sets of 2 1/2\"C - 100 LF)" [ref=f1e567]
+                  - cell "LF" [ref=f1e568]
+                  - cell "$7.35" [ref=f1e569]
+                  - cell "0.17" [ref=f1e570]
+                  - cell "200" [ref=f1e571]
+                  - cell [ref=f1e572]:
+                    - combobox [ref=f1e574]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e575]
+                  - cell "Undecided" [ref=f1e576]
+                - row [ref=f1e578]:
+                  - cell [ref=f1e579]:
+                    - checkbox [ref=f1e580]
+                    - checkbox [ref=f1e581]
+                  - cell "Electrical · row 58" [ref=f1e582]
+                  - cell "#350KCMIL (4#350KCMIL - 20LF)" [ref=f1e583]
+                  - cell "LF" [ref=f1e584]
+                  - cell "$13.21" [ref=f1e585]
+                  - cell "0.04" [ref=f1e586]
+                  - cell "80" [ref=f1e587]
+                  - cell [ref=f1e588]:
+                    - combobox [ref=f1e590]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e591]
+                  - cell "Undecided" [ref=f1e592]
+                - row [ref=f1e594]:
+                  - cell [ref=f1e595]:
+                    - checkbox [ref=f1e596]
+                    - checkbox [ref=f1e597]
+                  - cell "Electrical · row 59" [ref=f1e598]
+                  - cell "#4 AWG" [ref=f1e599]
+                  - cell "LF" [ref=f1e600]
+                  - cell "$2.01" [ref=f1e601]
+                  - cell "0.017" [ref=f1e602]
+                  - cell "20" [ref=f1e603]
+                  - cell [ref=f1e604]:
+                    - combobox [ref=f1e606]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e607]
+                  - cell "Undecided" [ref=f1e610]
+                - row [ref=f1e612]:
+                  - cell [ref=f1e613]:
+                    - checkbox [ref=f1e614]
+                    - checkbox [ref=f1e615]
+                  - cell "Electrical · row 60" [ref=f1e616]
+                  - cell "3\"C" [ref=f1e617]
+                  - cell "LF" [ref=f1e618]
+                  - cell "$9.21" [ref=f1e619]
+                  - cell "0.19" [ref=f1e620]
+                  - cell "20" [ref=f1e621]
+                  - cell [ref=f1e622]:
+                    - combobox [ref=f1e624]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Duplicate in workbook" [ref=f1e625]
+                  - cell "Undecided" [ref=f1e628]
+                - row [ref=f1e630]:
+                  - cell [ref=f1e631]:
+                    - checkbox [ref=f1e632]
+                    - checkbox [ref=f1e633]
+                  - cell "Electrical · row 62" [ref=f1e634]
+                  - 'cell "#3/0 AWG (4 #3/0 AWG - 60 LF)" [ref=f1e635]'
+                  - cell "LF" [ref=f1e636]
+                  - cell "$7.01" [ref=f1e637]
+                  - cell "0.035" [ref=f1e638]
+                  - cell "240" [ref=f1e639]
+                  - cell [ref=f1e640]:
+                    - combobox [ref=f1e642]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e643]
+                  - cell "Undecided" [ref=f1e644]
+                - row [ref=f1e646]:
+                  - cell [ref=f1e647]:
+                    - checkbox [ref=f1e648]
+                    - checkbox [ref=f1e649]
+                  - cell "Electrical · row 63" [ref=f1e650]
+                  - cell "#6 AWG" [ref=f1e651]
+                  - cell "LF" [ref=f1e652]
+                  - cell "$1.27" [ref=f1e653]
+                  - cell "0.013" [ref=f1e654]
+                  - cell "60" [ref=f1e655]
+                  - cell [ref=f1e656]:
+                    - combobox [ref=f1e658]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e659]
+                  - cell "Undecided" [ref=f1e662]
+                - row [ref=f1e664]:
+                  - cell [ref=f1e665]:
+                    - checkbox [ref=f1e666]
+                    - checkbox [ref=f1e667]
+                  - cell "Electrical · row 64" [ref=f1e668]
+                  - cell "2 1/2\"C" [ref=f1e669]
+                  - cell "LF" [ref=f1e670]
+                  - cell "$7.35" [ref=f1e671]
+                  - cell "0.17" [ref=f1e672]
+                  - cell "60" [ref=f1e673]
+                  - cell [ref=f1e674]:
+                    - combobox [ref=f1e676]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e677]
+                  - cell "Undecided" [ref=f1e678]
+                - row [ref=f1e680]:
+                  - cell [ref=f1e681]:
+                    - checkbox [ref=f1e682]
+                    - checkbox [ref=f1e683]
+                  - cell "Electrical · row 66" [ref=f1e684]
+                  - cell "#500KCMIL (2 sets of 4#500KCMIL - 50 LF)" [ref=f1e685]
+                  - cell "LF" [ref=f1e686]
+                  - cell "$3.70" [ref=f1e687]
+                  - cell "0.042" [ref=f1e688]
+                  - cell "400" [ref=f1e689]
+                  - cell [ref=f1e690]:
+                    - combobox [ref=f1e692]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e693]
+                  - cell "Undecided" [ref=f1e694]
+                - row [ref=f1e696]:
+                  - cell [ref=f1e697]:
+                    - checkbox [ref=f1e698]
+                    - checkbox [ref=f1e699]
+                  - cell "Electrical · row 67" [ref=f1e700]
+                  - cell "#2/0 (2 sets of 1#2/0G - 50 LF)" [ref=f1e701]
+                  - cell "LF" [ref=f1e702]
+                  - cell "$1.22" [ref=f1e703]
+                  - cell "0.03" [ref=f1e704]
+                  - cell "100" [ref=f1e705]
+                  - cell [ref=f1e706]:
+                    - combobox [ref=f1e708]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e709]
+                  - cell "Undecided" [ref=f1e710]
+                - row [ref=f1e712]:
+                  - cell [ref=f1e713]:
+                    - checkbox [ref=f1e714]
+                    - checkbox [ref=f1e715]
+                  - cell "Electrical · row 68" [ref=f1e716]
+                  - cell "3\"C (2 sets of 3\"C - 50 LF)" [ref=f1e717]
+                  - cell "LF" [ref=f1e718]
+                  - cell "$9.21" [ref=f1e719]
+                  - cell "0.19" [ref=f1e720]
+                  - cell "100" [ref=f1e721]
+                  - cell [ref=f1e722]:
+                    - combobox [ref=f1e724]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e725]
+                  - cell "Undecided" [ref=f1e726]
+                - row [ref=f1e728]:
+                  - cell [ref=f1e729]:
+                    - checkbox [ref=f1e730]
+                    - checkbox [ref=f1e731]
+                  - cell "Electrical · row 70" [ref=f1e732]
+                  - cell "#500KCMIL (4#500KCMIL - 150 LF)" [ref=f1e733]
+                  - cell "LF" [ref=f1e734]
+                  - cell "$19.21" [ref=f1e735]
+                  - cell "0.043" [ref=f1e736]
+                  - cell "600" [ref=f1e737]
+                  - cell [ref=f1e738]:
+                    - combobox [ref=f1e740]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e741]
+                  - cell "Undecided" [ref=f1e742]
+                - row [ref=f1e744]:
+                  - cell [ref=f1e745]:
+                    - checkbox [ref=f1e746]
+                    - checkbox [ref=f1e747]
+                  - cell "Electrical · row 71" [ref=f1e748]
+                  - cell "#3 AWG" [ref=f1e749]
+                  - cell "LF" [ref=f1e750]
+                  - cell "$2.51" [ref=f1e751]
+                  - cell "0.019" [ref=f1e752]
+                  - cell "150" [ref=f1e753]
+                  - cell [ref=f1e754]:
+                    - combobox [ref=f1e756]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e757]
+                  - cell "Undecided" [ref=f1e758]
+                - row [ref=f1e760]:
+                  - cell [ref=f1e761]:
+                    - checkbox [ref=f1e762]
+                    - checkbox [ref=f1e763]
+                  - cell "Electrical · row 72" [ref=f1e764]
+                  - cell "3\"C" [ref=f1e765]
+                  - cell "LF" [ref=f1e766]
+                  - cell "$9.21" [ref=f1e767]
+                  - cell "0.19" [ref=f1e768]
+                  - cell "150" [ref=f1e769]
+                  - cell [ref=f1e770]:
+                    - combobox [ref=f1e772]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Duplicate in workbook" [ref=f1e773]
+                  - cell "Undecided" [ref=f1e776]
+                - row [ref=f1e778]:
+                  - cell [ref=f1e779]:
+                    - checkbox [ref=f1e780]
+                    - checkbox [ref=f1e781]
+                  - cell "Electrical · row 74" [ref=f1e782]
+                  - cell "#350KCMIL (4 sets of 4#350KCMIL - 30 LF)" [ref=f1e783]
+                  - cell "LF" [ref=f1e784]
+                  - cell "$2.88" [ref=f1e785]
+                  - cell "0.04" [ref=f1e786]
+                  - cell "480" [ref=f1e787]
+                  - cell [ref=f1e788]:
+                    - combobox [ref=f1e790]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e791]
+                  - cell "Undecided" [ref=f1e792]
+                - row [ref=f1e794]:
+                  - cell [ref=f1e795]:
+                    - checkbox [ref=f1e796]
+                    - checkbox [ref=f1e797]
+                  - cell "Electrical · row 75" [ref=f1e798]
+                  - cell "#4/0AWG (4 sets of 1#4/0 G - 30 LF)" [ref=f1e799]
+                  - cell "LF" [ref=f1e800]
+                  - cell "$1.68" [ref=f1e801]
+                  - cell "0.036" [ref=f1e802]
+                  - cell "120" [ref=f1e803]
+                  - cell [ref=f1e804]:
+                    - combobox [ref=f1e806]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e807]
+                  - cell "Undecided" [ref=f1e808]
+                - row [ref=f1e810]:
+                  - cell [ref=f1e811]:
+                    - checkbox [ref=f1e812]
+                    - checkbox [ref=f1e813]
+                  - cell "Electrical · row 76" [ref=f1e814]
+                  - cell "3\"C (4 sets of 3\"C - 30 LF)" [ref=f1e815]
+                  - cell "LF" [ref=f1e816]
+                  - cell "$9.21" [ref=f1e817]
+                  - cell "0.19" [ref=f1e818]
+                  - cell "120" [ref=f1e819]
+                  - cell [ref=f1e820]:
+                    - combobox [ref=f1e822]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e823]
+                  - cell "Undecided" [ref=f1e824]
+                - row [ref=f1e826]:
+                  - cell [ref=f1e827]:
+                    - checkbox [ref=f1e828]
+                    - checkbox [ref=f1e829]
+                  - cell "Electrical · row 78" [ref=f1e830]
+                  - 'cell "#2/0 AWG (3 #2/0 AWG - 2900 LF)" [ref=f1e831]'
+                  - cell "LF" [ref=f1e832]
+                  - cell "$1.22" [ref=f1e833]
+                  - cell "0.03" [ref=f1e834]
+                  - cell "8700" [ref=f1e835]
+                  - cell [ref=f1e836]:
+                    - combobox [ref=f1e838]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e839]
+                  - cell "Undecided" [ref=f1e840]
+                - row [ref=f1e842]:
+                  - cell [ref=f1e843]:
+                    - checkbox [ref=f1e844]
+                    - checkbox [ref=f1e845]
+                  - cell "Electrical · row 79" [ref=f1e846]
+                  - cell "#6 AWG" [ref=f1e847]
+                  - cell "LF" [ref=f1e848]
+                  - cell "$0.41" [ref=f1e849]
+                  - cell "0.013" [ref=f1e850]
+                  - cell "2900" [ref=f1e851]
+                  - cell [ref=f1e852]:
+                    - combobox [ref=f1e854]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e855]
+                  - cell "Undecided" [ref=f1e858]
+                - row [ref=f1e860]:
+                  - cell [ref=f1e861]:
+                    - checkbox [ref=f1e862]
+                    - checkbox [ref=f1e863]
+                  - cell "Electrical · row 80" [ref=f1e864]
+                  - cell "1 1/2\"C" [ref=f1e865]
+                  - cell "LF" [ref=f1e866]
+                  - cell "$4.15" [ref=f1e867]
+                  - cell "0.12" [ref=f1e868]
+                  - cell "2900" [ref=f1e869]
+                  - cell [ref=f1e870]:
+                    - combobox [ref=f1e872]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e873]
+                  - cell "Undecided" [ref=f1e874]
+                - row [ref=f1e876]:
+                  - cell [ref=f1e877]:
+                    - checkbox [ref=f1e878]
+                    - checkbox [ref=f1e879]
+                  - cell "Electrical · row 82" [ref=f1e880]
+                  - cell "2#10 AWG MC Cable" [ref=f1e881]
+                  - cell "LF" [ref=f1e882]
+                  - cell "$1.45" [ref=f1e883]
+                  - cell "0.031" [ref=f1e884]
+                  - cell "500" [ref=f1e885]
+                  - cell [ref=f1e886]:
+                    - combobox [ref=f1e888]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e889]
+                  - cell "Undecided" [ref=f1e890]
+                - row [ref=f1e892]:
+                  - cell [ref=f1e893]:
+                    - checkbox [ref=f1e894]
+                    - checkbox [ref=f1e895]
+                  - cell "Electrical · row 83" [ref=f1e896]
+                  - cell "#12 AWG" [ref=f1e897]
+                  - cell "LF" [ref=f1e898]
+                  - cell "$0.30" [ref=f1e899]
+                  - cell "0.008" [ref=f1e900]
+                  - cell "6350" [ref=f1e901]
+                  - cell [ref=f1e902]:
+                    - combobox [ref=f1e904]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e905]
+                  - cell "Undecided" [ref=f1e908]
+                - row [ref=f1e910]:
+                  - cell [ref=f1e911]:
+                    - checkbox [ref=f1e912]
+                    - checkbox [ref=f1e913]
+                  - cell "Electrical · row 84" [ref=f1e914]
+                  - cell "#10 AWG" [ref=f1e915]
+                  - cell "LF" [ref=f1e916]
+                  - cell "$0.45" [ref=f1e917]
+                  - cell "0.01" [ref=f1e918]
+                  - cell "8380" [ref=f1e919]
+                  - cell [ref=f1e920]:
+                    - combobox [ref=f1e922]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e923]
+                  - cell "Undecided" [ref=f1e924]
+                - row [ref=f1e926]:
+                  - cell [ref=f1e927]:
+                    - checkbox [ref=f1e928]
+                    - checkbox [ref=f1e929]
+                  - cell "Electrical · row 85" [ref=f1e930]
+                  - cell "#8 AWG" [ref=f1e931]
+                  - cell "LF" [ref=f1e932]
+                  - cell "$0.83" [ref=f1e933]
+                  - cell "0.011" [ref=f1e934]
+                  - cell "480" [ref=f1e935]
+                  - cell [ref=f1e936]:
+                    - combobox [ref=f1e938]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e939]
+                  - cell "Undecided" [ref=f1e940]
+                - row [ref=f1e942]:
+                  - cell [ref=f1e943]:
+                    - checkbox [ref=f1e944]
+                    - checkbox [ref=f1e945]
+                  - cell "Electrical · row 86" [ref=f1e946]
+                  - cell "#6 AWG" [ref=f1e947]
+                  - cell "LF" [ref=f1e948]
+                  - cell "$1.27" [ref=f1e949]
+                  - cell "0.013" [ref=f1e950]
+                  - cell "1350" [ref=f1e951]
+                  - cell [ref=f1e952]:
+                    - combobox [ref=f1e954]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e955]
+                  - cell "Undecided" [ref=f1e958]
+                - row [ref=f1e960]:
+                  - cell [ref=f1e961]:
+                    - checkbox [ref=f1e962]
+                    - checkbox [ref=f1e963]
+                  - cell "Electrical · row 87" [ref=f1e964]
+                  - cell "#4 AWG" [ref=f1e965]
+                  - cell "LF" [ref=f1e966]
+                  - cell "$2.01" [ref=f1e967]
+                  - cell "0.017" [ref=f1e968]
+                  - cell "1350" [ref=f1e969]
+                  - cell [ref=f1e970]:
+                    - combobox [ref=f1e972]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e973]
+                  - cell "Undecided" [ref=f1e976]
+                - row [ref=f1e978]:
+                  - cell [ref=f1e979]:
+                    - checkbox [ref=f1e980]
+                    - checkbox [ref=f1e981]
+                  - cell "Electrical · row 88" [ref=f1e982]
+                  - cell "3/4\"C" [ref=f1e983]
+                  - cell "LF" [ref=f1e984]
+                  - cell "$1.13" [ref=f1e985]
+                  - cell "0.047" [ref=f1e986]
+                  - cell "4390" [ref=f1e987]
+                  - cell [ref=f1e988]:
+                    - combobox [ref=f1e990]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Duplicate in workbook" [ref=f1e991]
+                  - cell "Undecided" [ref=f1e994]
+                - row [ref=f1e996]:
+                  - cell [ref=f1e997]:
+                    - checkbox [ref=f1e998]
+                    - checkbox [ref=f1e999]
+                  - cell "Electrical · row 89" [ref=f1e1000]
+                  - cell "1\"C" [ref=f1e1001]
+                  - cell "LF" [ref=f1e1002]
+                  - cell "$2.11" [ref=f1e1003]
+                  - cell "0.065" [ref=f1e1004]
+                  - cell "670" [ref=f1e1005]
+                  - cell [ref=f1e1006]:
+                    - combobox [ref=f1e1008]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1009]
+                  - cell "Undecided" [ref=f1e1010]
+                - row [ref=f1e1012]:
+                  - cell [ref=f1e1013]:
+                    - checkbox [ref=f1e1014]
+                    - checkbox [ref=f1e1015]
+                  - cell "Electrical · row 90" [ref=f1e1016]
+                  - cell "1 1/4\"C" [ref=f1e1017]
+                  - cell "LF" [ref=f1e1018]
+                  - cell "$3.37" [ref=f1e1019]
+                  - cell "0.08" [ref=f1e1020]
+                  - cell "450" [ref=f1e1021]
+                  - cell [ref=f1e1022]:
+                    - combobox [ref=f1e1024]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1025]
+                  - cell "Undecided" [ref=f1e1026]
+                - row [ref=f1e1028]:
+                  - cell [ref=f1e1029]:
+                    - checkbox [ref=f1e1030]
+                    - checkbox [ref=f1e1031]
+                  - cell "Electrical · row 92" [ref=f1e1032]
+                  - cell "Grounding and bonding for electrical systems" [ref=f1e1033]
+                  - cell "LS" [ref=f1e1034]
+                  - cell "$3,000.00" [ref=f1e1035]
+                  - cell "20" [ref=f1e1036]
+                  - cell "1" [ref=f1e1037]
+                  - cell [ref=f1e1038]:
+                    - combobox [ref=f1e1040]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1041]
+                  - cell "Undecided" [ref=f1e1042]
+                - row [ref=f1e1044]:
+                  - cell [ref=f1e1045]:
+                    - checkbox [ref=f1e1046]
+                    - checkbox [ref=f1e1047]
+                  - cell "Electrical · row 94" [ref=f1e1048]
+                  - cell "Hangers and supports for electrical systems" [ref=f1e1049]
+                  - cell "LS" [ref=f1e1050]
+                  - cell "$3,400.00" [ref=f1e1051]
+                  - cell "120" [ref=f1e1052]
+                  - cell "1" [ref=f1e1053]
+                  - cell [ref=f1e1054]:
+                    - combobox [ref=f1e1056]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory" [selected]
+                      - option "Other material"
+                  - cell [ref=f1e1057]
+                  - cell "Undecided" [ref=f1e1058]
+                - row [ref=f1e1060]:
+                  - cell [ref=f1e1061]:
+                    - checkbox [ref=f1e1062]
+                    - checkbox [ref=f1e1063]
+                  - cell "Electrical · row 96" [ref=f1e1064]
+                  - 'cell "Fan Control Switch Manufacturer: MINKA AIRE Cat# WCS213" [ref=f1e1065]'
+                  - cell "EA" [ref=f1e1066]
+                  - cell "$60.00" [ref=f1e1067]
+                  - cell "0.5" [ref=f1e1068]
+                  - cell "17" [ref=f1e1069]
+                  - cell [ref=f1e1070]:
+                    - combobox [ref=f1e1072]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1073]
+                  - cell "Undecided" [ref=f1e1074]
+                - row [ref=f1e1076]:
+                  - cell [ref=f1e1077]:
+                    - checkbox [ref=f1e1078]
+                    - checkbox [ref=f1e1079]
+                  - cell "Electrical · row 97" [ref=f1e1080]
+                  - 'cell "Single Pole Switch Manufacturer: LEGRAND Cat# TM870W" [ref=f1e1081]'
+                  - cell "EA" [ref=f1e1082]
+                  - cell "$24.00" [ref=f1e1083]
+                  - cell "0.4" [ref=f1e1084]
+                  - cell "72" [ref=f1e1085]
+                  - cell [ref=f1e1086]:
+                    - combobox [ref=f1e1088]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1089]
+                  - cell "Undecided" [ref=f1e1090]
+                - row [ref=f1e1092]:
+                  - cell [ref=f1e1093]:
+                    - checkbox [ref=f1e1094]
+                    - checkbox [ref=f1e1095]
+                  - cell "Electrical · row 98" [ref=f1e1096]
+                  - cell "Wall Mounted Occupancy Sensor Switch" [ref=f1e1097]
+                  - cell "EA" [ref=f1e1098]
+                  - cell "$150.00" [ref=f1e1099]
+                  - cell "0.8" [ref=f1e1100]
+                  - cell "23" [ref=f1e1101]
+                  - cell [ref=f1e1102]:
+                    - combobox [ref=f1e1104]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1105]
+                  - cell "Undecided" [ref=f1e1106]
+                - row [ref=f1e1108]:
+                  - cell [ref=f1e1109]:
+                    - checkbox [ref=f1e1110]
+                    - checkbox [ref=f1e1111]
+                  - cell "Electrical · row 99" [ref=f1e1112]
+                  - cell "Ceiling Mounted Occupancy Sensor" [ref=f1e1113]
+                  - cell "EA" [ref=f1e1114]
+                  - cell "$200.00" [ref=f1e1115]
+                  - cell "0.8" [ref=f1e1116]
+                  - cell "4" [ref=f1e1117]
+                  - cell [ref=f1e1118]:
+                    - combobox [ref=f1e1120]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1121]
+                  - cell "Undecided" [ref=f1e1122]
+                - row [ref=f1e1124]:
+                  - cell [ref=f1e1125]:
+                    - checkbox [ref=f1e1126]
+                    - checkbox [ref=f1e1127]
+                  - cell "Electrical · row 100" [ref=f1e1128]
+                  - cell "Single Pole Dimmer Switch" [ref=f1e1129]
+                  - cell "EA" [ref=f1e1130]
+                  - cell "$80.00" [ref=f1e1131]
+                  - cell "0.6" [ref=f1e1132]
+                  - cell "2" [ref=f1e1133]
+                  - cell [ref=f1e1134]:
+                    - combobox [ref=f1e1136]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1137]
+                  - cell "Undecided" [ref=f1e1138]
+                - row [ref=f1e1140]:
+                  - cell [ref=f1e1141]:
+                    - checkbox [ref=f1e1142]
+                    - checkbox [ref=f1e1143]
+                  - cell "Electrical · row 101" [ref=f1e1144]
+                  - cell "Three Way Switch" [ref=f1e1145]
+                  - cell "EA" [ref=f1e1146]
+                  - cell "$55.00" [ref=f1e1147]
+                  - cell "0.45" [ref=f1e1148]
+                  - cell "109" [ref=f1e1149]
+                  - cell [ref=f1e1150]:
+                    - combobox [ref=f1e1152]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1153]
+                  - cell "Undecided" [ref=f1e1154]
+                - row [ref=f1e1156]:
+                  - cell [ref=f1e1157]:
+                    - checkbox [ref=f1e1158]
+                    - checkbox [ref=f1e1159]
+                  - cell "Electrical · row 102" [ref=f1e1160]
+                  - cell "Single Pole Switch" [ref=f1e1161]
+                  - cell "EA" [ref=f1e1162]
+                  - cell "$24.00" [ref=f1e1163]
+                  - cell "0.4" [ref=f1e1164]
+                  - cell "7" [ref=f1e1165]
+                  - cell [ref=f1e1166]:
+                    - combobox [ref=f1e1168]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1169]
+                  - cell "Undecided" [ref=f1e1170]
+                - row [ref=f1e1172]:
+                  - cell [ref=f1e1173]:
+                    - checkbox [ref=f1e1174]
+                    - checkbox [ref=f1e1175]
+                  - cell "Electrical · row 103" [ref=f1e1176]
+                  - cell "Four Way Switch" [ref=f1e1177]
+                  - cell "EA" [ref=f1e1178]
+                  - cell "$65.00" [ref=f1e1179]
+                  - cell "0.5" [ref=f1e1180]
+                  - cell "1" [ref=f1e1181]
+                  - cell [ref=f1e1182]:
+                    - combobox [ref=f1e1184]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1185]
+                  - cell "Undecided" [ref=f1e1186]
+                - row [ref=f1e1188]:
+                  - cell [ref=f1e1189]:
+                    - checkbox [ref=f1e1190]
+                    - checkbox [ref=f1e1191]
+                  - cell "Electrical · row 104" [ref=f1e1192]
+                  - cell "WP Photocell" [ref=f1e1193]
+                  - cell "EA" [ref=f1e1194]
+                  - cell "$100.00" [ref=f1e1195]
+                  - cell "1" [ref=f1e1196]
+                  - cell "1" [ref=f1e1197]
+                  - cell [ref=f1e1198]:
+                    - combobox [ref=f1e1200]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1201]
+                  - cell "Undecided" [ref=f1e1202]
+                - row [ref=f1e1204]:
+                  - cell [ref=f1e1205]:
+                    - checkbox [ref=f1e1206]
+                    - checkbox [ref=f1e1207]
+                  - cell "Electrical · row 106" [ref=f1e1208]
+                  - 'cell "125A, 120/208V, 1PH, 3W APT Panel Manufacturer: SQUARE D Cat# QO" [ref=f1e1209]'
+                  - cell "EA" [ref=f1e1210]
+                  - cell "$150.00" [ref=f1e1211]
+                  - cell "12" [ref=f1e1212]
+                  - cell "22" [ref=f1e1213]
+                  - cell [ref=f1e1214]:
+                    - combobox [ref=f1e1216]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1217]
+                  - cell "Undecided" [ref=f1e1218]
+                - row [ref=f1e1220]:
+                  - cell [ref=f1e1221]:
+                    - checkbox [ref=f1e1222]
+                    - checkbox [ref=f1e1223]
+                  - cell "Electrical · row 107" [ref=f1e1224]
+                  - 'cell "200A, 120/208V, 3PH, 4W Panel DP-HR Manufacturer: SQUARE D Cat# NQ" [ref=f1e1225]'
+                  - cell "EA" [ref=f1e1226]
+                  - cell "$150.00" [ref=f1e1227]
+                  - cell "16" [ref=f1e1228]
+                  - cell "1" [ref=f1e1229]
+                  - cell [ref=f1e1230]:
+                    - combobox [ref=f1e1232]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1233]
+                  - cell "Undecided" [ref=f1e1234]
+                - row [ref=f1e1236]:
+                  - cell [ref=f1e1237]:
+                    - checkbox [ref=f1e1238]
+                    - checkbox [ref=f1e1239]
+                  - cell "Electrical · row 108" [ref=f1e1240]
+                  - 'cell "300A, 120/208V, 3PH, 4W Panel DP-H3 Manufacturer: SQUARE D Cat# I-LINE" [ref=f1e1241]'
+                  - cell "EA" [ref=f1e1242]
+                  - cell "$250.00" [ref=f1e1243]
+                  - cell "24" [ref=f1e1244]
+                  - cell "1" [ref=f1e1245]
+                  - cell [ref=f1e1246]:
+                    - combobox [ref=f1e1248]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1249]
+                  - cell "Undecided" [ref=f1e1250]
+                - row [ref=f1e1252]:
+                  - cell [ref=f1e1253]:
+                    - checkbox [ref=f1e1254]
+                    - checkbox [ref=f1e1255]
+                  - cell "Electrical · row 109" [ref=f1e1256]
+                  - 'cell "400A, 120/208V, 3PH, 4W Panel DP-LR Manufacturer: SQUARE D Cat# I-LINE" [ref=f1e1257]'
+                  - cell "EA" [ref=f1e1258]
+                  - cell "$250.00" [ref=f1e1259]
+                  - cell "24" [ref=f1e1260]
+                  - cell "1" [ref=f1e1261]
+                  - cell [ref=f1e1262]:
+                    - combobox [ref=f1e1264]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1265]
+                  - cell "Undecided" [ref=f1e1266]
+                - row [ref=f1e1268]:
+                  - cell [ref=f1e1269]:
+                    - checkbox [ref=f1e1270]
+                    - checkbox [ref=f1e1271]
+                  - cell "Electrical · row 110" [ref=f1e1272]
+                  - 'cell "400A, 120/208V 3PH, 4W Panel DP-H2 Manufacturer: SQUARE D Cat# I-LINE" [ref=f1e1273]'
+                  - cell "EA" [ref=f1e1274]
+                  - cell "$250.00" [ref=f1e1275]
+                  - cell "24" [ref=f1e1276]
+                  - cell "1" [ref=f1e1277]
+                  - cell [ref=f1e1278]:
+                    - combobox [ref=f1e1280]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1281]
+                  - cell "Undecided" [ref=f1e1282]
+                - row [ref=f1e1284]:
+                  - cell [ref=f1e1285]:
+                    - checkbox [ref=f1e1286]
+                    - checkbox [ref=f1e1287]
+                  - cell "Electrical · row 111" [ref=f1e1288]
+                  - 'cell "600A, 120/208V, 3PH, 4W Panel MDP-H Manufacturer: SQUARE D Cat# I-LINE 800A Trans-S Meter Socket Enclosure Manufacturer: MILBANK Cat# U4810" [ref=f1e1289]'
+                  - cell "EA" [ref=f1e1290]
+                  - cell "$350.00" [ref=f1e1291]
+                  - cell "30" [ref=f1e1292]
+                  - cell "1" [ref=f1e1293]
+                  - cell [ref=f1e1294]:
+                    - combobox [ref=f1e1296]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1297]
+                  - cell "Undecided" [ref=f1e1298]
+                - row [ref=f1e1300]:
+                  - cell [ref=f1e1301]:
+                    - checkbox [ref=f1e1302]
+                    - checkbox [ref=f1e1303]
+                  - cell "Electrical · row 112" [ref=f1e1304]
+                  - 'cell "600A, 120/208V, 3PH, 4W Panel MDP-L Manufacturer: SQUARE D Cat# I-LINE 800A Trans-S Meter Socket Enclosure Manufacturer: MILBANK Cat# U4810" [ref=f1e1305]'
+                  - cell "EA" [ref=f1e1306]
+                  - cell "$300.00" [ref=f1e1307]
+                  - cell "24" [ref=f1e1308]
+                  - cell "1" [ref=f1e1309]
+                  - cell [ref=f1e1310]:
+                    - combobox [ref=f1e1312]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1313]
+                  - cell "Undecided" [ref=f1e1314]
+                - row [ref=f1e1316]:
+                  - cell [ref=f1e1317]:
+                    - checkbox [ref=f1e1318]
+                    - checkbox [ref=f1e1319]
+                  - cell "Electrical · row 113" [ref=f1e1320]
+                  - 'cell "Surge Protective Device Manufacturer: BUSSMANN Cat# BSPS-120-208Y-2-K" [ref=f1e1321]'
+                  - cell "EA" [ref=f1e1322]
+                  - cell "$30.00" [ref=f1e1323]
+                  - cell "2" [ref=f1e1324]
+                  - cell "1" [ref=f1e1325]
+                  - cell [ref=f1e1326]:
+                    - combobox [ref=f1e1328]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1329]
+                  - cell "Undecided" [ref=f1e1330]
+                - row [ref=f1e1332]:
+                  - cell [ref=f1e1333]:
+                    - checkbox [ref=f1e1334]
+                    - checkbox [ref=f1e1335]
+                  - cell "Electrical · row 115" [ref=f1e1336]
+                  - 'cell "TR Duplex Receptacle Below Counter Manufacturer: LEGRAND Cat# 885TRW" [ref=f1e1337]'
+                  - cell "EA" [ref=f1e1338]
+                  - cell "$30.00" [ref=f1e1339]
+                  - cell "0.5" [ref=f1e1340]
+                  - cell "22" [ref=f1e1341]
+                  - cell [ref=f1e1342]:
+                    - combobox [ref=f1e1344]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1345]
+                  - cell "Undecided" [ref=f1e1346]
+                - row [ref=f1e1348]:
+                  - cell [ref=f1e1349]:
+                    - checkbox [ref=f1e1350]
+                    - checkbox [ref=f1e1351]
+                  - cell "Electrical · row 116" [ref=f1e1352]
+                  - 'cell "TR Duplex Receptacle Manufacturer: LEGRAND Cat# 885TRW" [ref=f1e1353]'
+                  - cell "EA" [ref=f1e1354]
+                  - cell "$30.00" [ref=f1e1355]
+                  - cell "0.5" [ref=f1e1356]
+                  - cell "375" [ref=f1e1357]
+                  - cell [ref=f1e1358]:
+                    - combobox [ref=f1e1360]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1361]
+                  - cell "Undecided" [ref=f1e1362]
+                - row [ref=f1e1364]:
+                  - cell [ref=f1e1365]:
+                    - checkbox [ref=f1e1366]
+                    - checkbox [ref=f1e1367]
+                  - cell "Electrical · row 117" [ref=f1e1368]
+                  - cell "Floor Mounted Duplex Receptacle" [ref=f1e1369]
+                  - cell "EA" [ref=f1e1370]
+                  - cell "$250.00" [ref=f1e1371]
+                  - cell "2" [ref=f1e1372]
+                  - cell "1" [ref=f1e1373]
+                  - cell [ref=f1e1374]:
+                    - combobox [ref=f1e1376]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1377]
+                  - cell "Undecided" [ref=f1e1378]
+                - row [ref=f1e1380]:
+                  - cell [ref=f1e1381]:
+                    - checkbox [ref=f1e1382]
+                    - checkbox [ref=f1e1383]
+                  - cell "Electrical · row 118" [ref=f1e1384]
+                  - cell "WP GFCI Duplex Receptacle" [ref=f1e1385]
+                  - cell "EA" [ref=f1e1386]
+                  - cell "$40.00" [ref=f1e1387]
+                  - cell "0.55" [ref=f1e1388]
+                  - cell "18" [ref=f1e1389]
+                  - cell [ref=f1e1390]:
+                    - combobox [ref=f1e1392]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1393]
+                  - cell "Undecided" [ref=f1e1394]
+                - row [ref=f1e1396]:
+                  - cell [ref=f1e1397]:
+                    - checkbox [ref=f1e1398]
+                    - checkbox [ref=f1e1399]
+                  - cell "Electrical · row 119" [ref=f1e1400]
+                  - cell "TR GFCI Duplex Receptacle" [ref=f1e1401]
+                  - cell "EA" [ref=f1e1402]
+                  - cell "$40.00" [ref=f1e1403]
+                  - cell "0.55" [ref=f1e1404]
+                  - cell "94" [ref=f1e1405]
+                  - cell [ref=f1e1406]:
+                    - combobox [ref=f1e1408]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1409]
+                  - cell "Undecided" [ref=f1e1410]
+                - row [ref=f1e1412]:
+                  - cell [ref=f1e1413]:
+                    - checkbox [ref=f1e1414]
+                    - checkbox [ref=f1e1415]
+                  - cell "Electrical · row 120" [ref=f1e1416]
+                  - cell "GFCI Duplex Receptacle" [ref=f1e1417]
+                  - cell "EA" [ref=f1e1418]
+                  - cell "$34.00" [ref=f1e1419]
+                  - cell "0.5" [ref=f1e1420]
+                  - cell "10" [ref=f1e1421]
+                  - cell [ref=f1e1422]:
+                    - combobox [ref=f1e1424]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1425]
+                  - cell "Undecided" [ref=f1e1426]
+                - row [ref=f1e1428]:
+                  - cell [ref=f1e1429]:
+                    - checkbox [ref=f1e1430]
+                    - checkbox [ref=f1e1431]
+                  - cell "Electrical · row 121" [ref=f1e1432]
+                  - cell "Special Receptacle" [ref=f1e1433]
+                  - cell "EA" [ref=f1e1434]
+                  - cell "$35.00" [ref=f1e1435]
+                  - cell "0.5" [ref=f1e1436]
+                  - cell "26" [ref=f1e1437]
+                  - cell [ref=f1e1438]:
+                    - combobox [ref=f1e1440]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1441]
+                  - cell "Undecided" [ref=f1e1442]
+                - row [ref=f1e1444]:
+                  - cell [ref=f1e1445]:
+                    - checkbox [ref=f1e1446]
+                    - checkbox [ref=f1e1447]
+                  - cell "Electrical · row 122" [ref=f1e1448]
+                  - cell "Simplex Receptacle" [ref=f1e1449]
+                  - cell "EA" [ref=f1e1450]
+                  - cell "$30.00" [ref=f1e1451]
+                  - cell "0.5" [ref=f1e1452]
+                  - cell "1" [ref=f1e1453]
+                  - cell [ref=f1e1454]:
+                    - combobox [ref=f1e1456]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1457]
+                  - cell "Undecided" [ref=f1e1458]
+                - row [ref=f1e1460]:
+                  - cell [ref=f1e1461]:
+                    - checkbox [ref=f1e1462]
+                    - checkbox [ref=f1e1463]
+                  - cell "Electrical · row 123" [ref=f1e1464]
+                  - cell "Duplex Receptacle" [ref=f1e1465]
+                  - cell "EA" [ref=f1e1466]
+                  - cell "$24.00" [ref=f1e1467]
+                  - cell "0.45" [ref=f1e1468]
+                  - cell "54" [ref=f1e1469]
+                  - cell [ref=f1e1470]:
+                    - combobox [ref=f1e1472]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1473]
+                  - cell "Undecided" [ref=f1e1474]
+                - row [ref=f1e1476]:
+                  - cell [ref=f1e1477]:
+                    - checkbox [ref=f1e1478]
+                    - checkbox [ref=f1e1479]
+                  - cell "Electrical · row 125" [ref=f1e1480]
+                  - cell "60A 3P Non-Fused Disconnect Switch W/Auxiliary Contact Microswitch - Elevator Drive" [ref=f1e1481]
+                  - cell "EA" [ref=f1e1482]
+                  - cell "$150.00" [ref=f1e1483]
+                  - cell "3" [ref=f1e1484]
+                  - cell "2" [ref=f1e1485]
+                  - cell [ref=f1e1486]:
+                    - combobox [ref=f1e1488]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1489]
+                  - cell "Undecided" [ref=f1e1490]
+                - row [ref=f1e1492]:
+                  - cell [ref=f1e1493]:
+                    - checkbox [ref=f1e1494]
+                    - checkbox [ref=f1e1495]
+                  - cell "Electrical · row 126" [ref=f1e1496]
+                  - cell "20A 1P Non-Fused Disconnect Switch - Elevator Cab" [ref=f1e1497]
+                  - cell "EA" [ref=f1e1498]
+                  - cell "$30.00" [ref=f1e1499]
+                  - cell "1" [ref=f1e1500]
+                  - cell "1" [ref=f1e1501]
+                  - cell [ref=f1e1502]:
+                    - combobox [ref=f1e1504]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1505]
+                  - cell "Undecided" [ref=f1e1506]
+                - row [ref=f1e1508]:
+                  - cell [ref=f1e1509]:
+                    - checkbox [ref=f1e1510]
+                    - checkbox [ref=f1e1511]
+                  - cell "Electrical · row 127" [ref=f1e1512]
+                  - cell "50A 3P Non-Fused Disconnect Switch - Elec Duct Heater" [ref=f1e1513]
+                  - cell "EA" [ref=f1e1514]
+                  - cell "$150.00" [ref=f1e1515]
+                  - cell "3" [ref=f1e1516]
+                  - cell "2" [ref=f1e1517]
+                  - cell [ref=f1e1518]:
+                    - combobox [ref=f1e1520]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1521]
+                  - cell "Undecided" [ref=f1e1522]
+                - row [ref=f1e1524]:
+                  - cell [ref=f1e1525]:
+                    - checkbox [ref=f1e1526]
+                    - checkbox [ref=f1e1527]
+                  - cell "Electrical · row 128" [ref=f1e1528]
+                  - cell "60A 3P Non-Fused Disconnect Switch - Water Heater" [ref=f1e1529]
+                  - cell "EA" [ref=f1e1530]
+                  - cell "$150.00" [ref=f1e1531]
+                  - cell "3" [ref=f1e1532]
+                  - cell "1" [ref=f1e1533]
+                  - cell [ref=f1e1534]:
+                    - combobox [ref=f1e1536]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1537]
+                  - cell "Undecided" [ref=f1e1538]
+                - row [ref=f1e1540]:
+                  - cell [ref=f1e1541]:
+                    - checkbox [ref=f1e1542]
+                    - checkbox [ref=f1e1543]
+                  - cell "Electrical · row 129" [ref=f1e1544]
+                  - cell "20A 3P Non-Fused Disconnect Switch - Sewer Pump" [ref=f1e1545]
+                  - cell "EA" [ref=f1e1546]
+                  - cell "$40.00" [ref=f1e1547]
+                  - cell "1" [ref=f1e1548]
+                  - cell "1" [ref=f1e1549]
+                  - cell [ref=f1e1550]:
+                    - combobox [ref=f1e1552]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1553]
+                  - cell "Undecided" [ref=f1e1554]
+                - row [ref=f1e1556]:
+                  - cell [ref=f1e1557]:
+                    - checkbox [ref=f1e1558]
+                    - checkbox [ref=f1e1559]
+                  - cell "Electrical · row 130" [ref=f1e1560]
+                  - cell "20A 1P Non-Fused Disconnect Switch - Sump Pump" [ref=f1e1561]
+                  - cell "EA" [ref=f1e1562]
+                  - cell "$30.00" [ref=f1e1563]
+                  - cell "1" [ref=f1e1564]
+                  - cell "1" [ref=f1e1565]
+                  - cell [ref=f1e1566]:
+                    - combobox [ref=f1e1568]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1569]
+                  - cell "Undecided" [ref=f1e1570]
+                - row [ref=f1e1572]:
+                  - cell [ref=f1e1573]:
+                    - checkbox [ref=f1e1574]
+                    - checkbox [ref=f1e1575]
+                  - cell "Electrical · row 131" [ref=f1e1576]
+                  - cell "20A 3P Non-Fused Disconnect Switch - ERV" [ref=f1e1577]
+                  - cell "EA" [ref=f1e1578]
+                  - cell "$40.00" [ref=f1e1579]
+                  - cell "1" [ref=f1e1580]
+                  - cell "2" [ref=f1e1581]
+                  - cell [ref=f1e1582]:
+                    - combobox [ref=f1e1584]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1585]
+                  - cell "Undecided" [ref=f1e1586]
+                - row [ref=f1e1588]:
+                  - cell [ref=f1e1589]:
+                    - checkbox [ref=f1e1590]
+                    - checkbox [ref=f1e1591]
+                  - cell "Electrical · row 132" [ref=f1e1592]
+                  - cell "70A 3P Non-Fused Disconnect Switch - HP" [ref=f1e1593]
+                  - cell "EA" [ref=f1e1594]
+                  - cell "$200.00" [ref=f1e1595]
+                  - cell "4" [ref=f1e1596]
+                  - cell "6" [ref=f1e1597]
+                  - cell [ref=f1e1598]:
+                    - combobox [ref=f1e1600]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1601]
+                  - cell "Undecided" [ref=f1e1602]
+                - row [ref=f1e1604]:
+                  - cell [ref=f1e1605]:
+                    - checkbox [ref=f1e1606]
+                    - checkbox [ref=f1e1607]
+                  - cell "Electrical · row 133" [ref=f1e1608]
+                  - cell "Equipment Connection - VRF Indoor Units" [ref=f1e1609]
+                  - cell "EA" [ref=f1e1610]
+                  - cell "$30.00" [ref=f1e1611]
+                  - cell "1" [ref=f1e1612]
+                  - cell "20" [ref=f1e1613]
+                  - cell [ref=f1e1614]:
+                    - combobox [ref=f1e1616]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1617]
+                  - cell "Undecided" [ref=f1e1618]
+                - row [ref=f1e1620]:
+                  - cell [ref=f1e1621]:
+                    - checkbox [ref=f1e1622]
+                    - checkbox [ref=f1e1623]
+                  - cell "Electrical · row 134" [ref=f1e1624]
+                  - cell "Equipment Connection - Water Heater" [ref=f1e1625]
+                  - cell "EA" [ref=f1e1626]
+                  - cell "$30.00" [ref=f1e1627]
+                  - cell "1" [ref=f1e1628]
+                  - cell "22" [ref=f1e1629]
+                  - cell [ref=f1e1630]:
+                    - combobox [ref=f1e1632]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1633]
+                  - cell "Undecided" [ref=f1e1634]
+                - row [ref=f1e1636]:
+                  - cell [ref=f1e1637]:
+                    - checkbox [ref=f1e1638]
+                    - checkbox [ref=f1e1639]
+                  - cell "Electrical · row 135" [ref=f1e1640]
+                  - cell "Equipment Connection - Heat Pump" [ref=f1e1641]
+                  - cell "EA" [ref=f1e1642]
+                  - cell "$55.00" [ref=f1e1643]
+                  - cell "1" [ref=f1e1644]
+                  - cell "22" [ref=f1e1645]
+                  - cell [ref=f1e1646]:
+                    - combobox [ref=f1e1648]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1649]
+                  - cell "Undecided" [ref=f1e1650]
+                - row [ref=f1e1652]:
+                  - cell [ref=f1e1653]:
+                    - checkbox [ref=f1e1654]
+                    - checkbox [ref=f1e1655]
+                  - cell "Electrical · row 136" [ref=f1e1656]
+                  - cell "Equipment Connection - Cassette" [ref=f1e1657]
+                  - cell "EA" [ref=f1e1658]
+                  - cell "$30.00" [ref=f1e1659]
+                  - cell "1" [ref=f1e1660]
+                  - cell "49" [ref=f1e1661]
+                  - cell [ref=f1e1662]:
+                    - combobox [ref=f1e1664]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1665]
+                  - cell "Undecided" [ref=f1e1666]
+                - row [ref=f1e1668]:
+                  - cell [ref=f1e1669]:
+                    - checkbox [ref=f1e1670]
+                    - checkbox [ref=f1e1671]
+                  - cell "Electrical · row 137" [ref=f1e1672]
+                  - cell "Equipment Connection - EH" [ref=f1e1673]
+                  - cell "EA" [ref=f1e1674]
+                  - cell "$30.00" [ref=f1e1675]
+                  - cell "1" [ref=f1e1676]
+                  - cell "32" [ref=f1e1677]
+                  - cell [ref=f1e1678]:
+                    - combobox [ref=f1e1680]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1681]
+                  - cell "Undecided" [ref=f1e1682]
+                - row [ref=f1e1684]:
+                  - cell [ref=f1e1685]:
+                    - checkbox [ref=f1e1686]
+                    - checkbox [ref=f1e1687]
+                  - cell "Electrical · row 138" [ref=f1e1688]
+                  - cell "Garbage Disposal Switch" [ref=f1e1689]
+                  - cell "EA" [ref=f1e1690]
+                  - cell "$30.00" [ref=f1e1691]
+                  - cell "1" [ref=f1e1692]
+                  - cell "22" [ref=f1e1693]
+                  - cell [ref=f1e1694]:
+                    - combobox [ref=f1e1696]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1697]
+                  - cell "Undecided" [ref=f1e1698]
+                - row [ref=f1e1700]:
+                  - cell [ref=f1e1701]:
+                    - checkbox [ref=f1e1702]
+                    - checkbox [ref=f1e1703]
+                  - cell "Electrical · row 139" [ref=f1e1704]
+                  - cell "VRF Mode Control Unit" [ref=f1e1705]
+                  - cell "EA" [ref=f1e1706]
+                  - cell "$40.00" [ref=f1e1707]
+                  - cell "1" [ref=f1e1708]
+                  - cell "2" [ref=f1e1709]
+                  - cell [ref=f1e1710]:
+                    - combobox [ref=f1e1712]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1713]
+                  - cell "Undecided" [ref=f1e1714]
+                - row [ref=f1e1716]:
+                  - cell [ref=f1e1717]:
+                    - checkbox [ref=f1e1718]
+                    - checkbox [ref=f1e1719]
+                  - cell "Electrical · row 140" [ref=f1e1720]
+                  - cell "Exhaust Fan" [ref=f1e1721]
+                  - cell "EA" [ref=f1e1722]
+                  - cell "$20.00" [ref=f1e1723]
+                  - cell "0.4" [ref=f1e1724]
+                  - cell "2" [ref=f1e1725]
+                  - cell [ref=f1e1726]:
+                    - combobox [ref=f1e1728]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1729]
+                  - cell "Undecided" [ref=f1e1730]
+                - row [ref=f1e1732]:
+                  - cell [ref=f1e1733]:
+                    - checkbox [ref=f1e1734]
+                    - checkbox [ref=f1e1735]
+                  - cell "Electrical · row 142" [ref=f1e1736]
+                  - 'cell "2000A, 120/208V, 3PH, 4W Main Switchboard Manufacturer: SQUARE D Cat# QUED-2 - (1) 2000 Wireway" [ref=f1e1737]'
+                  - cell "EA" [ref=f1e1738]
+                  - cell "$1,250.00" [ref=f1e1739]
+                  - cell "110" [ref=f1e1740]
+                  - cell "1" [ref=f1e1741]
+                  - cell [ref=f1e1742]:
+                    - combobox [ref=f1e1744]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1745]
+                  - cell "Undecided" [ref=f1e1746]
+                - row [ref=f1e1748]:
+                  - cell [ref=f1e1749]:
+                    - checkbox [ref=f1e1750]
+                    - checkbox [ref=f1e1751]
+                  - cell "Electrical · row 143" [ref=f1e1752]
+                  - cell "Service End Box" [ref=f1e1753]
+                  - cell "EA" [ref=f1e1754]
+                  - cell "$450.00" [ref=f1e1755]
+                  - cell "48" [ref=f1e1756]
+                  - cell "1" [ref=f1e1757]
+                  - cell [ref=f1e1758]:
+                    - combobox [ref=f1e1760]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory" [selected]
+                      - option "Other material"
+                  - cell [ref=f1e1761]
+                  - cell "Undecided" [ref=f1e1762]
+                - row [ref=f1e1764]:
+                  - cell [ref=f1e1765]:
+                    - checkbox [ref=f1e1766]
+                    - checkbox [ref=f1e1767]
+                  - cell "Electrical · row 145" [ref=f1e1768]
+                  - 'cell "1000A Meter Stack Manufacturer: SQUARE D Cat# EZMH31''X''125X - (1) 1000A 3P Main Circuit Breaker Manufacturer: SQUARE D Cat# EZM31000CB - (22) 125A 2P Circuit Breaker - (22) 125A Electric Meter" [ref=f1e1769]'
+                  - cell "EA" [ref=f1e1770]
+                  - cell "$650.00" [ref=f1e1771]
+                  - cell "72" [ref=f1e1772]
+                  - cell "1" [ref=f1e1773]
+                  - cell [ref=f1e1774]:
+                    - combobox [ref=f1e1776]:
+                      - option "Fixture"
+                      - option "Electrical equipment" [selected]
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1777]
+                  - cell "Undecided" [ref=f1e1778]
+                - row [ref=f1e1780]:
+                  - cell [ref=f1e1781]:
+                    - checkbox [ref=f1e1782]
+                    - checkbox [ref=f1e1783]
+                  - cell "Electrical · row 146" [ref=f1e1784]
+                  - 'cell "800A Trans-S Meter Socket Enclosure Manufacturer: MILBANK Cat# U4810" [ref=f1e1785]'
+                  - cell "EA" [ref=f1e1786]
+                  - cell "$250.00" [ref=f1e1787]
+                  - cell "20" [ref=f1e1788]
+                  - cell "2" [ref=f1e1789]
+                  - cell [ref=f1e1790]:
+                    - combobox [ref=f1e1792]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell [ref=f1e1793]
+                  - cell "Undecided" [ref=f1e1794]
+                - row [ref=f1e1796]:
+                  - cell [ref=f1e1797]:
+                    - checkbox [ref=f1e1798]
+                    - checkbox [ref=f1e1799]
+                  - cell "Electrical · row 147" [ref=f1e1800]
+                  - cell "GEAR QUOTE" [ref=f1e1801]
+                  - cell "?" [ref=f1e1802]
+                  - cell "Unknown" [ref=f1e1803]
+                  - cell "Unknown" [ref=f1e1804]
+                  - cell "—" [ref=f1e1805]
+                  - cell [ref=f1e1806]:
+                    - combobox [ref=f1e1808]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Quote placeholder No price No install time No unit" [ref=f1e1809]:
+                    - generic [ref=f1e1810]:
+                      - generic [ref=f1e1811]: Quote placeholder
+                      - generic [ref=f1e1812]: No price
+                      - generic [ref=f1e1813]: No install time
+                      - generic [ref=f1e1814]: No unit
+                  - cell "Undecided" [ref=f1e1815]
+                - row [ref=f1e1817]:
+                  - cell [ref=f1e1818]:
+                    - checkbox [ref=f1e1819]
+                    - checkbox [ref=f1e1820]
+                  - cell "Electrical · row 149" [ref=f1e1821]
+                  - 'cell "Type ''A'' lighting fixture - LED SURFACE DISK LIGHTING FIXTURE Manufacturer: LOTUS LIGHTING Cat# CSC3017-LED-15W" [ref=f1e1822]'
+                  - cell "EA" [ref=f1e1823]
+                  - cell "$15.00" [ref=f1e1824]
+                  - cell "1" [ref=f1e1825]
+                  - cell "249" [ref=f1e1826]
+                  - cell [ref=f1e1827]:
+                    - combobox [ref=f1e1829]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1830]
+                  - cell "Undecided" [ref=f1e1831]
+                - row [ref=f1e1833]:
+                  - cell [ref=f1e1834]:
+                    - checkbox [ref=f1e1835]
+                    - checkbox [ref=f1e1836]
+                  - cell "Electrical · row 150" [ref=f1e1837]
+                  - 'cell "Type ''A1'' lighting fixture - LED SURFACE DISK LIGHTING FIXTURE Manufacturer: LOTUS LIGHTING Cat# CSC3017-LED-15W" [ref=f1e1838]'
+                  - cell "EA" [ref=f1e1839]
+                  - cell "$15.00" [ref=f1e1840]
+                  - cell "1.1" [ref=f1e1841]
+                  - cell "22" [ref=f1e1842]
+                  - cell [ref=f1e1843]:
+                    - combobox [ref=f1e1845]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1846]
+                  - cell "Undecided" [ref=f1e1847]
+                - row [ref=f1e1849]:
+                  - cell [ref=f1e1850]:
+                    - checkbox [ref=f1e1851]
+                    - checkbox [ref=f1e1852]
+                  - cell "Electrical · row 151" [ref=f1e1853]
+                  - 'cell "Type ''B'' lighting fixture - ALUMA FAN LIGHTING FIXTURE Manufacturer: MINKA AIRE Cat# F521-ABD" [ref=f1e1854]'
+                  - cell "EA" [ref=f1e1855]
+                  - cell "$20.00" [ref=f1e1856]
+                  - cell "2" [ref=f1e1857]
+                  - cell "17" [ref=f1e1858]
+                  - cell [ref=f1e1859]:
+                    - combobox [ref=f1e1861]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1862]
+                  - cell "Undecided" [ref=f1e1863]
+                - row [ref=f1e1865]:
+                  - cell [ref=f1e1866]:
+                    - checkbox [ref=f1e1867]
+                    - checkbox [ref=f1e1868]
+                  - cell "Electrical · row 152" [ref=f1e1869]
+                  - 'cell "Type ''C'' lighting fixture - LED VANITY LIGHTING FIXTURE Manufacturer: WAC LIGHTING Cat# WS103624-AB" [ref=f1e1870]'
+                  - cell "EA" [ref=f1e1871]
+                  - cell "$15.00" [ref=f1e1872]
+                  - cell "1.1" [ref=f1e1873]
+                  - cell "25" [ref=f1e1874]
+                  - cell [ref=f1e1875]:
+                    - combobox [ref=f1e1877]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1878]
+                  - cell "Undecided" [ref=f1e1879]
+                - row [ref=f1e1881]:
+                  - cell [ref=f1e1882]:
+                    - checkbox [ref=f1e1883]
+                    - checkbox [ref=f1e1884]
+                  - cell "Electrical · row 153" [ref=f1e1885]
+                  - 'cell "Type ''D'' lighting fixture - LED MINI PENDANT LIGHTING FIXTURE Manufacturer: VAR LIGHTING Cat# CM-1648-SL" [ref=f1e1886]'
+                  - cell "EA" [ref=f1e1887]
+                  - cell "$15.00" [ref=f1e1888]
+                  - cell "1.1" [ref=f1e1889]
+                  - cell "44" [ref=f1e1890]
+                  - cell [ref=f1e1891]:
+                    - combobox [ref=f1e1893]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1894]
+                  - cell "Undecided" [ref=f1e1895]
+                - row [ref=f1e1897]:
+                  - cell [ref=f1e1898]:
+                    - checkbox [ref=f1e1899]
+                    - checkbox [ref=f1e1900]
+                  - cell "Electrical · row 154" [ref=f1e1901]
+                  - 'cell "Type ''F'' lighting fixture - CHANDELIER LIGHTING FIXTURE Manufacturer: EUROFASE Cat# 46470-010" [ref=f1e1902]'
+                  - cell "EA" [ref=f1e1903]
+                  - cell "$15.00" [ref=f1e1904]
+                  - cell "1.2" [ref=f1e1905]
+                  - cell "2" [ref=f1e1906]
+                  - cell [ref=f1e1907]:
+                    - combobox [ref=f1e1909]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1910]
+                  - cell "Undecided" [ref=f1e1911]
+                - row [ref=f1e1913]:
+                  - cell [ref=f1e1914]:
+                    - checkbox [ref=f1e1915]
+                    - checkbox [ref=f1e1916]
+                  - cell "Electrical · row 155" [ref=f1e1917]
+                  - 'cell "Type ''G'' lighting fixture - LED DOWNLIGHT FIXTURE Manufacturer: DMF LIGHTING Cat# DRDHNJD-DRD2M10930-DRD2TRJDSSW" [ref=f1e1918]'
+                  - cell "EA" [ref=f1e1919]
+                  - cell "$15.00" [ref=f1e1920]
+                  - cell "1.1" [ref=f1e1921]
+                  - cell "68" [ref=f1e1922]
+                  - cell [ref=f1e1923]:
+                    - combobox [ref=f1e1925]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1926]
+                  - cell "Undecided" [ref=f1e1927]
+                - row [ref=f1e1929]:
+                  - cell [ref=f1e1930]:
+                    - checkbox [ref=f1e1931]
+                    - checkbox [ref=f1e1932]
+                  - cell "Electrical · row 156" [ref=f1e1933]
+                  - 'cell "Type ''H'' lighting fixture - LED SPOT LIGHTING FIXTURE Manufacturer: WAS LIGHTING Cat# MO-2042-500-BK" [ref=f1e1934]'
+                  - cell "EA" [ref=f1e1935]
+                  - cell "$15.00" [ref=f1e1936]
+                  - cell "1.2" [ref=f1e1937]
+                  - cell "6" [ref=f1e1938]
+                  - cell [ref=f1e1939]:
+                    - combobox [ref=f1e1941]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1942]
+                  - cell "Undecided" [ref=f1e1943]
+                - row [ref=f1e1945]:
+                  - cell [ref=f1e1946]:
+                    - checkbox [ref=f1e1947]
+                    - checkbox [ref=f1e1948]
+                  - cell "Electrical · row 157" [ref=f1e1949]
+                  - 'cell "Type ''J'' lighting fixture - LED STAIR LIGHTING FIXTURE Manufacturer: LUMINAIRE LED Cat# TSL9-46IN-50W-30K-MVOLT-OP-BLK-EMB722-ONOFF50" [ref=f1e1950]'
+                  - cell "EA" [ref=f1e1951]
+                  - cell "$15.00" [ref=f1e1952]
+                  - cell "1.2" [ref=f1e1953]
+                  - cell "32" [ref=f1e1954]
+                  - cell [ref=f1e1955]:
+                    - combobox [ref=f1e1957]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1958]
+                  - cell "Undecided" [ref=f1e1959]
+                - row [ref=f1e1961]:
+                  - cell [ref=f1e1962]:
+                    - checkbox [ref=f1e1963]
+                    - checkbox [ref=f1e1964]
+                  - cell "Electrical · row 158" [ref=f1e1965]
+                  - 'cell "Type ''K'' lighting fixture - LED SURFACE WRAP LIGHTING FIXTURE Manufacturer: HE WILLIAMS Cat# 17-4-L55/835-AF-DRV-UNV" [ref=f1e1966]'
+                  - cell "EA" [ref=f1e1967]
+                  - cell "$15.00" [ref=f1e1968]
+                  - cell "1" [ref=f1e1969]
+                  - cell "29" [ref=f1e1970]
+                  - cell [ref=f1e1971]:
+                    - combobox [ref=f1e1973]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1974]
+                  - cell "Undecided" [ref=f1e1975]
+                - row [ref=f1e1977]:
+                  - cell [ref=f1e1978]:
+                    - checkbox [ref=f1e1979]
+                    - checkbox [ref=f1e1980]
+                  - cell "Electrical · row 159" [ref=f1e1981]
+                  - 'cell "Type ''L'' lighting fixture - ILLUMINATED APT. UNIT LIGHTING FIXTURE Manufacturer: ASL LIGHTING Cat# NB123-8" [ref=f1e1982]'
+                  - cell "EA" [ref=f1e1983]
+                  - cell "$15.00" [ref=f1e1984]
+                  - cell "1" [ref=f1e1985]
+                  - cell "24" [ref=f1e1986]
+                  - cell [ref=f1e1987]:
+                    - combobox [ref=f1e1989]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e1990]
+                  - cell "Undecided" [ref=f1e1991]
+                - row [ref=f1e1993]:
+                  - cell [ref=f1e1994]:
+                    - checkbox [ref=f1e1995]
+                    - checkbox [ref=f1e1996]
+                  - cell "Electrical · row 160" [ref=f1e1997]
+                  - 'cell "Type ''M'' lighting fixture - LANDSCAPE ACCENT LIGHTING FIXTURE Manufacturer: HYDREL LIGHTING Cat# SAF1-LED-P1-80CRI-30K-MVOLT-30DEG-CWL-KM-CJB-L1-ZT-C1-BL" [ref=f1e1998]'
+                  - cell "EA" [ref=f1e1999]
+                  - cell "$20.00" [ref=f1e2000]
+                  - cell "1.6" [ref=f1e2001]
+                  - cell "5" [ref=f1e2002]
+                  - cell [ref=f1e2003]:
+                    - combobox [ref=f1e2005]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2006]
+                  - cell "Undecided" [ref=f1e2007]
+                - row [ref=f1e2009]:
+                  - cell [ref=f1e2010]:
+                    - checkbox [ref=f1e2011]
+                    - checkbox [ref=f1e2012]
+                  - cell "Electrical · row 161" [ref=f1e2013]
+                  - 'cell "Type ''N'' lighting fixture - OUTDOOR DOWNLIGHT FIXTURE Manufacturer: HE WILLIAMS Cat# 4DR-TL-L15/830-EM/7W-DIM-UNV-DW-OF-CS-WET/CC" [ref=f1e2014]'
+                  - cell "EA" [ref=f1e2015]
+                  - cell "$15.00" [ref=f1e2016]
+                  - cell "1.2" [ref=f1e2017]
+                  - cell "19" [ref=f1e2018]
+                  - cell [ref=f1e2019]:
+                    - combobox [ref=f1e2021]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2022]
+                  - cell "Undecided" [ref=f1e2023]
+                - row [ref=f1e2025]:
+                  - cell [ref=f1e2026]:
+                    - checkbox [ref=f1e2027]
+                    - checkbox [ref=f1e2028]
+                  - cell "Electrical · row 162" [ref=f1e2029]
+                  - 'cell "Type ''P'' lighting fixture - PATHWAY LIGHTING FIXTURE Manufacturer: HYDREL LIGHTING Cat# WANDER1-SM-P1-90CRI-30K-MVOLT-MW-ZT-BL" [ref=f1e2030]'
+                  - cell "EA" [ref=f1e2031]
+                  - cell "$15.00" [ref=f1e2032]
+                  - cell "1.2" [ref=f1e2033]
+                  - cell "33" [ref=f1e2034]
+                  - cell [ref=f1e2035]:
+                    - combobox [ref=f1e2037]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2038]
+                  - cell "Undecided" [ref=f1e2039]
+                - row [ref=f1e2041]:
+                  - cell [ref=f1e2042]:
+                    - checkbox [ref=f1e2043]
+                    - checkbox [ref=f1e2044]
+                  - cell "Electrical · row 163" [ref=f1e2045]
+                  - 'cell "Type ''Q'' lighting fixture - PATHWAY LIGHTING FIXTURE Manufacturer: HYDREL LIGHTING Cat# 3140C-H24-8COB-30K-MVOLT-SYM-BL" [ref=f1e2046]'
+                  - cell "EA" [ref=f1e2047]
+                  - cell "$15.00" [ref=f1e2048]
+                  - cell "1.2" [ref=f1e2049]
+                  - cell "33" [ref=f1e2050]
+                  - cell [ref=f1e2051]:
+                    - combobox [ref=f1e2053]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2054]
+                  - cell "Undecided" [ref=f1e2055]
+                - row [ref=f1e2057]:
+                  - cell [ref=f1e2058]:
+                    - checkbox [ref=f1e2059]
+                    - checkbox [ref=f1e2060]
+                  - cell "Electrical · row 164" [ref=f1e2061]
+                  - 'cell "Type ''R'' lighting fixture - ARCHITECTURAL EGRESS LIGHTING FIXTURE Manufacturer: GLOBALUX Cat# AEL-BL-830/40/50-EM-P" [ref=f1e2062]'
+                  - cell "EA" [ref=f1e2063]
+                  - cell "$15.00" [ref=f1e2064]
+                  - cell "1.2" [ref=f1e2065]
+                  - cell "3" [ref=f1e2066]
+                  - cell [ref=f1e2067]:
+                    - combobox [ref=f1e2069]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2070]
+                  - cell "Undecided" [ref=f1e2071]
+                - row [ref=f1e2073]:
+                  - cell [ref=f1e2074]:
+                    - checkbox [ref=f1e2075]
+                    - checkbox [ref=f1e2076]
+                  - cell "Electrical · row 165" [ref=f1e2077]
+                  - 'cell "Type ''S'' lighting fixture - HARDSCAPE LIGHTING FIXTURE Manufacturer: KICHLER Cat# 16101-BKT-30" [ref=f1e2078]'
+                  - cell "EA" [ref=f1e2079]
+                  - cell "$15.00" [ref=f1e2080]
+                  - cell "1.2" [ref=f1e2081]
+                  - cell "24" [ref=f1e2082]
+                  - cell [ref=f1e2083]:
+                    - combobox [ref=f1e2085]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2086]
+                  - cell "Undecided" [ref=f1e2087]
+                - row [ref=f1e2089]:
+                  - cell [ref=f1e2090]:
+                    - checkbox [ref=f1e2091]
+                    - checkbox [ref=f1e2092]
+                  - cell "Electrical · row 166" [ref=f1e2093]
+                  - 'cell "LED EMERGENCY LIGHTING FIXTURE Manufacturer: BEGHELLI LIGHTING Cat# PEH-T20-AT" [ref=f1e2094]'
+                  - cell "EA" [ref=f1e2095]
+                  - cell "$15.00" [ref=f1e2096]
+                  - cell "1.2" [ref=f1e2097]
+                  - cell "14" [ref=f1e2098]
+                  - cell [ref=f1e2099]:
+                    - combobox [ref=f1e2101]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2102]
+                  - cell "Undecided" [ref=f1e2103]
+                - row [ref=f1e2105]:
+                  - cell [ref=f1e2106]:
+                    - checkbox [ref=f1e2107]
+                    - checkbox [ref=f1e2108]
+                  - cell "Electrical · row 167" [ref=f1e2109]
+                  - 'cell "LED EMERGENCY EXIT SIGN LIGHTING FIXTURE Manufacturer: BEGHELLI LIGHTING Cat# FRM-C-LG-1-B-BA-RC" [ref=f1e2110]'
+                  - cell "EA" [ref=f1e2111]
+                  - cell "$15.00" [ref=f1e2112]
+                  - cell "1.2" [ref=f1e2113]
+                  - cell "24" [ref=f1e2114]
+                  - cell [ref=f1e2115]:
+                    - combobox [ref=f1e2117]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2118]
+                  - cell "Undecided" [ref=f1e2119]
+                - row [ref=f1e2121]:
+                  - cell [ref=f1e2122]:
+                    - checkbox [ref=f1e2123]
+                    - checkbox [ref=f1e2124]
+                  - cell "Electrical · row 168" [ref=f1e2125]
+                  - 'cell "WP EMERGENCY EXIT LIGHTING FIXTURE Manufacturer: BEGHELLI LIGHTING Cat# FRM-C-LG-1-B-BA-RC" [ref=f1e2126]'
+                  - cell "EA" [ref=f1e2127]
+                  - cell "$20.00" [ref=f1e2128]
+                  - cell "1.2" [ref=f1e2129]
+                  - cell "2" [ref=f1e2130]
+                  - cell [ref=f1e2131]:
+                    - combobox [ref=f1e2133]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2134]
+                  - cell "Undecided" [ref=f1e2135]
+                - row [ref=f1e2137]:
+                  - cell [ref=f1e2138]:
+                    - checkbox [ref=f1e2139]
+                    - checkbox [ref=f1e2140]
+                  - cell "Electrical · row 169" [ref=f1e2141]
+                  - cell "LED STRING LIGHT FIXTURE" [ref=f1e2142]
+                  - cell "LF" [ref=f1e2143]
+                  - cell "$1.00" [ref=f1e2144]
+                  - cell "0.15" [ref=f1e2145]
+                  - cell "115" [ref=f1e2146]
+                  - cell [ref=f1e2147]:
+                    - combobox [ref=f1e2149]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2150]
+                  - cell "Undecided" [ref=f1e2151]
+                - row [ref=f1e2153]:
+                  - cell [ref=f1e2154]:
+                    - checkbox [ref=f1e2155]
+                    - checkbox [ref=f1e2156]
+                  - cell "Electrical · row 170" [ref=f1e2157]
+                  - cell "LIGHTING QUOTE" [ref=f1e2158]
+                  - cell "?" [ref=f1e2159]
+                  - cell "Unknown" [ref=f1e2160]
+                  - cell "Unknown" [ref=f1e2161]
+                  - cell "—" [ref=f1e2162]
+                  - cell [ref=f1e2163]:
+                    - combobox [ref=f1e2165]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material" [selected]
+                  - cell "Quote placeholder No price No install time No unit" [ref=f1e2166]:
+                    - generic [ref=f1e2167]:
+                      - generic [ref=f1e2168]: Quote placeholder
+                      - generic [ref=f1e2169]: No price
+                      - generic [ref=f1e2170]: No install time
+                      - generic [ref=f1e2171]: No unit
+                  - cell "Undecided" [ref=f1e2172]
+                - row [ref=f1e2174]:
+                  - cell [ref=f1e2175]:
+                    - checkbox [ref=f1e2176]
+                    - checkbox [ref=f1e2177]
+                  - cell "FA · row 25" [ref=f1e2178]
+                  - 'cell "Multi Station Smoke/CO Detector W/ Low Frequency Sounder Manufacturer: GENTEX Cat# PL1AS" [ref=f1e2179]'
+                  - cell "EA" [ref=f1e2180]
+                  - cell "$25.00" [ref=f1e2181]
+                  - cell "1" [ref=f1e2182]
+                  - cell "25" [ref=f1e2183]
+                  - cell [ref=f1e2184]:
+                    - combobox [ref=f1e2186]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2187]
+                  - cell "Undecided" [ref=f1e2188]
+                - row [ref=f1e2190]:
+                  - cell [ref=f1e2191]:
+                    - checkbox [ref=f1e2192]
+                    - checkbox [ref=f1e2193]
+                  - cell "FA · row 26" [ref=f1e2194]
+                  - cell "Multi Station Smoke/CO Detector W/Sounder" [ref=f1e2195]
+                  - cell "EA" [ref=f1e2196]
+                  - cell "$25.00" [ref=f1e2197]
+                  - cell "1" [ref=f1e2198]
+                  - cell "14" [ref=f1e2199]
+                  - cell [ref=f1e2200]:
+                    - combobox [ref=f1e2202]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2203]
+                  - cell "Undecided" [ref=f1e2204]
+                - row [ref=f1e2206]:
+                  - cell [ref=f1e2207]:
+                    - checkbox [ref=f1e2208]
+                    - checkbox [ref=f1e2209]
+                  - cell "FA · row 27" [ref=f1e2210]
+                  - cell "Photo Electric Duct Smoke Detector" [ref=f1e2211]
+                  - cell "EA" [ref=f1e2212]
+                  - cell "$20.00" [ref=f1e2213]
+                  - cell "1" [ref=f1e2214]
+                  - cell "2" [ref=f1e2215]
+                  - cell [ref=f1e2216]:
+                    - combobox [ref=f1e2218]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2219]
+                  - cell "Undecided" [ref=f1e2220]
+                - row [ref=f1e2222]:
+                  - cell [ref=f1e2223]:
+                    - checkbox [ref=f1e2224]
+                    - checkbox [ref=f1e2225]
+                  - cell "FA · row 28" [ref=f1e2226]
+                  - cell "Photo Electric Smoke Detector" [ref=f1e2227]
+                  - cell "EA" [ref=f1e2228]
+                  - cell "$20.00" [ref=f1e2229]
+                  - cell "1" [ref=f1e2230]
+                  - cell "76" [ref=f1e2231]
+                  - cell [ref=f1e2232]:
+                    - combobox [ref=f1e2234]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2235]
+                  - cell "Undecided" [ref=f1e2236]
+                - row [ref=f1e2238]:
+                  - cell [ref=f1e2239]:
+                    - checkbox [ref=f1e2240]
+                    - checkbox [ref=f1e2241]
+                  - cell "FA · row 29" [ref=f1e2242]
+                  - cell "Fire Alarm Manual Pull Station" [ref=f1e2243]
+                  - cell "EA" [ref=f1e2244]
+                  - cell "$25.00" [ref=f1e2245]
+                  - cell "1" [ref=f1e2246]
+                  - cell "15" [ref=f1e2247]
+                  - cell [ref=f1e2248]:
+                    - combobox [ref=f1e2250]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2251]
+                  - cell "Undecided" [ref=f1e2252]
+                - row [ref=f1e2254]:
+                  - cell [ref=f1e2255]:
+                    - checkbox [ref=f1e2256]
+                    - checkbox [ref=f1e2257]
+                  - cell "FA · row 30" [ref=f1e2258]
+                  - cell "Fire Alarm Annunciator Panel" [ref=f1e2259]
+                  - cell "EA" [ref=f1e2260]
+                  - cell "$100.00" [ref=f1e2261]
+                  - cell "4" [ref=f1e2262]
+                  - cell "2" [ref=f1e2263]
+                  - cell [ref=f1e2264]:
+                    - combobox [ref=f1e2266]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2267]
+                  - cell "Undecided" [ref=f1e2268]
+                - row [ref=f1e2270]:
+                  - cell [ref=f1e2271]:
+                    - checkbox [ref=f1e2272]
+                    - checkbox [ref=f1e2273]
+                  - cell "FA · row 31" [ref=f1e2274]
+                  - cell "WP Fire Alarm Horn/Strobe" [ref=f1e2275]
+                  - cell "EA" [ref=f1e2276]
+                  - cell "$25.00" [ref=f1e2277]
+                  - cell "1" [ref=f1e2278]
+                  - cell "5" [ref=f1e2279]
+                  - cell [ref=f1e2280]:
+                    - combobox [ref=f1e2282]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2283]
+                  - cell "Undecided" [ref=f1e2284]
+                - row [ref=f1e2286]:
+                  - cell [ref=f1e2287]:
+                    - checkbox [ref=f1e2288]
+                    - checkbox [ref=f1e2289]
+                  - cell "FA · row 32" [ref=f1e2290]
+                  - cell "Carbon Monoxide Detector" [ref=f1e2291]
+                  - cell "EA" [ref=f1e2292]
+                  - cell "$20.00" [ref=f1e2293]
+                  - cell "1" [ref=f1e2294]
+                  - cell "8" [ref=f1e2295]
+                  - cell [ref=f1e2296]:
+                    - combobox [ref=f1e2298]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2299]
+                  - cell "Undecided" [ref=f1e2300]
+                - row [ref=f1e2302]:
+                  - cell [ref=f1e2303]:
+                    - checkbox [ref=f1e2304]
+                    - checkbox [ref=f1e2305]
+                  - cell "FA · row 33" [ref=f1e2306]
+                  - cell "Fire Alarm Heat Detector" [ref=f1e2307]
+                  - cell "EA" [ref=f1e2308]
+                  - cell "$20.00" [ref=f1e2309]
+                  - cell "1" [ref=f1e2310]
+                  - cell "10" [ref=f1e2311]
+                  - cell [ref=f1e2312]:
+                    - combobox [ref=f1e2314]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2315]
+                  - cell "Undecided" [ref=f1e2316]
+                - row [ref=f1e2318]:
+                  - cell [ref=f1e2319]:
+                    - checkbox [ref=f1e2320]
+                    - checkbox [ref=f1e2321]
+                  - cell "FA · row 34" [ref=f1e2322]
+                  - cell "Fire Alarm Control Panel" [ref=f1e2323]
+                  - cell "EA" [ref=f1e2324]
+                  - cell "$200.00" [ref=f1e2325]
+                  - cell "20" [ref=f1e2326]
+                  - cell "1" [ref=f1e2327]
+                  - cell [ref=f1e2328]:
+                    - combobox [ref=f1e2330]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2331]
+                  - cell "Undecided" [ref=f1e2332]
+                - row [ref=f1e2334]:
+                  - cell [ref=f1e2335]:
+                    - checkbox [ref=f1e2336]
+                    - checkbox [ref=f1e2337]
+                  - cell "FA · row 35" [ref=f1e2338]
+                  - cell "Fire Alarm Horn/Strobe" [ref=f1e2339]
+                  - cell "EA" [ref=f1e2340]
+                  - cell "$20.00" [ref=f1e2341]
+                  - cell "1" [ref=f1e2342]
+                  - cell "55" [ref=f1e2343]
+                  - cell [ref=f1e2344]:
+                    - combobox [ref=f1e2346]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2347]
+                  - cell "Undecided" [ref=f1e2348]
+                - row [ref=f1e2350]:
+                  - cell [ref=f1e2351]:
+                    - checkbox [ref=f1e2352]
+                    - checkbox [ref=f1e2353]
+                  - cell "FA · row 36" [ref=f1e2354]
+                  - cell "Fire Alarm Flow Switch" [ref=f1e2355]
+                  - cell "EA" [ref=f1e2356]
+                  - cell "$20.00" [ref=f1e2357]
+                  - cell "1" [ref=f1e2358]
+                  - cell "10" [ref=f1e2359]
+                  - cell [ref=f1e2360]:
+                    - combobox [ref=f1e2362]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2363]
+                  - cell "Undecided" [ref=f1e2364]
+                - row [ref=f1e2366]:
+                  - cell [ref=f1e2367]:
+                    - checkbox [ref=f1e2368]
+                    - checkbox [ref=f1e2369]
+                  - cell "FA · row 37" [ref=f1e2370]
+                  - cell "Fire Alarm Strobe" [ref=f1e2371]
+                  - cell "EA" [ref=f1e2372]
+                  - cell "$20.00" [ref=f1e2373]
+                  - cell "1" [ref=f1e2374]
+                  - cell "7" [ref=f1e2375]
+                  - cell [ref=f1e2376]:
+                    - combobox [ref=f1e2378]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2379]
+                  - cell "Undecided" [ref=f1e2380]
+                - row [ref=f1e2382]:
+                  - cell [ref=f1e2383]:
+                    - checkbox [ref=f1e2384]
+                    - checkbox [ref=f1e2385]
+                  - cell "FA · row 38" [ref=f1e2386]
+                  - cell "Fan Shutdown" [ref=f1e2387]
+                  - cell "EA" [ref=f1e2388]
+                  - cell "$20.00" [ref=f1e2389]
+                  - cell "1" [ref=f1e2390]
+                  - cell "12" [ref=f1e2391]
+                  - cell [ref=f1e2392]:
+                    - combobox [ref=f1e2394]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2395]
+                  - cell "Undecided" [ref=f1e2396]
+                - row [ref=f1e2398]:
+                  - cell [ref=f1e2399]:
+                    - checkbox [ref=f1e2400]
+                    - checkbox [ref=f1e2401]
+                  - cell "FA · row 39" [ref=f1e2402]
+                  - cell "Knox Box" [ref=f1e2403]
+                  - cell "EA" [ref=f1e2404]
+                  - cell "$20.00" [ref=f1e2405]
+                  - cell "1" [ref=f1e2406]
+                  - cell "2" [ref=f1e2407]
+                  - cell [ref=f1e2408]:
+                    - combobox [ref=f1e2410]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2411]
+                  - cell "Undecided" [ref=f1e2412]
+                - row [ref=f1e2414]:
+                  - cell [ref=f1e2415]:
+                    - checkbox [ref=f1e2416]
+                    - checkbox [ref=f1e2417]
+                  - cell "FA · row 40" [ref=f1e2418]
+                  - cell "2#12 AWG MC Cable" [ref=f1e2419]
+                  - cell "LF" [ref=f1e2420]
+                  - cell "$0.87" [ref=f1e2421]
+                  - cell "0.029" [ref=f1e2422]
+                  - cell "1200" [ref=f1e2423]
+                  - cell [ref=f1e2424]:
+                    - combobox [ref=f1e2426]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e2427]
+                  - cell "Undecided" [ref=f1e2430]
+                - row [ref=f1e2432]:
+                  - cell [ref=f1e2433]:
+                    - checkbox [ref=f1e2434]
+                    - checkbox [ref=f1e2435]
+                  - cell "FA · row 41" [ref=f1e2436]
+                  - cell "#12 AWG" [ref=f1e2437]
+                  - cell "LF" [ref=f1e2438]
+                  - cell "$0.30" [ref=f1e2439]
+                  - cell "0.008" [ref=f1e2440]
+                  - cell "150" [ref=f1e2441]
+                  - cell [ref=f1e2442]:
+                    - combobox [ref=f1e2444]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire" [selected]
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e2445]
+                  - cell "Undecided" [ref=f1e2448]
+                - row [ref=f1e2450]:
+                  - cell [ref=f1e2451]:
+                    - checkbox [ref=f1e2452]
+                    - checkbox [ref=f1e2453]
+                  - cell "FA · row 42" [ref=f1e2454]
+                  - cell "3/4\"C" [ref=f1e2455]
+                  - cell "LF" [ref=f1e2456]
+                  - cell "$1.13" [ref=f1e2457]
+                  - cell "0.047" [ref=f1e2458]
+                  - cell "50" [ref=f1e2459]
+                  - cell [ref=f1e2460]:
+                    - combobox [ref=f1e2462]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Duplicate in workbook" [ref=f1e2463]
+                  - cell "Undecided" [ref=f1e2466]
+                - row [ref=f1e2468]:
+                  - cell [ref=f1e2469]:
+                    - checkbox [ref=f1e2470]
+                    - checkbox [ref=f1e2471]
+                  - cell "FA · row 43" [ref=f1e2472]
+                  - cell "Fire alarm cable and conduit" [ref=f1e2473]
+                  - cell "LF" [ref=f1e2474]
+                  - cell "$1.60" [ref=f1e2475]
+                  - cell "0.06" [ref=f1e2476]
+                  - cell "2550" [ref=f1e2477]
+                  - cell [ref=f1e2478]:
+                    - combobox [ref=f1e2480]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit" [selected]
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2481]
+                  - cell "Undecided" [ref=f1e2482]
+                - row [ref=f1e2484]:
+                  - cell [ref=f1e2485]:
+                    - checkbox [ref=f1e2486]
+                    - checkbox [ref=f1e2487]
+                  - cell "FA · row 44" [ref=f1e2488]
+                  - cell "FIRE ALARM QUOTE" [ref=f1e2489]
+                  - cell "?" [ref=f1e2490]
+                  - cell "Unknown" [ref=f1e2491]
+                  - cell "Unknown" [ref=f1e2492]
+                  - cell "—" [ref=f1e2493]
+                  - cell [ref=f1e2494]:
+                    - combobox [ref=f1e2496]:
+                      - option "Fixture" [selected]
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell "Quote placeholder No price No install time No unit" [ref=f1e2497]:
+                    - generic [ref=f1e2498]:
+                      - generic [ref=f1e2499]: Quote placeholder
+                      - generic [ref=f1e2500]: No price
+                      - generic [ref=f1e2501]: No install time
+                      - generic [ref=f1e2502]: No unit
+                  - cell "Undecided" [ref=f1e2503]
+                - row [ref=f1e2505]:
+                  - cell [ref=f1e2506]:
+                    - checkbox [ref=f1e2507]
+                    - checkbox [ref=f1e2508]
+                  - cell "Communications · row 25" [ref=f1e2509]
+                  - cell "Telecom Demarcation Enclosure - (1) Duplex Receptacle" [ref=f1e2510]
+                  - cell "EA" [ref=f1e2511]
+                  - cell "$150.00" [ref=f1e2512]
+                  - cell "2" [ref=f1e2513]
+                  - cell "22" [ref=f1e2514]
+                  - cell [ref=f1e2515]:
+                    - combobox [ref=f1e2517]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications" [selected]
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2518]
+                  - cell "Undecided" [ref=f1e2519]
+                - row [ref=f1e2521]:
+                  - cell [ref=f1e2522]:
+                    - checkbox [ref=f1e2523]
+                    - checkbox [ref=f1e2524]
+                  - cell "Communications · row 26" [ref=f1e2525]
+                  - cell "Telephone Outlet With 3/4''C & Pull String Stub Up" [ref=f1e2526]
+                  - cell "EA" [ref=f1e2527]
+                  - cell "$30.00" [ref=f1e2528]
+                  - cell "1" [ref=f1e2529]
+                  - cell "22" [ref=f1e2530]
+                  - cell [ref=f1e2531]:
+                    - combobox [ref=f1e2533]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications" [selected]
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2534]
+                  - cell "Undecided" [ref=f1e2535]
+                - row [ref=f1e2537]:
+                  - cell [ref=f1e2538]:
+                    - checkbox [ref=f1e2539]
+                    - checkbox [ref=f1e2540]
+                  - cell "Communications · row 27" [ref=f1e2541]
+                  - cell "Data Outlet With 3/4''C Pull String & Stub Up" [ref=f1e2542]
+                  - cell "EA" [ref=f1e2543]
+                  - cell "$30.00" [ref=f1e2544]
+                  - cell "1" [ref=f1e2545]
+                  - cell "36" [ref=f1e2546]
+                  - cell [ref=f1e2547]:
+                    - combobox [ref=f1e2549]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications" [selected]
+                      - option "Wire"
+                      - option "Cable"
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2550]
+                  - cell "Undecided" [ref=f1e2551]
+                - row [ref=f1e2553]:
+                  - cell [ref=f1e2554]:
+                    - checkbox [ref=f1e2555]
+                    - checkbox [ref=f1e2556]
+                  - cell "Communications · row 29" [ref=f1e2557]
+                  - cell "CAT6 Cable" [ref=f1e2558]
+                  - cell "LF" [ref=f1e2559]
+                  - cell "$0.50" [ref=f1e2560]
+                  - cell "0.012" [ref=f1e2561]
+                  - cell "3000" [ref=f1e2562]
+                  - cell [ref=f1e2563]:
+                    - combobox [ref=f1e2565]:
+                      - option "Fixture"
+                      - option "Electrical equipment"
+                      - option "Fire alarm device"
+                      - option "Communications"
+                      - option "Wire"
+                      - option "Cable" [selected]
+                      - option "Conduit"
+                      - option "Fitting / accessory"
+                      - option "Other material"
+                  - cell [ref=f1e2566]
+                  - cell "Undecided" [ref=f1e2567]
+            - link "Back to library" [ref=f1e2569] [cursor=pointer]:
+              - /url: /library/prices
+  - region "Notifications alt+T"

@@ -1,0 +1,372 @@
+/**
+ * Lighting-fixture package takeoff — server functions. Every call requires a
+ * signed-in workspace member and checks the takeoff belongs to the project.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import type {
+  LightingResult,
+  LightingSettings,
+  PackageFile,
+} from "@/lib/takeoff/lighting/types";
+
+const CHUNK_MAX_B64 = 8_000_000;
+
+async function deps() {
+  const { getDb } = await import("@/lib/db");
+  const S = await import("@/server/db/schema");
+  const o = await import("drizzle-orm");
+  return { db: await getDb(), S, ...o };
+}
+
+async function loadRun(takeoffId: number) {
+  const { db, S, eq } = await deps();
+  const [run] = await db
+    .select()
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+  if (!run) throw new Error("That lighting takeoff no longer exists.");
+  return run;
+}
+
+export type LightingTakeoffSummary = {
+  id: number;
+  status: string;
+  createdAt: string;
+  createdBy: string | null;
+  fileCount: number;
+};
+
+export const listLightingTakeoffs = createServerFn({ method: "GET" })
+  .inputValidator((projectId: number) => projectId)
+  .handler(async ({ data: projectId }): Promise<LightingTakeoffSummary[]> => {
+    const { requireViewer } = await import("@/server/viewer");
+    await requireViewer("view takeoffs");
+    const { db, S, eq, desc } = await deps();
+    const rows = await db
+      .select({
+        id: S.lightingTakeoffs.id,
+        status: S.lightingTakeoffs.status,
+        createdAt: S.lightingTakeoffs.createdAt,
+        createdBy: S.lightingTakeoffs.createdBy,
+        files: S.lightingTakeoffs.files,
+      })
+      .from(S.lightingTakeoffs)
+      .where(eq(S.lightingTakeoffs.projectId, projectId))
+      .orderBy(desc(S.lightingTakeoffs.id));
+    return rows.map((r) => ({
+      id: r.id,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+      createdBy: r.createdBy,
+      fileCount: (JSON.parse(r.files) as unknown[]).length,
+    }));
+  });
+
+export type NewPackageFile = {
+  path: string;
+  name: string;
+  sha256: string;
+  size: number;
+  chunks: number;
+  duplicates: string[];
+};
+
+export const createLightingTakeoff = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      projectId: number;
+      files: NewPackageFile[];
+      intakeLog: string[];
+      useVision: boolean;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const viewer = await (await import("@/server/viewer")).requireViewer(
+      "start a lighting takeoff",
+    );
+    const { DEFAULT_LIGHTING_SETTINGS } = await import(
+      "@/lib/takeoff/lighting/types"
+    );
+    const { db, S, eq } = await deps();
+    const [project] = await db
+      .select({ id: S.projects.id })
+      .from(S.projects)
+      .where(eq(S.projects.id, data.projectId));
+    if (!project) throw new Error("That project no longer exists.");
+    if (!data.files.length) throw new Error("The package has no files.");
+    if (data.files.length > 300)
+      throw new Error("A package can have at most 300 distinct files.");
+    const shas = new Set<string>();
+    for (const f of data.files) {
+      if (!/^[a-f0-9]{64}$/.test(f.sha256)) throw new Error("Bad file hash.");
+      if (shas.has(f.sha256))
+        throw new Error("Duplicate files were not removed.");
+      shas.add(f.sha256);
+      if (!Number.isInteger(f.chunks) || f.chunks < 1 || f.chunks > 200)
+        throw new Error(`"${f.name}" is too large.`);
+    }
+    const [run] = await db
+      .insert(S.lightingTakeoffs)
+      .values({
+        projectId: data.projectId,
+        status: "uploading",
+        files: "[]",
+        settings: JSON.stringify(DEFAULT_LIGHTING_SETTINGS),
+        useVision: data.useVision,
+        intakeLog: JSON.stringify(data.intakeLog.slice(0, 500)),
+        createdBy: viewer.name ?? viewer.email ?? null,
+      })
+      .returning();
+    const files: PackageFile[] = data.files.map((f) => ({
+      path: f.path.slice(0, 500),
+      name: f.name.slice(0, 200),
+      sha256: f.sha256,
+      size: f.size,
+      kind: null,
+      reason: null,
+      addendumNo: null,
+      pageCount: null,
+      pagesDone: 0,
+      storageKey: `uploads/lighting/${data.projectId}/${run.id}/${f.sha256}`,
+      chunks: f.chunks,
+      duplicates: f.duplicates.slice(0, 50),
+    }));
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ files: JSON.stringify(files) })
+      .where(eq(S.lightingTakeoffs.id, run.id));
+    return { id: run.id };
+  });
+
+export const uploadLightingChunk = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      takeoffId: number;
+      sha256: string;
+      index: number;
+      base64: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    await (await import("@/server/viewer")).requireViewer("upload files");
+    if (data.base64.length > CHUNK_MAX_B64) throw new Error("Chunk too large.");
+    const run = await loadRun(data.takeoffId);
+    if (run.status !== "uploading")
+      throw new Error("This takeoff is no longer accepting files.");
+    const f = (JSON.parse(run.files) as PackageFile[]).find(
+      (x) => x.sha256 === data.sha256,
+    );
+    if (!f) throw new Error("Unknown file for this takeoff.");
+    if (
+      !Number.isInteger(data.index) ||
+      data.index < 0 ||
+      data.index >= f.chunks
+    )
+      throw new Error("Bad chunk index.");
+    const { uploadFile } = await import("@/server/s3/client");
+    await uploadFile(
+      `${f.storageKey}/${data.index}`,
+      Buffer.from(data.base64, "base64"),
+      { contentType: "application/octet-stream" },
+    );
+    return { ok: true };
+  });
+
+export const startLightingTakeoff = createServerFn({ method: "POST" })
+  .inputValidator((takeoffId: number) => takeoffId)
+  .handler(async ({ data: takeoffId }) => {
+    await (await import("@/server/viewer")).requireViewer("start a takeoff");
+    const run = await loadRun(takeoffId);
+    if (run.status !== "uploading") return { ok: true };
+    const { db, S, eq } = await deps();
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ status: "extracting", updatedAt: new Date() })
+      .where(eq(S.lightingTakeoffs.id, takeoffId));
+    return { ok: true };
+  });
+
+export const advanceLightingTakeoffFn = createServerFn({ method: "POST" })
+  .inputValidator((takeoffId: number) => takeoffId)
+  .handler(async ({ data: takeoffId }) => {
+    await (await import("@/server/viewer")).requireViewer("run a takeoff");
+    const { advanceLightingTakeoff } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    return advanceLightingTakeoff(takeoffId);
+  });
+
+export type LightingTakeoffView = {
+  id: number;
+  projectId: number;
+  status: string;
+  error: string | null;
+  useVision: boolean;
+  files: PackageFile[];
+  settings: LightingSettings;
+  result: LightingResult | null;
+  pagesRead: number;
+  /** Read by an older version of the reader — "Re-read drawings" fixes it. */
+  outdated: boolean;
+  createdAt: string;
+};
+
+export const getLightingTakeoff = createServerFn({ method: "GET" })
+  .inputValidator((input: { projectId: number; takeoffId: number }) => input)
+  .handler(async ({ data }): Promise<LightingTakeoffView> => {
+    await (await import("@/server/viewer")).requireViewer("view takeoffs");
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    const { db, S, eq, count } = await deps();
+    const [{ n }] = await db
+      .select({ n: count() })
+      .from(S.lightingTakeoffPages)
+      .where(eq(S.lightingTakeoffPages.takeoffId, run.id));
+    const { DEFAULT_LIGHTING_SETTINGS } = await import(
+      "@/lib/takeoff/lighting/types"
+    );
+    const { PAGE_ANALYSIS_VERSION } = await import(
+      "@/lib/takeoff/lighting/pageAnalysis"
+    );
+    const [sample] = await db
+      .select({ record: S.lightingTakeoffPages.record })
+      .from(S.lightingTakeoffPages)
+      .where(eq(S.lightingTakeoffPages.takeoffId, run.id))
+      .limit(1);
+    const outdated =
+      !!sample &&
+      (JSON.parse(sample.record) as { version?: number }).version !==
+        PAGE_ANALYSIS_VERSION;
+    return {
+      outdated,
+      id: run.id,
+      projectId: run.projectId,
+      status: run.status,
+      error: run.error,
+      useVision: run.useVision,
+      files: JSON.parse(run.files),
+      settings: { ...DEFAULT_LIGHTING_SETTINGS, ...JSON.parse(run.settings) },
+      result: run.result ? JSON.parse(run.result) : null,
+      pagesRead: Number(n),
+      createdAt: run.createdAt.toISOString(),
+    };
+  });
+
+function validSettings(s: LightingSettings): LightingSettings {
+  const pct = (v: number, name: string) => {
+    if (!Number.isFinite(v) || v < 0 || v > 5)
+      throw new Error(`${name} must be between 0% and 500%.`);
+    return v;
+  };
+  const num = (v: number, name: string) => {
+    if (!Number.isFinite(v) || v < 0 || v > 1_000_000)
+      throw new Error(`${name} must be a positive number.`);
+    return v;
+  };
+  const r = s.rates;
+  return {
+    includeNewFixtures: Boolean(s.includeNewFixtures),
+    laborRatePerHour: num(s.laborRatePerHour, "Labor per hour"),
+    overheadPct: pct(s.overheadPct, "Overheads"),
+    profitPct: pct(s.profitPct, "Profit"),
+    profitBase: s.profitBase === "total" ? "total" : "total_plus_overheads",
+    glWorkersCompPct: pct(s.glWorkersCompPct, "GL & Worker's Comp."),
+    pmFeesPct: pct(s.pmFeesPct, "PM fees"),
+    bondingPct: pct(s.bondingPct, "Bonding"),
+    rates: {
+      remove: {
+        material: num(r.remove.material, "Rate"),
+        labor: num(r.remove.labor, "Hours"),
+      },
+      reinstall: {
+        material: num(r.reinstall.material, "Rate"),
+        labor: num(r.reinstall.labor, "Hours"),
+      },
+      relocate: {
+        material: num(r.relocate.material, "Rate"),
+        labor: num(r.relocate.labor, "Hours"),
+      },
+      track_head_remove: {
+        material: num(r.track_head_remove.material, "Rate"),
+        labor: num(r.track_head_remove.labor, "Hours"),
+      },
+      new: { material: null, labor: num(r.new.labor, "Hours") },
+    },
+  };
+}
+
+export const updateLightingSettings = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      projectId: number;
+      takeoffId: number;
+      settings: LightingSettings;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    await (await import("@/server/viewer")).requireViewer("change settings");
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    const settings = validSettings(data.settings);
+    const { db, S, eq } = await deps();
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ settings: JSON.stringify(settings), updatedAt: new Date() })
+      .where(eq(S.lightingTakeoffs.id, run.id));
+    return settings;
+  });
+
+/** Rebuilds the result from the stored page records (no re-reading). */
+export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
+  .inputValidator((input: { projectId: number; takeoffId: number }) => input)
+  .handler(async ({ data }) => {
+    await (await import("@/server/viewer")).requireViewer("rebuild a takeoff");
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    const { db, S, eq } = await deps();
+    const files = JSON.parse(run.files) as PackageFile[];
+    // Pages read by an older version of the reader are read again so the
+    // latest fixes (sheet numbers, schedules, markers) apply.
+    const { PAGE_ANALYSIS_VERSION } = await import(
+      "@/lib/takeoff/lighting/pageAnalysis"
+    );
+    const stored = await db
+      .select({ record: S.lightingTakeoffPages.record })
+      .from(S.lightingTakeoffPages)
+      .where(eq(S.lightingTakeoffPages.takeoffId, run.id));
+    const stale = stored.some(
+      (r) =>
+        (JSON.parse(r.record) as { version?: number }).version !==
+        PAGE_ANALYSIS_VERSION,
+    );
+    if (stale) {
+      await db
+        .delete(S.lightingTakeoffPages)
+        .where(eq(S.lightingTakeoffPages.takeoffId, run.id));
+      for (const f of files) {
+        f.kind = null;
+        f.reason = null;
+        f.pagesDone = 0;
+      }
+      await db
+        .update(S.lightingTakeoffs)
+        .set({ files: JSON.stringify(files), result: null })
+        .where(eq(S.lightingTakeoffs.id, run.id));
+    }
+    const reading = files.some(
+      (f) =>
+        f.kind === null || (f.pageCount !== null && f.pagesDone < f.pageCount),
+    );
+    await db
+      .update(S.lightingTakeoffs)
+      .set({
+        status: reading ? "extracting" : "trades",
+        error: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(S.lightingTakeoffs.id, run.id));
+    return { ok: true, reread: stale };
+  });

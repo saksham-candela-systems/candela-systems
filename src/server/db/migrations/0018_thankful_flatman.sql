@@ -1,0 +1,1 @@
+ALTER TABLE "quotes" ADD COLUMN "summary_options" text;

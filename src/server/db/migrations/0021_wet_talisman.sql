@@ -1,0 +1,2 @@
+ALTER TABLE "pricing_settings" ADD COLUMN "document_ai_enabled" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "pricing_settings" ADD COLUMN "manual_analysis_enabled" boolean DEFAULT true NOT NULL;

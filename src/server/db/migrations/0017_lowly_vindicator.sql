@@ -1,0 +1,1 @@
+ALTER TABLE "line_items" ADD COLUMN "unit_price_override" numeric;

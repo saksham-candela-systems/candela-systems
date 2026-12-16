@@ -1,0 +1,1130 @@
+/**
+ * Builds the multi-trade bid takeoff from page records and the lighting
+ * result: sheet index, items per trade from legends/schedules, per-sheet
+ * drawn counts on the latest issue, CSI sections from the specs, and the
+ * open-item list. Pricing is applied separately (`applyRates`). Pure.
+ */
+import {
+  parseProvideNotes,
+  quantityTableFromItems,
+  scopeOf,
+} from "../est/stated";
+import { compareSheets, markerCondition } from "../lighting/build";
+import { toLines } from "../lighting/pageAnalysis";
+import { UNTAGGED } from "../lighting/types";
+import type {
+  LightingResult,
+  PackageFile,
+  PageRecord,
+  SheetIssue,
+  TextItem,
+} from "../lighting/types";
+import {
+  type Definition,
+  definitionsOn,
+  drawnDeviceNumbers,
+  drawnHits,
+  numberedDevicesOn,
+} from "./extract";
+import {
+  disciplineOf,
+  expandItems,
+  isDefinitionSheet,
+  sheetPrefix,
+  TRADES,
+  type TradeDef,
+  type TradeKey,
+  tradeOfSheet,
+} from "./trades";
+import type {
+  Alternate,
+  BidHeader,
+  BidLine,
+  BidResult,
+  IndexRow,
+  ItemScope,
+  SpecSection,
+  UnreadablePage,
+} from "./types";
+
+// ─── helpers ───────────────────────────────────────────────────────────────
+
+const pageOf = (pages: PageRecord[], s: { fileSha: string; page: number }) =>
+  pages.find((p) => p.fileSha === s.fileSha && p.page === s.page);
+
+export function titleCase(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(^|[\s(/-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
+    .replace(
+      /\b(Av|Dmx|Led|Ptz|Cat|Wap|Vga|Dvi|Ac|Dc|Em|Gfci|Ul|Nema)\b/g,
+      (w) => w.toUpperCase(),
+    );
+}
+
+const ACTION: Record<ItemScope, string> = {
+  new: "Furnish & Install",
+  remove: "Remove Existing",
+  relocate: "Relocate Existing",
+  reinstall: "Remove & Reinstall Existing",
+  remain: "Existing To Remain –",
+};
+
+export function describe(scope: ItemScope, what: string): string {
+  return `${ACTION[scope]} ${what}`.replace(/\s+/g, " ").trim();
+}
+
+export function perSheetText(per: Record<string, number | null>): string {
+  return Object.entries(per)
+    .sort(([a], [b]) => compareSheets(a, b))
+    .map(([s, n]) => `${s} ${n ?? "not read"}`)
+    .join(", ");
+}
+
+export function sumPerSheet(per: Record<string, number | null>): number | null {
+  const v = Object.values(per);
+  if (!v.length || v.some((x) => x === null)) return null;
+  return v.reduce<number>((a, x) => a + (x ?? 0), 0);
+}
+
+const isPlanTitle = (t: string | null) =>
+  /\bPLANS?\b|\bRCP\b/i.test(t ?? "") &&
+  !/ENLARGED|SECTIONS?\b|ELEVATION|DIAGRAM|SCHEDULES?\b|RISER|LEGEND/i.test(
+    t ?? "",
+  );
+const isEnlargedTitle = (t: string | null) => /ENLARGED/i.test(t ?? "");
+const isRemovalSheet = (sheet: string, title: string | null) =>
+  /^(ED|TD|AD|MD|PD)$/.test(sheetPrefix(sheet)) || /REMOVAL/i.test(title ?? "");
+
+/** Definition sheets: legends, symbol keys and schedules (not risers/diagrams). */
+const isTradeDefinitionSheet = (t: string | null) =>
+  isDefinitionSheet(t) &&
+  (!/RISER|DIAGRAM/i.test(t ?? "") || /SCHEDULE/i.test(t ?? ""));
+
+const LIGHTING_DEF =
+  /LUMINAIRE|EXIT SIGN|EMERGENCY (WALL|CEILING) MOUNTED LIGHT|TRACK LIGHTING|DOWNLIGHT|WALL SCONCE/i;
+
+/** Junk pairs from table headers ("CATWALK → AV EQUIPMENT"). */
+export function plausibleDefinition(
+  code: string,
+  description: string,
+): boolean {
+  const letters = code.replace(/[^A-Z]/g, "");
+  if (!/\d/.test(code) && letters.length >= 5) {
+    // Long letter-only codes must read as an acronym of the description.
+    const first = description.trim()[0]?.toUpperCase();
+    if (first !== code[0]) return false;
+  }
+  if (/^\(?\d|^It is a violation|Beaver St|www\./i.test(description))
+    return false;
+  return true;
+}
+
+// ─── sheet index ───────────────────────────────────────────────────────────
+
+export function sheetIndex(sheets: SheetIssue[]): IndexRow[] {
+  const current = new Map(
+    sheets.filter((s) => !s.superseded).map((s) => [s.sheet, s]),
+  );
+  return sheets.map((s) => ({
+    sheet: s.sheet,
+    title: s.title,
+    building: s.building ?? null,
+    discipline: disciplineOf(s.sheet),
+    trade: tradeOfSheet(s.sheet)?.key ?? null,
+    issue: s.issue,
+    fileName: s.fileName,
+    page: s.page,
+    status: s.superseded ? "superseded" : s.hasText ? "current" : "current",
+    supersededBy: s.superseded ? (current.get(s.sheet)?.issue ?? null) : null,
+    revisionReason: s.revisionReason ?? null,
+  }));
+}
+
+export function unreadablePages(pages: PageRecord[]): UnreadablePage[] {
+  return pages
+    .filter(
+      (p) =>
+        (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+        !p.sheet &&
+        !p.hasText &&
+        !p.drawingList,
+    )
+    .sort((a, b) => a.fileName.localeCompare(b.fileName) || a.page - b.page)
+    .map((p) => ({
+      fileName: p.fileName,
+      page: p.page,
+      reason: `No text layer and no readable sheet number${p.visionError ? ` (picture reader: ${p.visionError})` : ""}. Contents not taken off.`,
+    }));
+}
+
+// ─── header ────────────────────────────────────────────────────────────────
+
+const MONTHS =
+  "January|February|March|April|May|June|July|August|September|October|November|December";
+
+export function bidDateOf(text: string | null): string | null {
+  if (!text) return null;
+  const m = new RegExp(
+    `(${MONTHS})\\s+(\\d{1,2})\\s*(?:st|nd|rd|th)?\\s*,?\\s*(\\d{4})(?:\\s*(?:at)?\\s*(\\d{1,2}:\\d{2}\\s*[AP]\\.?M\\.?))?`,
+    "i",
+  ).exec(text);
+  if (!m) return null;
+  return `${titleCase(m[1])} ${m[2]}, ${m[3]}${m[4] ? ` ${m[4].replace(/[\s.]+/g, "").toUpperCase()}` : ""}`;
+}
+
+function header(
+  lighting: LightingResult,
+  files: PackageFile[],
+  pages: PageRecord[],
+  current: SheetIssue[],
+  builtAt: string,
+): BidHeader {
+  const h = lighting.header;
+  const sources: Record<string, string> = {};
+  if (h.projectName && h.sources.projectName)
+    sources.projectName = h.sources.projectName;
+  const bidDate = bidDateOf(h.bidDate);
+  if (bidDate && h.sources.bidDate) sources.bidDate = h.sources.bidDate;
+  let client: string | null = null;
+  for (const s of current) {
+    if (!tradeOfSheet(s.sheet)) continue;
+    const p = pageOf(pages, s);
+    const hit = (p?.textItems ?? []).find((i) =>
+      /^[A-Z][A-Z .'&-]*\b(SCHOOL DISTRICT|UNIVERSITY|COLLEGE|BOARD OF EDUCATION)$/.test(
+        i[0].trim(),
+      ),
+    );
+    if (hit) {
+      client = titleCase(hit[0]);
+      sources.client = `${s.sheet} title block (${s.fileName} p.${s.page})`;
+      break;
+    }
+  }
+  const addenda = files
+    .filter((f) => f.kind === "addendum")
+    .sort((a, b) => (a.addendumNo ?? 0) - (b.addendumNo ?? 0));
+  const addendaReviewed = addenda.length
+    ? addenda
+        .map((f) =>
+          f.addendumNo === null
+            ? f.name
+            : `Addendum ${String(f.addendumNo).padStart(2, "0")}`,
+        )
+        .join(", ")
+    : null;
+  if (addendaReviewed)
+    sources.addendaReviewed = addenda.map((f) => f.name).join("; ");
+  return {
+    projectName: h.projectName,
+    client,
+    bidDate,
+    addendaReviewed,
+    preparedDate: builtAt.slice(0, 10),
+    sources,
+  };
+}
+
+// ─── specs ─────────────────────────────────────────────────────────────────
+
+export function specSections(pages: PageRecord[]): SpecSection[] {
+  const out = new Map<string, SpecSection>();
+  const ordered = [...pages].sort(
+    (a, b) =>
+      Number(a.fileKind === "addendum") - Number(b.fileKind === "addendum") ||
+      (a.addendumNo ?? 0) - (b.addendumNo ?? 0),
+  );
+  for (const p of ordered) {
+    const s = p.specSection;
+    if (!s || s.continued) continue;
+    // Later issues (addenda) replace the section reference.
+    out.set(s.number, {
+      number: s.number,
+      title: s.title,
+      fileName: p.fileName,
+      page: p.page,
+    });
+  }
+  return [...out.values()].sort((a, b) => a.number.localeCompare(b.number));
+}
+
+const CSI_RULES: { re: RegExp; sections: string[] }[] = [
+  {
+    re: /SMOKE|HEAT DETECTOR|PULL STATION|NOTIFICATION|FIRE ALARM|SPEAKER|DOOR HOLD|SMOKE DAMPER|FAN SHUT|MONITOR MODULE|FLOW SWITCH|TAMPER|PRESSURE SWITCH|GAS DETECTOR|CARBON MONOXIDE/i,
+    sections: ["2831", "2846"],
+  },
+  {
+    re: /CARD READER|DOOR CONTACT|REQUEST TO EXIT/i,
+    sections: ["2813", "2810"],
+  },
+  { re: /CAMERA|SURVEILLANCE/i, sections: ["2823", "2820"] },
+  { re: /WIRELESS|ACCESS POINT/i, sections: ["2711", "2715", "2703"] },
+  {
+    re: /DATA|NETWORK|PATCH|CAT ?6/i,
+    sections: ["2703", "2715", "2716", "2711"],
+  },
+  {
+    re: /SWITCH|SENSOR|RECEPTACLE|DIMMER|CORD REEL/i,
+    sections: ["262726"],
+  },
+  {
+    re: /JUNCTION BOX|HAND ?HOLE|FLOOR BOX|DOG HOUSE|BOX$/i,
+    sections: ["260540", "2605"],
+  },
+  { re: /HANGER|SUPPORT/i, sections: ["260529", "260190"] },
+  {
+    re: /LUMINAIRE|LIGHTING FIXTURE|FIXTURE TYPE/i,
+    sections: ["2650", "2651"],
+  },
+  {
+    re: /GENERATOR|METER|SHUNT|GROUND FAULT|PANEL ?BOARD/i,
+    sections: ["2624", "2632"],
+  },
+];
+
+export function csiFor(
+  trade: TradeDef,
+  description: string,
+  scope: ItemScope,
+  specs: SpecSection[],
+): { number: string; title: string; fromSpecs: boolean } {
+  const pool =
+    trade.key === "electrical"
+      ? specs.filter((x) => !/THEATRICAL/i.test(x.title))
+      : specs;
+  const find = (prefixes: string[]) => {
+    for (const p of prefixes) {
+      const s = pool.find((x) => x.number.startsWith(p));
+      if (s) return { number: s.number, title: s.title, fromSpecs: true };
+    }
+    return null;
+  };
+  if (trade.key === "electrical") {
+    if (scope !== "new") {
+      const demo = find(["260015", "260505", "2605"]);
+      if (demo && /DEMOLITION/i.test(demo.title)) return demo;
+    }
+    for (const r of CSI_RULES)
+      if (r.re.test(description)) {
+        const hit = find(r.sections);
+        if (hit) return hit;
+      }
+    return (
+      find(["260010", "260500"]) ?? { ...trade.defaultCsi, fromSpecs: false }
+    );
+  }
+  const byTrade: Record<Exclude<TradeKey, "electrical">, string[]> = {
+    av: /PROJECTION SCREEN/i.test(description) ? ["111320", "2741"] : ["2741"],
+    rigging: ["110610", "1161", "1166"],
+    theatrical: ["265000", "2656", "1161"],
+  };
+  return (
+    find(byTrade[trade.key as Exclude<TradeKey, "electrical">]) ?? {
+      ...trade.defaultCsi,
+      fromSpecs: false,
+    }
+  );
+}
+
+// ─── alternates & allowances ───────────────────────────────────────────────
+
+function specLines(pages: PageRecord[], prefix: string) {
+  return pages
+    .filter((p) => p.specSection?.number.startsWith(prefix) && p.textItems)
+    .sort((a, b) => a.fileName.localeCompare(b.fileName) || a.page - b.page)
+    .flatMap((p) =>
+      toLines(expandItems(p.textItems)).map((l) => ({
+        text: l
+          .map((i) => i.str)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim(),
+        src: `Spec ${p.specSection?.number}, ${p.fileName} p.${p.page}`,
+      })),
+    );
+}
+
+export function alternatesOf(pages: PageRecord[]): Alternate[] {
+  const lines = specLines(pages, "0123");
+  const out: Alternate[] = [];
+  lines.forEach((l, i) => {
+    const m =
+      /^(?:[A-Z]\.\s*)?(ADD|DEDUCT)?\s*Alternate\s+No\.?\s*(\d+)\s*[–—:-]\s*(.+)$/i.exec(
+        l.text,
+      );
+    if (!m) return;
+    let desc = m[3];
+    const next = lines[i + 1]?.text ?? "";
+    if (
+      next &&
+      !/^[A-Z]\.\s|^\d+\.\s|ALTERNATES 0123/.test(next) &&
+      desc.length < 120
+    )
+      desc = `${desc} ${next}`;
+    out.push({
+      label: `${m[1] ? titleCase(m[1]) : ""} Alternate No. ${m[2]}`.trim(),
+      kind: m[1]
+        ? m[1].toUpperCase() === "ADD"
+          ? "add"
+          : "deduct"
+        : "unknown",
+      description: desc.replace(/\s+/g, " ").trim(),
+      source: l.src,
+    });
+  });
+  return out;
+}
+
+export function allowancesOf(pages: PageRecord[]): (Alternate & {
+  amount: number | null;
+})[] {
+  const lines = specLines(pages, "0121");
+  const out: (Alternate & { amount: number | null })[] = [];
+  let current = "";
+  for (const l of lines) {
+    const head = /Allowance\s+No\.?\s*(\d+)\s*[,:]?\s*(.*)$/i.exec(l.text);
+    if (head)
+      current = `Allowance No. ${head[1]}: ${head[2]}`.replace(/:\s*$/, "");
+    const m =
+      /^(?:\d+\.\s*)?(Contract No\.[^$]+?)\s*\$\s*([\d,]+(?:\.\d\d)?)\s*$/i.exec(
+        l.text,
+      );
+    if (m && current)
+      out.push({
+        label: current.split(":")[0],
+        kind: "unknown",
+        description: `${current.replace(/^Allowance No\. \d+:\s*/, "")} — ${m[1].trim()}`,
+        source: l.src,
+        amount: Number(m[2].replace(/,/g, "")),
+      });
+  }
+  return out;
+}
+
+// ─── items per trade ───────────────────────────────────────────────────────
+
+type CodeInfo = {
+  code: string;
+  descriptions: string[];
+  /** Legend condition per description ("new", "existing", "demolish"). */
+  descConditions: string[];
+  defSheets: Set<string>;
+  /** Drawing series the definition applies to (E for E/ED, T for T/TD). */
+  families: Set<string>;
+};
+
+/** E and ED share the E legend; T and TD share the T legend. */
+export function familyOf(sheet: string): string {
+  const p = sheetPrefix(sheet);
+  // Legends are scoped to their building: AMS-E001 never defines CRES symbols.
+  const building =
+    /^([A-Z]{2,6})-(?=[A-Z]{1,3}-?(?:\d|SEC|SV|TEL))/.exec(sheet)?.[1] ?? "";
+  return `${building}:${/^[ET]D$/.test(p) ? p[0] : p}`;
+}
+
+const NOT_CODES_EXTRA = new Set(["GENERAL", "APRON", "CATWALK"]);
+const NOT_AN_ITEM =
+  /\bNOTE\b|SUBSCRIPT|INDICATES ZONE|INDIVIDUALLY|^SCHEDULE$|^LIGHTING FIXTURE$/i;
+
+function pickDescription(c: CodeInfo, scope: ItemScope): string {
+  const want =
+    scope === "remove" || scope === "relocate" || scope === "reinstall"
+      ? ["demolish", "existing"]
+      : scope === "remain"
+        ? ["existing"]
+        : ["new"];
+  for (const w of want) {
+    const i = c.descConditions.indexOf(w);
+    if (i >= 0) return c.descriptions[i];
+  }
+  const plain = c.descriptions.findIndex(
+    (_, i) => c.descConditions[i] === "new",
+  );
+  return c.descriptions[plain >= 0 ? plain : 0];
+}
+
+const cleanWhat = (d: string) =>
+  d
+    .replace(/\bBEING REMOVED\b/i, "")
+    .replace(/^EXISTING\s+/i, "")
+    .replace(/,\s*[A-Z]+-\d\s*=.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+type TradeRead = {
+  lines: BidLine[];
+  openItems: string[];
+  mismatches: string[];
+};
+
+function readTrade(
+  trade: TradeDef,
+  current: SheetIssue[],
+  pages: PageRecord[],
+  specs: SpecSection[],
+  exclude: Set<string>,
+  legendAbbrev: Record<string, string>,
+): TradeRead {
+  const openItems: string[] = [];
+  const mismatches: string[] = [];
+  const referenceOnly = new Set<string>();
+  const mine = current.filter((s) => tradeOfSheet(s.sheet)?.key === trade.key);
+  const itemsOf = (s: SheetIssue): TextItem[] =>
+    expandItems(pageOf(pages, s)?.textItems);
+
+  // 1) Legends and schedules.
+  const codes = new Map<string, CodeInfo>();
+  const addDef = (code: string, desc: string, sheet: string, cond: string) => {
+    if (exclude.has(code)) return;
+    const d = desc.replace(/\s+/g, " ").trim();
+    if (NOT_AN_ITEM.test(d) || /XXX/.test(code) || NOT_CODES_EXTRA.has(code))
+      return;
+    // AV/theatrical keys repeat 120 V devices "for reference only".
+    if (trade.key !== "electrical" && /120\s?VAC|RECEPTACLE FLUSH/i.test(d)) {
+      referenceOnly.add(`${code} (${d})`);
+      return;
+    }
+    let c = codes.get(code);
+    if (!c) {
+      c = {
+        code,
+        descriptions: [],
+        descConditions: [],
+        defSheets: new Set(),
+        families: new Set(),
+      };
+      codes.set(code, c);
+    }
+    if (!c.descriptions.some((x) => x.toUpperCase() === d.toUpperCase())) {
+      c.descriptions.push(d);
+      c.descConditions.push(cond);
+    }
+    c.defSheets.add(sheet);
+    c.families.add(familyOf(sheet));
+  };
+  const defSheets = mine.filter(
+    (s) =>
+      isTradeDefinitionSheet(s.title) &&
+      // Fixture and panel schedules belong to the lighting takeoff.
+      !(
+        trade.key === "electrical" &&
+        (s.kind === "fixture_schedule" || s.kind === "panel_schedule")
+      ),
+  );
+  const scheduleRows = new Map<string, Definition[]>();
+  for (const s of defSheets) {
+    const p = pageOf(pages, s);
+    if (!p) continue;
+    const defs = definitionsOn(itemsOf(s), {
+      allowRoomLike: trade.key === "rigging" || trade.key === "theatrical",
+    }).filter((d) => plausibleDefinition(d.code, d.description));
+    for (const d of defs) {
+      if (trade.key === "electrical" && LIGHTING_DEF.test(d.description))
+        continue;
+      addDef(d.code, d.description, s.sheet, "new");
+      if (/SCHEDULE/i.test(s.title ?? ""))
+        scheduleRows.set(d.code, [...(scheduleRows.get(d.code) ?? []), d]);
+    }
+    for (const v of p.legendSymbols ?? []) {
+      if (LIGHTING_DEF.test(v.description)) continue;
+      if (!/^\$?[A-Z]{1,4}\d{0,2}(?:-\d)?$/.test(v.tag)) continue;
+      addDef(v.tag, v.description, s.sheet, v.condition);
+      // Plans often print the base code ("WAP") for "WAP-1/2/3".
+      const base = v.tag.replace(/-\d$/, "");
+      if (base !== v.tag)
+        addDef(base, v.description.split(/,/)[0], s.sheet, v.condition);
+    }
+    if (p.legendError)
+      openItems.push(
+        `${trade.tab}: legend on ${s.sheet} could not be picture-read (${p.legendError}). Symbols on it were not identified.`,
+      );
+  }
+
+  // Numbered devices (schedule rows "103 | BP2E").
+  const deviceType = new Map<string, string>();
+  for (const s of defSheets)
+    for (const d of numberedDevicesOn(itemsOf(s), new Set(codes.keys())))
+      if (!deviceType.has(d.no)) deviceType.set(d.no, d.type);
+  const numberedTypes = new Set(deviceType.values());
+  const schedCount = new Map<string, number>();
+  for (const t of deviceType.values())
+    schedCount.set(t, (schedCount.get(t) ?? 0) + 1);
+
+  // 2) Plans.
+  const plans = mine.filter(
+    (s) => isPlanTitle(s.title) && !isEnlargedTitle(s.title),
+  );
+  for (const s of mine.filter((x) => isEnlargedTitle(x.title)))
+    openItems.push(
+      `${trade.tab}: ${s.sheet} "${s.title}" is an enlarged plan; not counted to avoid double counting the main plans. Confirm nothing appears only there.`,
+    );
+  const countableFor = (sheet: string, title: string | null) => {
+    const fam = familyOf(sheet);
+    const lightingOnly =
+      /LIGHTING PLAN/i.test(title ?? "") && !/POWER|SYSTEMS/i.test(title ?? "");
+    return new Set(
+      [...codes.values()]
+        .filter((c) => !numberedTypes.has(c.code) && c.families.has(fam))
+        // Lone letters on lighting plans are switch legs and grid marks.
+        .filter((c) => !(lightingOnly && /^[A-Z]$/.test(c.code)))
+        .map((c) => c.code),
+    );
+  };
+  const skippedLetters = new Set<string>();
+  type Key = string; // code|scope
+  const per = new Map<Key, Record<string, number | null>>();
+  const bump = (code: string, scope: ItemScope, sheet: string, n = 1) => {
+    const k = `${code}|${scope}`;
+    const r = per.get(k) ?? {};
+    r[sheet] = (r[sheet] ?? 0) + n;
+    per.set(k, r);
+  };
+  const seenNumbers = new Map<string, string>();
+  const repeatNumbers: string[] = [];
+  const remainOnRemoval = new Set<string>();
+  const relocateSkippedNew = new Map<string, number>();
+  for (const s of plans) {
+    const p = pageOf(pages, s);
+    if (!p) continue;
+    if (!p.hasText || !p.textItems) {
+      openItems.push(
+        `${trade.tab}: ${s.sheet} (${s.fileName} p.${s.page}) has no text layer; its items were not counted.`,
+      );
+      for (const k of per.keys()) per.get(k)![s.sheet] = null;
+      continue;
+    }
+    const items = itemsOf(s);
+    const removal = isRemovalSheet(s.sheet, s.title);
+    // Numbered devices: each number counted once, on the first plan it is on.
+    for (const no of drawnDeviceNumbers(
+      items,
+      new Set(deviceType.keys()),
+      p.excludedRegions,
+    )) {
+      if (seenNumbers.has(no)) {
+        repeatNumbers.push(`${no} (${seenNumbers.get(no)} and ${s.sheet})`);
+        continue;
+      }
+      seenNumbers.set(no, s.sheet);
+      bump(deviceType.get(no) as string, removal ? "remove" : "new", s.sheet);
+    }
+    const countable = countableFor(s.sheet, s.title);
+    for (const c of codes.values())
+      if (
+        /^[A-Z]$/.test(c.code) &&
+        c.families.has(familyOf(s.sheet)) &&
+        !countable.has(c.code)
+      )
+        skippedLetters.add(`${c.code} on ${s.sheet}`);
+    const { hits, loose } = drawnHits(
+      items,
+      countable,
+      p.excludedRegions,
+      exclude,
+    );
+    if (removal)
+      for (const m of loose)
+        bump(
+          m.code === "EXR" ? "?EXR" : "?ERL",
+          m.code === "EXR" ? "remain" : "relocate",
+          s.sheet,
+        );
+    for (const h of hits) {
+      const c = h.marker ? markerCondition(h.marker, legendAbbrev) : null;
+      let scope: ItemScope;
+      if (removal) {
+        scope =
+          c === "remain"
+            ? "remain"
+            : c === "relocate" || c === "reinstall"
+              ? "relocate"
+              : "remove";
+        if (scope === "remain") remainOnRemoval.add(h.code);
+      } else if (c === "remain") {
+        scope = "remain";
+      } else if (c === "relocate" || c === "reinstall") {
+        relocateSkippedNew.set(
+          h.code,
+          (relocateSkippedNew.get(h.code) ?? 0) + 1,
+        );
+        continue;
+      } else scope = "new";
+      bump(h.code, scope, s.sheet);
+    }
+  }
+  // Existing-to-remain shown on both removal and new plans: keep the removal count.
+  for (const [k, r] of per) {
+    const [code, scope] = k.split("|");
+    if (scope !== "remain" || !remainOnRemoval.has(code)) continue;
+    for (const sh of Object.keys(r))
+      if (!isRemovalSheet(sh, mine.find((x) => x.sheet === sh)?.title ?? null))
+        delete r[sh];
+  }
+  if (referenceOnly.size)
+    openItems.push(
+      `${trade.tab}: electrical devices in this trade's key are shown for reference only (by the electrical trade) and were not taken off here: ${[...referenceOnly].join("; ")}.`,
+    );
+  if (skippedLetters.size)
+    openItems.push(
+      `${trade.tab}: single-letter codes were not counted on lighting-only plans (they mark switch legs and grids there): ${[...skippedLetters].slice(0, 15).join(", ")}${skippedLetters.size > 15 ? " …" : ""}.`,
+    );
+  if (repeatNumbers.length)
+    openItems.push(
+      `${trade.tab}: device numbers shown on more than one sheet were counted once — ${repeatNumbers.slice(0, 12).join("; ")}${repeatNumbers.length > 12 ? " …" : ""}.`,
+    );
+  for (const [code, n] of relocateSkippedNew)
+    openItems.push(
+      `${trade.tab}: ${n} "${code}" with ERL on new-work plans not added again (relocations are counted on the removal plans).`,
+    );
+
+  // 3) Schedule-only items without tags (e.g. drapery schedule rows).
+  const tagless = new Map<string, { rows: number; sheet: string }>();
+  for (const s of defSheets) {
+    const items = itemsOf(s);
+    for (const it of items) {
+      const right = items.find(
+        (o) =>
+          o !== it &&
+          Math.abs(o.box.y - it.box.y) < it.box.h * 0.6 &&
+          o.box.x > it.box.x + it.box.w &&
+          o.box.x - (it.box.x + it.box.w) < 0.08 &&
+          /^\d+'\s*-\s*\d+"$/.test(o.str.trim()),
+      );
+      if (!right) continue;
+      const d = it.str.replace(/\s+/g, " ").trim();
+      if (!/[A-Z]{3}/.test(d) || /^\d/.test(d)) continue;
+      const t = tagless.get(d) ?? { rows: 0, sheet: s.sheet };
+      t.rows++;
+      tagless.set(d, t);
+    }
+  }
+
+  // 4) Lines.
+  const lines: BidLine[] = [];
+  const allCodes = [...codes.values()].sort((a, b) =>
+    a.code.localeCompare(b.code, "en", { numeric: true }),
+  );
+  for (const c of allCodes) {
+    const scopes = (
+      ["remove", "relocate", "new", "remain"] as ItemScope[]
+    ).filter((sc) => per.has(`${c.code}|${sc}`));
+    const sched = numberedTypes.has(c.code)
+      ? (schedCount.get(c.code) ?? 0)
+      : null;
+    if (!scopes.length) {
+      if (sched)
+        scopes.push("new"); // scheduled but not found drawn → blank quantity line
+      else {
+        const base = c.code.replace(/-\d$/, "");
+        if (
+          base !== c.code &&
+          [...per.keys()].some((k) => k.startsWith(`${base}|`))
+        )
+          continue; // counted under the printed base code
+        openItems.push(
+          `${trade.tab}: "${c.code}" (${c.descriptions[0]}) is defined on ${[...c.defSheets].join(", ")} but was not found as text on any plan. Not taken off — confirm it is not drawn.`,
+        );
+        continue;
+      }
+    }
+    for (const scope of scopes) {
+      const perSheet = per.get(`${c.code}|${scope}`) ?? {};
+      const drawn = Object.keys(perSheet).length ? sumPerSheet(perSheet) : null;
+      const main = titleCase(cleanWhat(pickDescription(c, scope)));
+      const desc = describe(scope, `${main} (${c.code})`);
+      const csi = csiFor(trade, `${c.descriptions.join(" ")}`, scope, specs);
+      const notes: string[] = [];
+      if (Object.keys(perSheet).length)
+        notes.push(`Per sheet: ${perSheetText(perSheet)}.`);
+      if (c.descriptions.length > 1)
+        notes.push(
+          `Legend gives ${c.descriptions.length} meanings for "${c.code}": ${c.descriptions.map(titleCase).join(" / ")}. The text count cannot tell them apart — split by eye.`,
+        );
+      if (/^\$?[A-Z]$/.test(c.code))
+        notes.push(
+          `Single-letter symbol "${c.code}" — the count may include grid or room letters. Verify on the drawings.`,
+        );
+      if (sched !== null && scope !== "remove") {
+        if (drawn === null && !Object.keys(perSheet).length)
+          notes.push(
+            `Schedule lists ${sched} (${[...c.defSheets].join(", ")}); none found as text on the plans. Quantity left blank — count from the drawings.`,
+          );
+        else if (drawn !== sched) {
+          notes.push(
+            `Schedule count ${sched} (${[...c.defSheets].join(", ")}) differs from drawn count ${drawn ?? "?"} (${Object.keys(perSheet).join(", ")}). Drawn count used.`,
+          );
+          mismatches.push(
+            `${trade.tab} – ${c.code} ${main}: schedule ${sched} (${[...c.defSheets].join(", ")}) vs drawn ${drawn ?? "?"} (${Object.keys(perSheet).join(", ")}).`,
+          );
+        } else
+          notes.push(
+            `Matches schedule count ${sched} (${[...c.defSheets].join(", ")}).`,
+          );
+      }
+      if (scope === "remain")
+        notes.push("Existing to remain — recorded, no work priced.");
+      if (scope === "relocate")
+        notes.push(
+          "Marked ERL (relocate: disconnect, remove, reinstall and reconnect) per the legend.",
+        );
+      lines.push({
+        id: `${trade.key}:${c.code}:${scope}`,
+        trade: trade.key,
+        csi: csi.number,
+        csiTitle: csi.title,
+        csiFromSpecs: csi.fromSpecs,
+        scope,
+        code: c.code,
+        description: desc,
+        unit: "EA",
+        perSheet,
+        qty: Object.keys(perSheet).length ? drawn : null,
+        dwg: Object.keys(perSheet).length
+          ? Object.keys(perSheet).sort(compareSheets).join(", ")
+          : [...c.defSheets].join(", "),
+        details: [
+          `${/SCHEDULE/i.test(defSheets.find((d) => c.defSheets.has(d.sheet))?.title ?? "") ? "Schedule" : "Legend"} ${[...c.defSheets].join(", ")}`,
+          csi.fromSpecs ? `Spec ${csi.number}` : "",
+        ]
+          .filter(Boolean)
+          .join("; "),
+        scheduleQty: sched,
+        scheduleSource: sched !== null ? [...c.defSheets].join(", ") : null,
+        materialRate: null,
+        laborHours: null,
+        rateSource: null,
+        notes,
+      });
+    }
+  }
+  for (const marker of ["?ERL", "?EXR"]) {
+    const scope: ItemScope = marker === "?EXR" ? "remain" : "relocate";
+    const perSheet = per.get(`${marker}|${scope}`);
+    if (!perSheet) continue;
+    const csi = csiFor(trade, "", scope, specs);
+    lines.push({
+      id: `${trade.key}:${marker}`,
+      trade: trade.key,
+      csi: csi.number,
+      csiTitle: csi.title,
+      csiFromSpecs: csi.fromSpecs,
+      scope,
+      code: marker.slice(1),
+      description: describe(
+        scope,
+        `Item Marked ${marker.slice(1)} – Symbol Not Identified From Text`,
+      ),
+      unit: "EA",
+      perSheet,
+      qty: sumPerSheet(perSheet),
+      dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
+      details: "Removal plans; legend ERL/EXR notes",
+      scheduleQty: null,
+      scheduleSource: null,
+      materialRate: null,
+      laborHours: null,
+      rateSource: null,
+      notes: [
+        `Per sheet: ${perSheetText(perSheet)}.`,
+        `${marker.slice(1)} markers with no readable device tag beside them (the symbol is a graphic). Identify each item on the drawing before pricing.`,
+      ],
+    });
+  }
+  for (const [d, t] of tagless) {
+    const csi = csiFor(trade, d, "new", specs);
+    lines.push({
+      id: `${trade.key}:sched:${d}`,
+      trade: trade.key,
+      csi: csi.number,
+      csiTitle: csi.title,
+      csiFromSpecs: csi.fromSpecs,
+      scope: "new",
+      code: null,
+      description: describe("new", titleCase(d)),
+      unit: "EA",
+      perSheet: { [t.sheet]: t.rows },
+      qty: t.rows,
+      dwg: t.sheet,
+      details: [
+        `Schedule ${t.sheet}`,
+        csi.fromSpecs ? `Spec ${csi.number}` : "",
+      ]
+        .filter(Boolean)
+        .join("; "),
+      scheduleQty: t.rows,
+      scheduleSource: t.sheet,
+      materialRate: null,
+      laborHours: null,
+      rateSource: null,
+      notes: [
+        `Per sheet: ${t.sheet} ${t.rows}. Count = schedule rows on ${t.sheet}; this item has no tag on the plans, so no separate drawn count was possible.`,
+      ],
+    });
+  }
+  return { lines, openItems, mismatches };
+}
+
+// ─── lighting (Electrical) ─────────────────────────────────────────────────
+
+function lightingLines(
+  lighting: LightingResult,
+  specs: SpecSection[],
+): { lines: BidLine[]; mismatches: string[] } {
+  const trade = TRADES[0];
+  const lines: BidLine[] = [];
+  const groupById = new Map(lighting.groups.map((g) => [g.id, g]));
+  const scopeOf: Record<string, ItemScope> = {
+    remove: "remove",
+    reinstall: "reinstall",
+    relocate: "relocate",
+    track_head_remove: "remove",
+    new: "new",
+  };
+  for (const l of lighting.lines) {
+    // ERL/EXR markers with no fixture tag are read per trade instead.
+    const gs = l.groupIds
+      .map((id) => groupById.get(id))
+      .filter((g) => !!g)
+      .filter((g) => !(g.tag === UNTAGGED && g.basis === "text"));
+    if (!gs.length && l.qty !== null) continue;
+    const perSheet: Record<string, number | null> = {};
+    for (const g of gs) {
+      const prev = perSheet[g.sheet];
+      perSheet[g.sheet] =
+        prev === null || g.qty === null ? null : (prev ?? 0) + g.qty;
+    }
+    const unread = /excludes unread sheet\(s\) ([A-Z0-9, .-]+)/.exec(
+      l.details,
+    )?.[1];
+    for (const sh of (unread ?? "")
+      .split(/,\s*/)
+      .map((x) => x.replace(/\.$/, ""))
+      .filter(Boolean))
+      if (!(sh in perSheet)) perSheet[sh] = null;
+    const scope = scopeOf[l.kind];
+    const csi = csiFor(trade, "LUMINAIRE", scope, specs);
+    const tag = l.key.startsWith("new:") ? l.key.slice(4) : null;
+    const what = l.description
+      .replace(
+        /^(Furnish And Install New|Remove And Reinstall Existing|Remove Existing|Relocate Existing)\s*/i,
+        "",
+      )
+      .replace(/\.$/, "");
+    const notes: string[] = [];
+    if (Object.keys(perSheet).length)
+      notes.push(`Per sheet: ${perSheetText(perSheet)}.`);
+    if (l.flag && !/^Supply priced by quotation\.?$/.test(l.flag))
+      notes.push(l.flag.replace("see Review", "see the per-sheet note"));
+    if (gs.some((g) => g.basis === "vision"))
+      notes.push(
+        "Some counts came from the picture reader (dashed or untagged fixtures) — check against the drawing.",
+      );
+    const qty = l.qty === null ? null : sumPerSheet(perSheet);
+    if (qty === null && l.qty === null)
+      notes.push(
+        'Quantity left blank: at least one sheet could not be counted (listed as "not read" above). Count by eye.',
+      );
+    lines.push({
+      id: `electrical:lighting:${l.key}`,
+      trade: "electrical",
+      csi: csi.number,
+      csiTitle: csi.title,
+      csiFromSpecs: csi.fromSpecs,
+      scope,
+      code: tag,
+      description: describe(scope, titleCase(what)),
+      unit: "EA",
+      perSheet,
+      qty,
+      dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
+      details: [
+        tag ? "Fixture schedule E002" : "Removal plans; legend E001",
+        csi.fromSpecs ? `Spec ${csi.number}` : "",
+      ]
+        .filter(Boolean)
+        .join("; "),
+      scheduleQty: null,
+      scheduleSource: null,
+      materialRate: null,
+      laborHours: null,
+      rateSource: null,
+      notes,
+    });
+  }
+  const mismatches = lighting.flags
+    .filter(
+      (f) =>
+        f.topic === "Schedule note quantity" || f.topic === "Panel schedule",
+    )
+    .map((f) => `Electrical – ${f.message}`);
+  for (const m of mismatches) {
+    const tag = /Type ([A-Z0-9-]+)/.exec(m)?.[1];
+    const line = lines.find((l) => l.code === tag && l.scope === "new");
+    if (line) line.notes.push(m.replace(/^Electrical – /, "Schedule check: "));
+  }
+  return { lines, mismatches };
+}
+
+// ─── entry point ───────────────────────────────────────────────────────────
+
+/**
+ * Quantities the sheets STATE: device quantity tables (E-SEC sheets) and
+ * "PROVIDE (n) …" notes on any electrical-family sheet, whatever its prefix.
+ * They are kept as stated observations (basis in the notes); a page that
+ * names exactly one alternate puts them in that alternate for review.
+ */
+export function statedLines(
+  current: SheetIssue[],
+  pages: PageRecord[],
+): { lines: BidLine[]; openItems: string[] } {
+  const lines: BidLine[] = [];
+  const openItems: string[] = [];
+  for (const s of current) {
+    if (sheetPrefix(s.sheet) !== "E") continue;
+    const p = pageOf(pages, s);
+    if (!p?.textItems?.length) continue;
+    const items = expandItems(p.textItems);
+    const text = items.map((i) => i.str).join(" ");
+    const alts = [
+      ...new Set(
+        [
+          ...text
+            .toUpperCase()
+            .matchAll(/\bALT(?:ERNATE)?\.?\s*(?:#\s*)?(EC-\d+|NO\.?\s*\d+)/g),
+        ].map((m) => m[1].replace(/NO\.?\s*/, "ALTERNATE NO.")),
+      ),
+    ];
+    const pageScope =
+      alts.length === 1 ? scopeOf(`ALT ${alts[0]}`) : { kind: "base" as const };
+    const ctx = {
+      sheetKey: s.sheet,
+      page: s.page,
+      view: s.title ?? "",
+      scope: pageScope,
+    };
+    const obs = [
+      ...quantityTableFromItems(items, ctx),
+      ...parseProvideNotes(text, { ...ctx, system: "electrical" }).filter(
+        (o) => o.quantity !== null && o.quantity > 1,
+      ),
+    ];
+    if (alts.length > 1 && obs.length)
+      openItems.push(
+        `${s.sheet}: stated quantities on a page naming several alternates (${alts.join(", ")}) were put in BASE — assign each to its view.`,
+      );
+    for (const o of obs) {
+      const scopeNote =
+        o.scope.kind === "alternate"
+          ? `ALT ${o.scope.id} — page-level scope (${s.sheet} names only this alternate); confirm the view`
+          : "";
+      lines.push({
+        id: o.id,
+        trade: "electrical",
+        csi: "",
+        csiTitle: "",
+        csiFromSpecs: false,
+        scope:
+          o.action === "remove"
+            ? "remove"
+            : o.action === "relocate"
+              ? "relocate"
+              : "new",
+        code: null,
+        description: titleCase(o.description),
+        unit: "EA",
+        perSheet: { [s.sheet]: o.quantity },
+        qty: o.quantity,
+        dwg: s.sheet,
+        details: scopeNote,
+        scheduleQty: null,
+        scheduleSource: null,
+        materialRate: null,
+        laborHours: null,
+        rateSource: null,
+        notes: [
+          `Stated quantity (${o.basis === "stated_table" ? "quantity table" : "note"}): ${o.source}`,
+        ],
+      });
+    }
+  }
+  return { lines, openItems };
+}
+
+export function buildBid(input: {
+  files: PackageFile[];
+  pages: PageRecord[];
+  lighting: LightingResult;
+}): BidResult {
+  const { files, pages, lighting } = input;
+  const builtAt = new Date().toISOString();
+  const current = lighting.sheets.filter((s) => !s.superseded);
+  const index = sheetIndex(lighting.sheets);
+  const unreadable = unreadablePages(pages);
+  const specs = specSections(pages);
+  const prefixesFound = [
+    ...new Set(current.map((s) => sheetPrefix(s.sheet)).filter(Boolean)),
+  ].sort();
+
+  const legendAbbrev: Record<string, string> = {};
+  for (const s of current.filter((x) => x.kind === "legend"))
+    Object.assign(legendAbbrev, pageOf(pages, s)?.abbreviations ?? {});
+
+  const fixtureTags = new Set(lighting.fixtureTypes.map((t) => t.tag));
+  const lines: BidLine[] = [];
+  const openItems: string[] = [];
+  const mismatches: string[] = [];
+  const light = lightingLines(lighting, specs);
+  lines.push(...light.lines);
+  mismatches.push(...light.mismatches);
+  for (const t of TRADES) {
+    const r = readTrade(
+      t,
+      current,
+      pages,
+      specs,
+      t.key === "electrical" ? fixtureTags : new Set(),
+      legendAbbrev,
+    );
+    lines.push(...r.lines);
+    openItems.push(...r.openItems);
+    mismatches.push(...r.mismatches);
+  }
+
+  const stated = statedLines(current, pages);
+  lines.push(...stated.lines);
+  openItems.push(...stated.openItems);
+
+  for (const t of TRADES)
+    if (!current.some((s) => t.prefixes.includes(sheetPrefix(s.sheet))))
+      openItems.push(
+        `${t.tab}: no ${t.prefixes.join("/")}-prefixed sheets were found. This does NOT show the scope is absent — ${t.tab} items can sit on E-series and security sheets; review those sheets' notes.`,
+      );
+  const notTaken = prefixesFound.filter((p) => ["TS", "FA"].includes(p));
+  for (const p of notTaken)
+    openItems.push(
+      `${p}-series sheets (${disciplineOf(`${p}1`)}) are in the set but are not one of the four trade tabs; not taken off.`,
+    );
+  for (const u of unreadable)
+    openItems.push(`Unreadable page: ${u.fileName} p.${u.page} — ${u.reason}`);
+  for (const f of lighting.flags.filter(
+    (x) => x.topic === "Unreadable sheet" || x.topic === "Untagged removals",
+  ))
+    openItems.push(`Electrical: ${f.sheet} — ${f.message}`);
+
+  return {
+    builtAt,
+    header: header(lighting, files, pages, current, builtAt),
+    prefixesFound,
+    index,
+    unreadable,
+    specSections: specs,
+    lines,
+    alternates: alternatesOf(pages),
+    allowances: allowancesOf(pages),
+    checks: [],
+    openItems,
+    mismatches,
+  };
+}

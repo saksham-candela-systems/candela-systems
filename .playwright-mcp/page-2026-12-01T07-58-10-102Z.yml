@@ -1,0 +1,54 @@
+- generic [active] [ref=f23e1]:
+  - generic [ref=f23e2]:
+    - generic [ref=f23e6]:
+      - list [ref=f23e8]:
+        - listitem [ref=f23e9]:
+          - button [ref=f23e10]
+      - generic [ref=f23e15]:
+        - generic [ref=f23e16]:
+          - generic: Navigation
+          - list [ref=f23e18]:
+            - listitem [ref=f23e19]:
+              - link "Projects" [ref=f23e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f23e31]:
+              - link "Drafts" [ref=f23e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f23e36]:
+              - link "Audits & Files" [ref=f23e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f23e42]:
+              - link "Approvals" [ref=f23e43] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f23e48]:
+              - link "Settings" [ref=f23e49] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f23e53]:
+              - link "Profile" [ref=f23e54] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f23e59]:
+          - generic: Tools
+          - list [ref=f23e61]:
+            - listitem [ref=f23e62]:
+              - link "Lumen AI" [ref=f23e63] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f23e71]:
+              - link "Background jobs" [ref=f23e72] [cursor=pointer]:
+                - /url: /jobs
+      - button "U" [ref=f23e79]
+    - main [ref=f23e82]:
+      - generic [ref=f23e83]:
+        - generic [ref=f23e84]:
+          - generic [ref=f23e85]:
+            - button "Toggle Sidebar" [ref=f23e86]
+            - separator [ref=f23e88]
+            - navigation "breadcrumb" [ref=f23e89]:
+              - list [ref=f23e90]:
+                - listitem [ref=f23e91]:
+                  - generic [ref=f23e92]: Candela Systems
+                - listitem [ref=f23e93]
+                - listitem [ref=f23e96]:
+                  - link "Quote" [disabled] [ref=f23e97]
+          - textbox "Search projects…" [ref=f23e99]
+        - main [ref=f23e100]
+  - region "Notifications alt+T"

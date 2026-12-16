@@ -1,0 +1,1 @@
+ALTER TABLE "line_items" ALTER COLUMN "labor_minutes_per_fixture" SET DATA TYPE numeric(12, 4);

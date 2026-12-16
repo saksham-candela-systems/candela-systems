@@ -1,0 +1,227 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - generic [ref=f1e6]:
+      - list [ref=f1e8]:
+        - listitem [ref=f1e9]:
+          - button [ref=f1e10]
+      - generic [ref=f1e15]:
+        - generic [ref=f1e16]:
+          - generic: Navigation
+          - list [ref=f1e18]:
+            - listitem [ref=f1e19]:
+              - link "Projects" [ref=f1e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f1e108]:
+              - link "Manager View" [ref=f1e109] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f1e31]:
+              - link "Drafts" [ref=f1e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f1e36]:
+              - link "Audits & Files" [ref=f1e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f1e42]:
+              - link "Approvals" [ref=f1e43] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f1e48]:
+              - link "Settings" [ref=f1e49] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f1e53]:
+              - link "Profile" [ref=f1e54] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f1e59]:
+          - generic: Tools
+          - list [ref=f1e61]:
+            - listitem [ref=f1e62]:
+              - link "Lumen AI" [ref=f1e63] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f1e71]:
+              - link "Background jobs" [ref=f1e72] [cursor=pointer]:
+                - /url: /jobs
+      - button "U" [ref=f1e79]
+    - main [ref=f1e82]:
+      - generic [ref=f1e83]:
+        - generic [ref=f1e84]:
+          - generic [ref=f1e85]:
+            - button "Toggle Sidebar" [ref=f1e86]
+            - separator [ref=f1e88]
+            - navigation "breadcrumb" [ref=f1e89]:
+              - list [ref=f1e90]:
+                - listitem [ref=f1e91]:
+                  - generic [ref=f1e92]: Candela Systems
+                - listitem [ref=f1e93]
+                - listitem [ref=f1e96]:
+                  - link "Page" [disabled] [ref=f1e97]
+          - textbox "Search projects…" [ref=f1e99]
+        - main [ref=f1e100]:
+          - generic [ref=f1e102]:
+            - generic [ref=f1e103]:
+              - link "Back to quote" [ref=f1e104] [cursor=pointer]:
+                - /url: /quote/3
+              - heading "Drawing Takeoff" [level=1] [ref=f1e105]
+              - button "All takeoffs" [ref=f1e106]
+            - generic [ref=f1e114]:
+              - generic [ref=f1e115]:
+                - generic [ref=f1e116]:
+                  - generic [ref=f1e117]:
+                    - text: Processing
+                    - generic [ref=f1e118]: Partially completed
+                  - generic [ref=f1e119]: 16 page(s) · 0 successful · 0 not applicable · 48 failed · 0 blocked · 0 pending (48 steps)
+                  - button "Retry failed & resume" [ref=f1e121]
+                - generic [ref=f1e122]:
+                  - progressbar [ref=f1e123]: x
+                  - generic [ref=f1e125]:
+                    - paragraph [ref=f1e126]: Drawing analysis AI settings
+                    - paragraph [ref=f1e127]:
+                      - text: "Sheet index:"
+                      - code [ref=f1e128]: claude-sonnet-5-5
+                      - text: · Default
+                    - paragraph [ref=f1e129]:
+                      - text: "Legends & schedules:"
+                      - code [ref=f1e130]: claude-sonnet-5-5
+                      - text: · Default
+                    - paragraph [ref=f1e131]:
+                      - text: "Plan counts:"
+                      - code [ref=f1e132]: claude-sonnet-5-5
+                      - text: · Default
+                    - button "Test AI connection" [ref=f1e134]
+                    - status [ref=f1e241]: All three stage models passed the access and PDF checks. You can resume the takeoff.
+                  - alert [ref=f1e135]:
+                    - generic [ref=f1e136]: 16 sheet(s) not fully read
+                    - generic [ref=f1e137]: Quantities from these sheets are missing or incomplete — they are not zero.
+                  - group [ref=f1e138]:
+                    - generic "Technical diagnostics and stage provenance" [ref=f1e139] [cursor=pointer]
+              - button "Show sheet inventory (16)" [ref=f1e140]
+              - generic [ref=f1e141]:
+                - generic [ref=f1e142]:
+                  - generic [ref=f1e143]:
+                    - generic [ref=f1e144]: Estimate
+                    - generic [ref=f1e145]: Analysis completed with no applicable estimate items. Rates are supplied estimating inputs.
+                    - generic [ref=f1e146]:
+                      - button "Export draft Excel" [ref=f1e147]
+                      - button "Apply to costing sheet" [disabled]
+                      - button "Revised drawings…" [ref=f1e148]
+                  - group [ref=f1e150]:
+                    - generic "Labour rate and markups" [ref=f1e151] [cursor=pointer]
+                - generic [ref=f1e152]:
+                  - generic [ref=f1e153]: Assumptions and review items (17)
+                  - generic [ref=f1e155]:
+                    - paragraph [ref=f1e156]:
+                      - generic [ref=f1e157]: blocker
+                      - text: "page 1 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e158]:
+                      - generic [ref=f1e159]: blocker
+                      - text: "page 2 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e160]:
+                      - generic [ref=f1e161]: blocker
+                      - text: "page 3 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e162]:
+                      - generic [ref=f1e163]: blocker
+                      - text: "page 4 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e164]:
+                      - generic [ref=f1e165]: blocker
+                      - text: "page 5 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e166]:
+                      - generic [ref=f1e167]: blocker
+                      - text: "page 6 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e168]:
+                      - generic [ref=f1e169]: blocker
+                      - text: "page 7 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e170]:
+                      - generic [ref=f1e171]: blocker
+                      - text: "page 8 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYjU6tLiK6fA5t7sTVw\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e172]:
+                      - generic [ref=f1e173]: blocker
+                      - text: "page 9 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e174]:
+                      - generic [ref=f1e175]: blocker
+                      - text: "page 10 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e176]:
+                      - generic [ref=f1e177]: blocker
+                      - text: "page 11 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e178]:
+                      - generic [ref=f1e179]: blocker
+                      - text: "page 12 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e180]:
+                      - generic [ref=f1e181]: blocker
+                      - text: "page 13 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e182]:
+                      - generic [ref=f1e183]: blocker
+                      - text: "page 14 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e184]:
+                      - generic [ref=f1e185]: blocker
+                      - text: "page 15 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e186]:
+                      - generic [ref=f1e187]: blocker
+                      - text: "page 16 was not read: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-sonnet-4-5 was not found. It was retired on 2026-11-30. See https://platform.claude.com/docs/en/about-claude/model-deprecations\"},\"request_id\":\"req_011ChaYnszuNRBSJTiLyQDxW\"}. Retry it from the sheet list."
+                    - paragraph [ref=f1e188]:
+                      - generic [ref=f1e189]: review
+                      - text: No legend or schedule was found in the selected drawings, so symbols could not be mapped to products.
+                - generic [ref=f1e190]:
+                  - generic [ref=f1e191]:
+                    - generic [ref=f1e192]:
+                      - generic [ref=f1e193]: Proposed rows
+                      - button "Add row" [ref=f1e195]
+                    - generic [ref=f1e196]:
+                      - combobox [ref=f1e198]:
+                        - option "All scopes" [selected]
+                        - option "Electrical"
+                        - option "FA"
+                        - option "Communications"
+                      - combobox [ref=f1e200]:
+                        - option "All floors" [selected]
+                      - combobox [ref=f1e202]:
+                        - option "Any review status" [selected]
+                        - option "proposed"
+                        - option "accepted"
+                        - option "edited"
+                        - option "rejected"
+                      - group [ref=f1e203]:
+                        - switch "Missing rate" [ref=f1e204]
+                        - checkbox [ref=f1e205]
+                        - generic [ref=f1e206]: Missing rate
+                      - group [ref=f1e207]:
+                        - switch "Uncertain quantity" [ref=f1e208]
+                        - checkbox [ref=f1e209]
+                        - generic [ref=f1e210]: Uncertain quantity
+                    - table [ref=f1e213]:
+                      - rowgroup [ref=f1e214]:
+                        - row [ref=f1e215]:
+                          - columnheader [ref=f1e216]
+                          - columnheader "Scope" [ref=f1e217]
+                          - columnheader "Description" [ref=f1e218]
+                          - columnheader "Qty" [ref=f1e219]
+                          - columnheader "Unit" [ref=f1e220]
+                          - columnheader "$/unit" [ref=f1e221]
+                          - columnheader "Hrs/unit" [ref=f1e222]
+                          - columnheader "Material" [ref=f1e223]
+                          - columnheader "Status" [ref=f1e224]
+                      - rowgroup [ref=f1e225]:
+                        - row [ref=f1e226]:
+                          - cell "No rows were produced. Check the sheet list for unread sheets." [ref=f1e227]
+                  - generic [ref=f1e228]:
+                    - generic [ref=f1e230]:
+                      - generic [ref=f1e231]: Drawing
+                      - generic [ref=f1e232]: Select a row or a sheet to open it.
+                      - combobox [ref=f1e235]:
+                        - option "Go to sheet…" [selected]
+                        - option "— (p1)"
+                        - option "— (p2)"
+                        - option "— (p3)"
+                        - option "— (p4)"
+                        - option "— (p5)"
+                        - option "— (p6)"
+                        - option "— (p7)"
+                        - option "— (p8)"
+                        - option "— (p9)"
+                        - option "— (p10)"
+                        - option "— (p11)"
+                        - option "— (p12)"
+                        - option "— (p13)"
+                        - option "— (p14)"
+                        - option "— (p15)"
+                        - option "— (p16)"
+                    - generic [ref=f1e236]:
+                      - generic [ref=f1e237]: Row details
+                      - paragraph [ref=f1e240]: Select a row to see where it comes from and to correct it.
+  - region "Notifications alt+T"

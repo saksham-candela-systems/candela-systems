@@ -1,0 +1,60 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Approvals" [ref=e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e57]:
+              - link "Settings" [ref=e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e62]:
+              - link "Profile" [ref=e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e68]:
+          - generic: Tools
+          - list [ref=e70]:
+            - listitem [ref=e71]:
+              - link "Lumen AI" [ref=e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e80]:
+              - link "Background jobs" [ref=e81] [cursor=pointer]:
+                - /url: /jobs
+      - button "U" [ref=e88]
+    - main [ref=e91]:
+      - generic [ref=e92]:
+        - generic [ref=e93]:
+          - generic [ref=e94]:
+            - button "Toggle Sidebar" [ref=e95]
+            - separator [ref=e97]
+            - navigation "breadcrumb" [ref=e98]:
+              - list [ref=e99]:
+                - listitem [ref=e100]:
+                  - generic [ref=e101]: Candela Systems
+                - listitem [ref=e102]
+                - listitem [ref=e105]:
+                  - link "Equipment & Material Prices" [disabled] [ref=e106]
+          - textbox "Search projects…" [ref=e108]
+        - main [ref=e109]
+  - region "Notifications alt+T"

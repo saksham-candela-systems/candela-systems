@@ -1,0 +1,377 @@
+@import "tailwindcss";
+@source "../../../base/src";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/manrope";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+    /* Backgrounds */
+    --background: oklch(0.982 0.003 72);
+    --foreground: oklch(0.14 0.016 55);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.14 0.016 55);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.14 0.016 55);
+
+    /* Amber/gold primary */
+    --primary: oklch(0.54 0.165 72);
+    --primary-foreground: oklch(0.99 0.005 72);
+
+    /* Neutral surfaces */
+    --secondary: oklch(0.955 0.008 72);
+    --secondary-foreground: oklch(0.22 0.018 55);
+    --muted: oklch(0.955 0.005 72);
+    --muted-foreground: oklch(0.50 0.012 72);
+    --accent: oklch(0.947 0.014 72);
+    --accent-foreground: oklch(0.20 0.018 55);
+
+    /* Semantic */
+    --destructive: oklch(0.55 0.20 25);
+    --border: oklch(0.906 0.010 72);
+    --input: oklch(0.906 0.010 72);
+    --ring: oklch(0.54 0.165 72);
+
+    /* Charts */
+    --chart-1: oklch(0.54 0.165 72);
+    --chart-2: oklch(0.60 0.14 150);
+    --chart-3: oklch(0.58 0.16 240);
+    --chart-4: oklch(0.55 0.18 310);
+    --chart-5: oklch(0.60 0.15 25);
+
+    /* ── Status palette ───────────────────────────────────────────────────
+       Health, and ONLY health: "this is fine", "this wants a look", "this is
+       costing money", "this is already lost". Four steps rather than three so
+       "ageing" and "expired" are not the same colour.
+
+       Never use these for a category. A workflow stage is not a health state,
+       and a page where amber means both "expiring" and "in progress" has
+       taught the reader nothing. Categories use --cat-* below.
+
+       Always paired with an icon and a word — see `StatTile`. Colour is the
+       second signal, never the only one.
+    */
+    --status-good: oklch(0.52 0.13 152);
+    --status-good-bg: oklch(0.955 0.035 152);
+    --status-good-border: oklch(0.86 0.06 152);
+    --status-warning: oklch(0.55 0.13 75);
+    --status-warning-bg: oklch(0.962 0.045 80);
+    --status-warning-border: oklch(0.87 0.08 80);
+    --status-serious: oklch(0.55 0.15 45);
+    --status-serious-bg: oklch(0.958 0.045 50);
+    --status-serious-border: oklch(0.86 0.085 50);
+    --status-critical: oklch(0.52 0.19 25);
+    --status-critical-bg: oklch(0.955 0.035 25);
+    --status-critical-border: oklch(0.86 0.07 25);
+
+    /* ── Categorical ramp ─────────────────────────────────────────────────
+       Series colour for things that differ in KIND, not in rank: a project
+       status, an audit-log source, an estimator.
+
+       The order is fixed and is bound to the entity, not to its position in
+       the data — `CATEGORICAL_ORDER` in `@/lib/managerReport` maps a status
+       to a slot. Filtering an estimator out of the chart must not repaint
+       the ones that remain, and it cannot if the colour follows the name.
+
+       Six, because the largest fixed set on the page is five project
+       statuses and the spare absorbs one more without a re-ramp.
+    */
+    --cat-1: oklch(0.55 0.14 255);
+    --cat-2: oklch(0.58 0.13 195);
+    --cat-3: oklch(0.56 0.14 152);
+    --cat-4: oklch(0.58 0.15 85);
+    --cat-5: oklch(0.55 0.16 320);
+    --cat-6: oklch(0.56 0.15 15);
+
+    --radius: 0.5rem;
+
+    /* Sidebar — very slightly warmer than page bg */
+    --sidebar: oklch(0.978 0.007 70);
+    --sidebar-foreground: oklch(0.14 0.016 55);
+    --sidebar-primary: oklch(0.54 0.165 72);
+    --sidebar-primary-foreground: oklch(0.99 0.005 72);
+    --sidebar-accent: oklch(0.944 0.016 72);
+    --sidebar-accent-foreground: oklch(0.20 0.018 55);
+    --sidebar-border: oklch(0.908 0.012 70);
+    --sidebar-ring: oklch(0.54 0.165 72);
+}
+
+.dark {
+    --background: oklch(0.13 0.012 55);
+    --foreground: oklch(0.93 0.005 72);
+    --card: oklch(0.17 0.012 55);
+    --card-foreground: oklch(0.93 0.005 72);
+    --popover: oklch(0.17 0.012 55);
+    --popover-foreground: oklch(0.93 0.005 72);
+    --primary: oklch(0.68 0.17 72);
+    --primary-foreground: oklch(0.12 0.01 55);
+    --secondary: oklch(0.22 0.012 55);
+    --secondary-foreground: oklch(0.93 0.005 72);
+    --muted: oklch(0.22 0.012 55);
+    --muted-foreground: oklch(0.60 0.01 72);
+    --accent: oklch(0.25 0.015 55);
+    --accent-foreground: oklch(0.93 0.005 72);
+    --destructive: oklch(0.65 0.20 25);
+    --border: oklch(0.25 0.012 55);
+    --input: oklch(0.25 0.012 55);
+    --ring: oklch(0.68 0.17 72);
+    --chart-1: oklch(0.68 0.17 72);
+    --chart-2: oklch(0.65 0.14 150);
+    --chart-3: oklch(0.62 0.16 240);
+    --chart-4: oklch(0.60 0.18 310);
+    --chart-5: oklch(0.65 0.15 25);
+
+    /* Status and categorical, chosen for a dark surface rather than inverted.
+       Same hues; lightness raised past the background and chroma eased, so a
+       fill reads as a fill and text on a tinted panel still passes. An
+       automatic inversion would put a near-black "good" on a dark card. */
+    --status-good: oklch(0.76 0.14 152);
+    --status-good-bg: oklch(0.26 0.05 152);
+    --status-good-border: oklch(0.38 0.07 152);
+    --status-warning: oklch(0.80 0.14 80);
+    --status-warning-bg: oklch(0.27 0.05 80);
+    --status-warning-border: oklch(0.40 0.07 80);
+    --status-serious: oklch(0.76 0.15 50);
+    --status-serious-bg: oklch(0.27 0.06 50);
+    --status-serious-border: oklch(0.40 0.09 50);
+    --status-critical: oklch(0.72 0.18 25);
+    --status-critical-bg: oklch(0.27 0.06 25);
+    --status-critical-border: oklch(0.40 0.09 25);
+
+    --cat-1: oklch(0.70 0.14 255);
+    --cat-2: oklch(0.73 0.12 195);
+    --cat-3: oklch(0.73 0.13 152);
+    --cat-4: oklch(0.76 0.14 85);
+    --cat-5: oklch(0.70 0.15 320);
+    --cat-6: oklch(0.70 0.15 15);
+
+    --sidebar: oklch(0.15 0.012 55);
+    --sidebar-foreground: oklch(0.93 0.005 72);
+    --sidebar-primary: oklch(0.68 0.17 72);
+    --sidebar-primary-foreground: oklch(0.12 0.01 55);
+    --sidebar-accent: oklch(0.22 0.015 55);
+    --sidebar-accent-foreground: oklch(0.93 0.005 72);
+    --sidebar-border: oklch(0.25 0.012 55);
+    --sidebar-ring: oklch(0.68 0.17 72);
+}
+
+@theme inline {
+    --font-sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+    --font-mono: ui-monospace, 'Fira Code', monospace;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-status-good: var(--status-good);
+    --color-status-good-bg: var(--status-good-bg);
+    --color-status-good-border: var(--status-good-border);
+    --color-status-warning: var(--status-warning);
+    --color-status-warning-bg: var(--status-warning-bg);
+    --color-status-warning-border: var(--status-warning-border);
+    --color-status-serious: var(--status-serious);
+    --color-status-serious-bg: var(--status-serious-bg);
+    --color-status-serious-border: var(--status-serious-border);
+    --color-status-critical: var(--status-critical);
+    --color-status-critical-bg: var(--status-critical-bg);
+    --color-status-critical-border: var(--status-critical-border);
+    --color-cat-1: var(--cat-1);
+    --color-cat-2: var(--cat-2);
+    --color-cat-3: var(--cat-3);
+    --color-cat-4: var(--cat-4);
+    --color-cat-5: var(--cat-5);
+    --color-cat-6: var(--cat-6);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --radius-2xl: calc(var(--radius) + 8px);
+    --radius-3xl: calc(var(--radius) + 12px);
+    --radius-4xl: calc(var(--radius) + 16px);
+}
+
+/* prompt-kit Loader keyframes (typing variant) */
+@keyframes typing {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply font-sans bg-background text-foreground antialiased;
+  }
+  html {
+    @apply font-sans scroll-smooth;
+  }
+}
+
+/* ─── Global UI motion & micro-interactions ───────────────────────────────── */
+
+/* Page content fade-in — applied to every protected route's root div */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.page-enter {
+  animation: page-enter 0.22s ease-out both;
+}
+
+/* Staggered child entrance — for cards, rows, list items */
+@keyframes item-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.item-enter {
+  animation: item-enter 0.18s ease-out both;
+}
+/* Apply stagger via CSS custom property */
+.item-enter-stagger > * {
+  animation: item-enter 0.18s ease-out both;
+}
+.item-enter-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.item-enter-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.item-enter-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.item-enter-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.item-enter-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.item-enter-stagger > *:nth-child(6) { animation-delay: 200ms; }
+
+/* Skeleton pulse — richer than the default */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 25%,
+    hsl(var(--muted) / 0.5) 50%,
+    hsl(var(--muted)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+/* Smooth fade for status/opacity transitions */
+.transition-opacity-smooth {
+  transition: opacity 0.25s ease;
+}
+
+/* Toast enter animation (sonner overrides) */
+[data-sonner-toaster] [data-styled="true"] {
+  animation: item-enter 0.2s ease-out both;
+}
+
+/* Dialog / sheet overlay fade */
+[data-radix-dialog-overlay],
+[data-radix-alert-dialog-overlay] {
+  animation: page-enter 0.15s ease-out both;
+}
+
+/* ─── Print ──────────────────────────────────────────────────────────────────
+   Used when the estimator hits "Download PDF" / Ctrl+P on a quote page.
+   Goal: render the quote document on a clean white page with no app chrome.
+──────────────────────────────────────────────────────────────────────────── */
+@media print {
+  @page {
+    margin: 0.6in 0.5in;
+    size: letter portrait;
+  }
+
+  html,
+  body {
+    background: white !important;
+    color: #000 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Remove fixed-height scroll container so the whole document renders */
+  .max-h-screen,
+  main {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Sidebar inset — remove the left-margin that holds room for the sidebar */
+  [data-slot="sidebar-inset"] {
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Hide app chrome */
+  [data-slot="sidebar"],
+  header,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Quote document container — remove max-width, let it fill the page */
+  .print-doc-container {
+    max-width: none !important;
+  }
+
+  /* Quote document card — remove card chrome */
+  .print-doc-card {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  /* Avoid breaking sections across pages */
+  .print-no-break {
+    break-inside: avoid;
+  }
+
+  /* Summary-only print mode: hide full doc, show summary cover */
+  body.summary-print-mode .full-doc-only {
+    display: none !important;
+  }
+  body.summary-print-mode .summary-doc-only {
+    display: block !important;
+  }
+}
+
+/* Summary doc is always hidden on screen; JS adds body class to reveal it on print */
+.summary-doc-only {
+  display: none;
+}

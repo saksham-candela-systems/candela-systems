@@ -1,0 +1,313 @@
+- generic [ref=f9e1]:
+  - generic [ref=f9e2]:
+    - generic [ref=f9e6]:
+      - list [ref=f9e8]:
+        - listitem [ref=f9e9]:
+          - button [ref=f9e10]
+      - generic [ref=f9e15]:
+        - generic [ref=f9e16]:
+          - generic: Navigation
+          - list [ref=f9e18]:
+            - listitem [ref=f9e19]:
+              - link [ref=f9e419] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f9e31]:
+              - link [ref=f9e420] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f9e37]:
+              - link [ref=f9e421] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f9e42]:
+              - link [ref=f9e422] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f9e48]:
+              - link [ref=f9e423] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f9e54]:
+              - link [ref=f9e424] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f9e59]:
+              - link [ref=f9e425] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f9e65]:
+          - generic: Tools
+          - list [ref=f9e67]:
+            - listitem [ref=f9e68]:
+              - link [ref=f9e426] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f9e77]:
+              - link [ref=f9e427] [cursor=pointer]:
+                - /url: /jobs
+      - button [ref=f9e428]:
+        - generic [ref=f9e86]: U
+    - main [ref=f9e88]:
+      - generic [ref=f9e89]:
+        - generic [ref=f9e90]:
+          - generic [ref=f9e91]:
+            - button [ref=f9e429]:
+              - generic [ref=f9e93]: Toggle Sidebar
+            - separator [ref=f9e94]
+            - navigation [ref=f9e430]:
+              - list [ref=f9e96]:
+                - listitem [ref=f9e97]:
+                  - generic [ref=f9e98]: Candela Systems
+                - listitem [ref=f9e99]
+                - listitem [ref=f9e102]:
+                  - link [disabled] [ref=f9e431]: Quote
+          - textbox [ref=f9e432]:
+            - /placeholder: Search projects…
+        - main [ref=f9e106]:
+          - generic [ref=f9e107]:
+            - generic [ref=f9e108]:
+              - generic [ref=f9e110]:
+                - button [ref=f9e433]
+                - generic [ref=f9e115]:
+                  - generic [ref=f9e116]:
+                    - paragraph [ref=f9e117]: prjt_name
+                    - paragraph [ref=f9e118]: Q-00003
+                  - generic [ref=f9e119]: Draft
+                - generic [ref=f9e120]:
+                  - button [ref=f9e434]: Download
+                  - button [ref=f9e435]: Send
+                  - button [ref=f9e436]: Edit Form
+                  - button [ref=f9e437]: Drawing history
+                  - button [ref=f9e438]: Edit
+                  - button [ref=f9e439]
+              - generic [ref=f9e129]:
+                - generic [ref=f9e130]:
+                  - generic [ref=f9e132]:
+                    - generic [ref=f9e134]:
+                      - generic [ref=f9e135]: Candela Systems
+                      - paragraph [ref=f9e140]: 4555 N. Elston Avenue
+                      - paragraph [ref=f9e141]: Chicago, IL 60630
+                      - paragraph [ref=f9e142]: (773) 794-1150
+                      - paragraph [ref=f9e143]: shubhamc_x+candelasystems@aisquared.ai
+                      - paragraph [ref=f9e144]: www.candelasystems.com
+                    - generic [ref=f9e146]:
+                      - paragraph [ref=f9e147]: QUOTE
+                      - paragraph [ref=f9e148]: "# Q-00003"
+                      - paragraph [ref=f9e149]: "Date: December 1, 2026"
+                      - generic [ref=f9e150]:
+                        - generic [ref=f9e151]: "Valid until:"
+                        - generic [ref=f9e152]: March 1, 2027
+                      - generic [ref=f9e153]:
+                        - generic [ref=f9e154]: "Estimator:"
+                        - generic [ref=f9e155]: Shubham Chaudhary
+                      - generic [ref=f9e156]: Turnkey
+                  - separator [ref=f9e162]
+                  - generic [ref=f9e163]:
+                    - heading [level=2] [ref=f9e440]: Project Information
+                    - generic [ref=f9e167]:
+                      - generic [ref=f9e171]:
+                        - paragraph [ref=f9e172]: Customer
+                        - text: cust_name
+                      - generic [ref=f9e177]:
+                        - paragraph [ref=f9e178]: Contact
+                        - text: contact
+                      - generic [ref=f9e183]:
+                        - paragraph [ref=f9e184]: Email
+                        - text: contact_email
+                      - generic [ref=f9e189]:
+                        - paragraph [ref=f9e190]: Site
+                        - paragraph [ref=f9e191]: str_add, Chicago, IL
+                      - generic [ref=f9e192]:
+                        - paragraph [ref=f9e193]: Building type
+                        - text: office
+                      - generic [ref=f9e194]:
+                        - paragraph [ref=f9e195]: Utility
+                        - text: edTech
+                      - generic [ref=f9e196]:
+                        - paragraph [ref=f9e197]: Scope
+                        - text: dasf
+                  - generic [ref=f9e198]:
+                    - heading [level=2] [ref=f9e441]: Scope of Work
+                    - paragraph [ref=f9e203]: Candela Systems proposes to furnish and install high-efficiency LED lighting at prjt_name. The scope of this contract includes removal and responsible recycling of all existing fluorescent and HID fixtures, supply and installation of premium LED products as specified in the Fixture Schedule below, and verification of proper operation upon completion. All electrical work will be performed by Illinois-licensed electricians in accordance with NFPA 70 (NEC 2023) and local jurisdiction requirements.
+                    - generic [ref=f9e204]:
+                      - generic [ref=f9e205]:
+                        - paragraph [ref=f9e206]:
+                          - text: Fixture count
+                          - button [ref=f9e442]
+                        - paragraph [ref=f9e211]: "0"
+                      - generic [ref=f9e212]:
+                        - paragraph [ref=f9e213]:
+                          - text: Load reduction
+                          - button [ref=f9e443]
+                        - paragraph [ref=f9e218]: 0.00 kW
+                      - generic [ref=f9e219]:
+                        - paragraph [ref=f9e220]:
+                          - text: Project model
+                          - button [ref=f9e444]
+                        - paragraph [ref=f9e225]: Turnkey
+                  - generic [ref=f9e226]:
+                    - heading [level=2] [ref=f9e445]: Fixture Schedule & Cost Breakdown
+                    - paragraph [ref=f9e230]: No fixture rows.
+                    - paragraph [ref=f9e231]: Equipment & Special Items
+                    - table [ref=f9e233]:
+                      - rowgroup [ref=f9e234]:
+                        - row [ref=f9e446]:
+                          - columnheader [ref=f9e447]: Description
+                          - columnheader [ref=f9e448]: Qty
+                          - columnheader [ref=f9e449]: Unit Price
+                          - columnheader [ref=f9e450]: Line Total
+                      - rowgroup [ref=f9e240]:
+                        - row [ref=f9e451]:
+                          - cell [ref=f9e452]: Equipment Budget
+                          - cell [ref=f9e453]: "1"
+                          - cell [ref=f9e454]:
+                            - generic [ref=f9e245]: $77777.00
+                          - cell [ref=f9e455]: $77,777.00
+                        - row [ref=f9e456]:
+                          - cell [ref=f9e457]: Dumpster Budget
+                          - cell [ref=f9e458]: "1"
+                          - cell [ref=f9e459]:
+                            - generic [ref=f9e251]: $7688.00
+                          - cell [ref=f9e460]: $7,688.00
+                        - row [ref=f9e461]:
+                          - cell [ref=f9e462]: Sample Budget
+                          - cell [ref=f9e463]: "1"
+                          - cell [ref=f9e464]:
+                            - generic [ref=f9e257]: $8788.00
+                          - cell [ref=f9e465]: $8,788.00
+                        - row [ref=f9e466]:
+                          - cell [ref=f9e467]: Misc. Costs
+                          - cell [ref=f9e468]: "1"
+                          - cell [ref=f9e469]:
+                            - generic [ref=f9e263]: $9898.00
+                          - cell [ref=f9e470]: $9,898.00
+                  - generic [ref=f9e265]:
+                    - heading [level=2] [ref=f9e471]: Totals
+                    - generic [ref=f9e269]:
+                      - separator [ref=f9e270]
+                      - generic [ref=f9e271]:
+                        - generic [ref=f9e273]:
+                          - text: Subtotal
+                          - button [ref=f9e472]
+                        - generic [ref=f9e278]: $104,151.00
+                      - separator [ref=f9e279]
+                      - generic [ref=f9e280]:
+                        - generic [ref=f9e282]:
+                          - text: Net Project Investment
+                          - button [ref=f9e473]
+                        - generic [ref=f9e287]: $104,151.00
+                      - generic [ref=f9e288]:
+                        - generic [ref=f9e289]:
+                          - generic [ref=f9e290]:
+                            - text: Deposit
+                            - button [ref=f9e474]
+                          - paragraph [ref=f9e295]: 30% of Net Project Investment
+                        - generic [ref=f9e296]: $31,245.30
+                  - generic [ref=f9e297]:
+                    - heading [level=2] [ref=f9e475]: Terms & Conditions
+                    - list [ref=f9e301]:
+                      - listitem [ref=f9e302]:
+                        - generic [ref=f9e303]: "1."
+                        - paragraph [ref=f9e305]:
+                          - paragraph [ref=f9e307]: This quote is valid for 90 days from the date of issue. Prices are subject to change after expiration. ComEd incentive amounts are estimates and subject to final program approval.
+                      - listitem [ref=f9e308]:
+                        - generic [ref=f9e309]: "2."
+                        - paragraph [ref=f9e311]:
+                          - paragraph [ref=f9e313]: A deposit is required upon contract signing. Balance is due within 30 days of project completion.
+                      - listitem [ref=f9e314]:
+                        - generic [ref=f9e315]: "3."
+                        - paragraph [ref=f9e317]:
+                          - paragraph [ref=f9e319]: Any changes to the scope of work must be agreed upon in writing prior to commencement. Change orders will be priced at current labor and material rates.
+                      - listitem [ref=f9e320]:
+                        - generic [ref=f9e321]: "4."
+                        - paragraph [ref=f9e323]:
+                          - paragraph [ref=f9e325]: Candela Systems carries General Liability ($2M per occurrence), Workers' Compensation, and Auto Liability insurance. Certificates available upon request.
+                      - listitem [ref=f9e326]:
+                        - generic [ref=f9e327]: "5."
+                        - paragraph [ref=f9e329]:
+                          - paragraph [ref=f9e331]: "Warranty: All LED products carry the manufacturer's warranty (typically 5 years). Installation labor is warranted for 1 year from the date of completion."
+                  - generic [ref=f9e332]:
+                    - heading [level=2] [ref=f9e476]: Internal Notes
+                    - generic [ref=f9e336]:
+                      - generic [ref=f9e337]:
+                        - generic [ref=f9e338]:
+                          - paragraph [ref=f9e339]:
+                            - text: Material margin
+                            - button [ref=f9e477]
+                          - paragraph [ref=f9e344]: $0.00
+                        - separator [ref=f9e345]
+                        - generic [ref=f9e346]:
+                          - paragraph [ref=f9e347]:
+                            - text: Material markup %
+                            - button [ref=f9e478]
+                          - paragraph [ref=f9e352]: —
+                      - paragraph [ref=f9e354]:
+                        - paragraph [ref=f9e356]: No internal notes.
+                  - generic [ref=f9e357]:
+                    - heading [level=2] [ref=f9e479]: Authorization
+                    - generic [ref=f9e361]:
+                      - generic [ref=f9e362]:
+                        - paragraph [ref=f9e363]: Authorized by (Candela Systems)
+                        - generic [ref=f9e365]:
+                          - paragraph [ref=f9e366]: "Name: ____________________________"
+                          - paragraph [ref=f9e367]: "Title: ____________________________"
+                          - paragraph [ref=f9e368]: "Date: ____________________________"
+                      - generic [ref=f9e369]:
+                        - paragraph [ref=f9e370]: Accepted by (Customer)
+                        - generic [ref=f9e372]:
+                          - paragraph [ref=f9e373]: "Name: ____________________________"
+                          - paragraph [ref=f9e374]: "Title: ____________________________"
+                          - paragraph [ref=f9e375]: "Date: ____________________________"
+                - generic [ref=f9e376]:
+                  - generic [ref=f9e377]:
+                    - generic [ref=f9e378]:
+                      - text: Documents
+                      - generic [ref=f9e381]: "1"
+                    - generic [ref=f9e382]: Files attached to this project — uploaded with the intake form or added here.
+                    - generic [ref=f9e383]:
+                      - link [ref=f9e480] [cursor=pointer]:
+                        - /url: /takeoff/3
+                        - text: Drawing history
+                      - button [ref=f9e481]: Add documents
+                  - table [ref=f9e388]:
+                    - rowgroup [ref=f9e389]:
+                      - row [ref=f9e482]:
+                        - columnheader [ref=f9e483]: Document
+                        - columnheader [ref=f9e484]: Type
+                        - columnheader [ref=f9e485]: Size
+                        - columnheader [ref=f9e486]: Added
+                        - columnheader [ref=f9e487]: Actions
+                    - rowgroup [ref=f9e396]:
+                      - row [ref=f9e488]:
+                        - cell [ref=f9e489]:
+                          - generic [ref=f9e399]: 41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf
+                        - cell [ref=f9e490]:
+                          - generic [ref=f9e405]: Engineering drawing
+                        - cell [ref=f9e491]: 4.3 MB
+                        - cell [ref=f9e492]: Dec 1, 2026
+                        - cell [ref=f9e493]:
+                          - generic [ref=f9e409]:
+                            - button [ref=f9e494]: Preview
+                            - button [ref=f9e495]: Analyse
+                            - button [ref=f9e496]: Download
+                            - button [ref=f9e497]: Delete
+            - generic [ref=f9e415]:
+              - button [ref=f9e498]
+              - generic: Ask Lumen AI
+  - region "Notifications alt+T"
+  - dialog [ref=f9e502]:
+    - heading "41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf" [level=2] [ref=f9e504]
+    - generic [ref=f9e509]:
+      - region "Read drawings" [ref=f9e510]:
+        - generic [ref=f9e511]:
+          - generic [ref=f9e512]:
+            - heading "Read drawings" [level=3] [ref=f9e513]
+            - paragraph [ref=f9e514]: Read drawing symbols, schedules and notes to identify items and quantities.
+          - button "Read drawings" [disabled]
+      - generic [ref=f9e517]:
+        - iframe [ref=f9e518]:
+          
+        - generic [ref=f9e519]:
+          - paragraph [ref=f9e520]: Not displaying? Open it in a new tab.
+          - generic [ref=f9e521]:
+            - link "Open in new tab" [ref=f9e522] [cursor=pointer]:
+              - /url: /api/files/2
+            - link "Download PDF" [ref=f9e527] [cursor=pointer]:
+              - /url: /api/files/2?download=1
+    - generic [ref=f9e531]:
+      - button "Download \"41 N Division - Electrical and Fire Alarm Plans (16 sheets).pdf\"" [active] [ref=f9e533]
+      - button "Close" [ref=f9e537]
+    - button "Close" [ref=f9e538]

@@ -258,10 +258,33 @@ describe("full package: supersession, counts, lines", () => {
       kind: "admin",
       reason: "Administrative document (name).",
     };
-    return buildLightingResult({
+    const input = {
       files: [base.file, addendum.file, admin],
       pages: [...base.records, ...addendum.records],
       projectName: "Test School",
+    };
+    // The synthetic pages carry no building or issue table, so the two E002
+    // copies cannot be ordered automatically (file kind is not evidence). The
+    // estimator's saved choice of the addendum copy resolves them.
+    const first = buildLightingResult(input);
+    const pick = first.sheets.find(
+      (s) => s.sheet === "E002" && s.fileSha === addendum.file.sha256,
+    );
+    if (!pick?.issueKey || !pick.candidateSet) throw new Error("no E002 pair");
+    return buildLightingResult({
+      ...input,
+      decisions: [
+        {
+          id: "e002",
+          kind: "select_sheet_issue",
+          subject: pick.issueKey,
+          choice: { fileSha: pick.fileSha, page: pick.page },
+          candidateSet: pick.candidateSet,
+          reason: "Addendum 03 reissues E002",
+          actor: "QA",
+          at: "2026-12-17T00:00:00.000Z",
+        },
+      ],
     });
   }
 

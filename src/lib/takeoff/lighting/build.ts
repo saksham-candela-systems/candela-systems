@@ -78,7 +78,8 @@ function laterThan(a: RevisionEvidence, b: RevisionEvidence): boolean | null {
   }
   if (a.issue.status === "conflict" || b.issue.status === "conflict")
     return null;
-  return a.isAddendum && !b.isAddendum;
+  // File kind (base/addendum, partly name-derived) never orders pages.
+  return false;
 }
 
 function evidenceText(e: RevisionEvidence): string {
@@ -90,7 +91,11 @@ function evidenceText(e: RevisionEvidence): string {
   ].join(", ");
 }
 
-/** Text-layer fingerprint: identical copies are provably the same drawing. */
+/**
+ * Partial fingerprint (title, selected tokens, schedule tag/description).
+ * It omits graphics, notes and full specifications, so it is NOT proof of
+ * equivalent drawings and is never used to choose between copies.
+ */
 export function contentFingerprint(p: PageRecord): string {
   const r = (n: number) => n.toFixed(3);
   const toks = p.tokens
@@ -111,7 +116,7 @@ export function candidateSetOf(list: { fileSha: string; page: number }[]) {
 /**
  * Latest issue of each building + sheet wins, only on real issue evidence.
  * Tied copies with no evidence are "unresolved": kept for evidence, never
- * counted as confirmed, until identical content proves them the same or an
+ * counted as confirmed, until the same source file hash + page proves them the same or an
  * estimator decision (persisted, with reason) selects the valid copy.
  */
 export function indexSheets(
@@ -136,7 +141,6 @@ export function indexSheets(
     by.set(key, [...(by.get(key) ?? []), p]);
   }
   const out: SheetIssue[] = [];
-  const anyBuilding = pages.some((p) => !!p.building);
   for (const [key, list] of by) {
     const code = key.slice(key.indexOf("|") + 1);
     const building = list[0].building ?? null;
@@ -146,9 +150,9 @@ export function indexSheets(
     evidence.sort(
       (a, b) => a.p.fileSha.localeCompare(b.p.fileSha) || a.p.page - b.p.page,
     );
-    // Identity is established when the building is read, or when no page
-    // of the package names a building (a single-building set).
-    const identityKnown = building !== null || !anyBuilding;
+    // Identity is established only by a read building; an unread building
+    // (even when no page names one) is not proof of a single-building set.
+    const identityKnown = building !== null;
     let contradiction = false;
     const beaten = new Set<(typeof evidence)[number]>();
     if (identityKnown)
@@ -226,10 +230,10 @@ export function indexSheets(
         }
       }
       if (!chosen && identityKnown && !contradiction) {
-        const fps = tied.map((e) => contentFingerprint(e.p));
-        if (fps[0] && fps.every((f) => f === fps[0])) {
+        const refs = new Set(tied.map((e) => `${e.p.fileSha}:${e.p.page}`));
+        if (refs.size === 1 && tied[0].p.fileSha) {
           chosen = tied[0].p;
-          chosenWhy = `${tied.length} copies have identical text content (same tags at the same positions); counted once`;
+          chosenWhy = `${tied.length} copies of ${label} are the same source page (identical file content hash ${chosen.fileSha.slice(0, 12)}…, page ${chosen.page}); counted once`;
           log.push(`Sheet ${label}: ${chosenWhy}.`);
         }
       }

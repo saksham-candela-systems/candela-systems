@@ -406,8 +406,22 @@ describe("1B-D. equal counts are not duplicate proof", () => {
 
   it("the same source page supplied twice is counted once, with evidence", () => {
     const ds = [
-      det({ id: "a", sheetId: 1, qty: 3, fileHash: "same", page: 4 }),
-      det({ id: "b", sheetId: 2, qty: 3, fileHash: "same", page: 4 }),
+      det({
+        id: "a",
+        sheetId: 1,
+        qty: 3,
+        fileHash: "same",
+        page: 4,
+        building: "AMS",
+      }),
+      det({
+        id: "b",
+        sheetId: 2,
+        qty: 3,
+        fileHash: "same",
+        page: 4,
+        building: "AMS",
+      }),
     ];
     const dec = decideDetections(ds);
     expect(dec.find((d) => d.id === "b")?.excludedReason).toMatch(
@@ -548,6 +562,7 @@ describe("1B-F. issue evidence is validated in code", () => {
       det({
         id: "new",
         sheetId: 9,
+        building: "AMS",
         fileHash: "x",
         qty: 4,
         revisionDate: "10-06-2025",
@@ -556,6 +571,7 @@ describe("1B-F. issue evidence is validated in code", () => {
       det({
         id: "old",
         sheetId: 1,
+        building: "AMS",
         fileHash: "y",
         qty: 9,
         revisionDate: "09-02-2025",

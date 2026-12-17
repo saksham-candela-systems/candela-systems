@@ -415,12 +415,12 @@ describe("C. duplicate sheet issues", () => {
     expect(r.flags.some((f) => f.topic === "Stale decision")).toBe(true);
   });
 
-  it("identical copies are reconciled with recorded evidence", () => {
+  it("the same source page supplied twice is reconciled with recorded evidence", () => {
     const r = build(
       twoSchools([
         page({
-          sha: "z",
-          page: 5,
+          sha: "a",
+          page: 2,
           sheet: "E101",
           building: "AMS",
           kind: "lighting_plan",
@@ -433,7 +433,7 @@ describe("C. duplicate sheet issues", () => {
       (s) => s.sheet === "AMS-E101" && s.status === "current",
     );
     expect(current).toHaveLength(1);
-    expect(current[0].revisionReason).toMatch(/identical/);
+    expect(current[0].revisionReason).toMatch(/same source page/);
     expect(
       r.lines.find((l) => l.building === "AMS" && l.definition?.tag === "F1")
         ?.qty,

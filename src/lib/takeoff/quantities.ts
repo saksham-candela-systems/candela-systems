@@ -152,7 +152,6 @@ export function resolveSheetCopies(
   >;
   groups: SheetCopyGroup[];
 } {
-  const anyBuilding = sheets.some((x) => !!x.building);
   const byKey = new Map<string, SheetCopyInfo[]>();
   for (const x of sheets) {
     if (!x.sheetKey) continue;
@@ -168,11 +167,9 @@ export function resolveSheetCopies(
     if (list.length < 2) continue;
     const label = list[0].sheetLabel ?? list[0].sheetKey;
     const building = list[0].building;
-    // Identity is established by a read building, or — for a run whose
-    // pages were all read with identity capture — by a set naming none.
-    const identityKnown =
-      building !== null ||
-      (!anyBuilding && sheets.every((x) => x.identityVersion !== null));
+    // Identity is established only by a building read from the drawing-number
+    // cell. "No building found anywhere" or "the reader ran" proves nothing.
+    const identityKnown = building !== null;
     const ev = new Map(
       list.map((x) => [
         x.sheetId,

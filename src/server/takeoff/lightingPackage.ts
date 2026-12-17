@@ -95,9 +95,89 @@ type PdfDoc = {
       }[];
     }>;
     cleanup: () => void;
+    view?: number[];
+    rotate?: number;
+    getOperatorList?: () => Promise<{ fnArray: number[]; argsArray: unknown[] }>;
   }>;
   destroy: () => Promise<void>;
 };
+
+/** CropBox (PDF points) and /Rotate of a page — the coordinate contract. */
+export async function pageGeometry(
+  doc: PdfDoc,
+  n: number,
+): Promise<NonNullable<PageRecord["geometry"]>> {
+  const page = await doc.getPage(n);
+  const [x0, y0, x1, y1] = page.view ?? [0, 0, 0, 0];
+  const { normRotation } = await import("@/lib/takeoff/evidence/geometry");
+  return { crop: [x0, y0, x1, y1], rotate: normRotation(page.rotate ?? 0) };
+}
+
+/**
+ * Linework per coverage cell, from the page's operator list: every
+ * constructPath bounding box is mapped through the current transform to the
+ * displayed page and counted in the cell holding its centre. Page-spanning
+ * paths (borders, sheet frames) are ignored.
+ */
+export async function pageGraphicsGrid(
+  doc: PdfDoc,
+  n: number,
+  grid: number,
+): Promise<number[] | null> {
+  const page = await doc.getPage(n);
+  if (!page.getOperatorList) return null;
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const OPS = pdfjs.OPS as Record<string, number>;
+  const vp = page.getViewport({ scale: 1 });
+  const ops = await page.getOperatorList();
+  const cells = new Array<number>(grid * grid).fill(0);
+  type M = [number, number, number, number, number, number];
+  const mul = (a: M, b: M): M => [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5],
+  ];
+  let ctm: M = [1, 0, 0, 1, 0, 0];
+  const stack: M[] = [];
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const fn = ops.fnArray[i];
+    const args = ops.argsArray[i] as unknown[];
+    if (fn === OPS.save) stack.push(ctm);
+    else if (fn === OPS.restore) ctm = stack.pop() ?? ctm;
+    else if (fn === OPS.transform) ctm = mul(ctm, args as M);
+    else if (fn === OPS.paintFormXObjectBegin) {
+      stack.push(ctm);
+      const m = args?.[0] as M | null;
+      if (m) ctm = mul(ctm, m);
+    } else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+    else if (fn === OPS.constructPath) {
+      const mm = args?.[2] as number[] | undefined;
+      const segs = (args?.[0] as number[] | undefined)?.length ?? 1;
+      if (!mm || !Number.isFinite(mm[0])) continue;
+      const pts = [
+        [mm[0], mm[1]],
+        [mm[2], mm[3]],
+      ].map(([x, y]) =>
+        vp.convertToViewportPoint(
+          ctm[0] * x + ctm[2] * y + ctm[4],
+          ctm[1] * x + ctm[3] * y + ctm[5],
+        ),
+      );
+      const w = Math.abs(pts[1][0] - pts[0][0]) / vp.width;
+      const h = Math.abs(pts[1][1] - pts[0][1]) / vp.height;
+      if (w * h > 0.25) continue;
+      const cx = (pts[0][0] + pts[1][0]) / 2 / vp.width;
+      const cy = (pts[0][1] + pts[1][1]) / 2 / vp.height;
+      if (cx < 0 || cy < 0 || cx >= 1 || cy >= 1) continue;
+      cells[Math.floor(cy * grid) * grid + Math.floor(cx * grid)] += segs;
+    }
+  }
+  page.cleanup();
+  return cells;
+}
 
 export async function openPdf(bytes: Uint8Array): Promise<PdfDoc> {
   // In the published (bundled) server pdfjs cannot locate its worker file by
@@ -230,6 +310,7 @@ export type LightingAdvance = { done: boolean; message: string };
 
 export async function advanceLightingTakeoff(
   takeoffId: number,
+  opts: { throwOnError?: boolean } = {},
 ): Promise<LightingAdvance> {
   const { db, S, eq } = await deps();
   const [run] = await db
@@ -284,6 +365,14 @@ export async function advanceLightingTakeoff(
     return { done: true, message: run.status };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    if (opts.throwOnError) {
+      // Background worker: transient failures keep the checkpoint and are
+      // retried with backoff; configuration/fatal errors stop the takeoff.
+      const { classifyError } = await import("@/server/jobs/core");
+      if (classifyError(err) !== "transient")
+        await update(takeoffId, { status: "failed", error: message });
+      throw err;
+    }
     await update(takeoffId, { status: "failed", error: message });
     return { done: true, message };
   }
@@ -372,6 +461,13 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
           });
         continue;
       }
+      const { COVERAGE_GRID } = await import("@/lib/takeoff/lighting/pageAnalysis");
+      let graphics: number[] | null = null;
+      try {
+        graphics = await pageGraphicsGrid(doc, p, COVERAGE_GRID);
+      } catch {
+        graphics = null; // coverage then treats text-free cells as unverified
+      }
       await savePage(
         takeoffId,
         analyzePage({
@@ -381,6 +477,8 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
           addendumNo: f.addendumNo,
           page: p,
           items,
+          graphics,
+          geometry: await pageGeometry(doc, p),
         }),
       );
     }
@@ -433,6 +531,7 @@ export async function buildAndStoreResult(takeoffId: number) {
     pages,
     result,
     JSON.parse(run.settings),
+    run.projectId,
   );
   if (project) {
     const patch = projectAutofill(project, result.header);
@@ -460,6 +559,7 @@ export async function buildPricedBid(
   pages: PageRecord[],
   lighting: import("@/lib/takeoff/lighting/types").LightingResult,
   settings: unknown,
+  projectId: number | null = null,
 ) {
   const { buildBid } = await import("@/lib/takeoff/bid/build");
   const { applyRates } = await import("@/lib/takeoff/bid/pricing");
@@ -476,7 +576,38 @@ export async function buildPricedBid(
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(S.catalogueLabor);
-  bid.lines = applyRates(bid.lines, await loadCatalogueIndex(), n);
+  const book = projectId
+    ? await (await import("@/server/costBook/store")).projectCostBook(projectId)
+    : null;
+  if (book) {
+    const { applyCostBookRates } = await import("@/lib/takeoff/bid/pricing");
+    bid.lines = applyCostBookRates(
+      bid.lines,
+      {
+        entries: book.entries,
+        company: book.company,
+        setCode: book.set.code,
+        projectId,
+      },
+      await import("@/lib/costBook/resolve"),
+    );
+    bid.costBook = {
+      setCode: book.set.code,
+      title: book.set.title,
+      label: book.set.label,
+    };
+    const waiting = [
+      ...new Set(bid.lines.flatMap((l) => (l.awaitingQuote ? [l.awaitingQuote.package] : []))),
+    ];
+    if (waiting.length)
+      bid.openItems.push(
+        `Supply awaiting vendor pricing (historical package budgets are provisional): ${waiting.join(", ")}. Totals are incomplete until those prices are accepted.`,
+      );
+  } else bid.lines = applyRates(bid.lines, await loadCatalogueIndex(), n);
+  if (lighting.coverage && !lighting.coverage.complete)
+    bid.openItems.unshift(
+      `Package not completely processed: ${lighting.coverage.problems.slice(0, 6).join("; ")}. Totals are incomplete.`,
+    );
   bid.checks = lineChecks(bid);
   const st = toLightingSettings(adaptSettings(settings));
   const names = bidFileNames(files);
@@ -850,7 +981,13 @@ async function visionSchedulesAndPlans(
     const p = pageOf(s);
     if (!p || p.vision || p.visionError) return false;
     if (s.kind === "removal_plan") return true;
-    return s.kind === "lighting_plan" && !counted.has(s.sheet) && tags.length;
+    if (!tags.length) return false;
+    // Region-level eligibility: one searchable tag does not prove every
+    // symbol is searchable. Graphic-only drawing cells need the picture
+    // reader even when the page has text hits.
+    if (s.kind === "lighting_plan" || s.kind === "enlarged_plan")
+      return !counted.has(s.sheet) || !!p.coverage?.visionNeeded;
+    return false;
   });
   if (!targets.length) return null;
   if (!aiKeyPresent()) {
@@ -909,25 +1046,39 @@ async function readPlanByPicture(
       relocated: "reinstall",
       existing: "remain",
     };
-    page.vision = data.counts
-      .filter((c) => c.context === "plan")
+    page.visionComplete = data.complete;
+    page.visionUnread = data.unreadRegions;
+    const { mergeOverlapDuplicates } = await import(
+      "@/lib/takeoff/evidence/observations"
+    );
+    page.vision = mergeOverlapDuplicates(data.counts
+      .filter((c) => c.context === "plan" || c.context === "enlarged_detail")
       .map((c): VisionCount => {
         const raw = c.tag.toUpperCase().replace(/\s+/g, " ").trim();
-        const tag = tags.includes(raw.replace(/\s/g, ""))
+        const known = tags.includes(raw.replace(/\s/g, ""));
+        const untaggedExisting =
+          removal && /^(EXISTING|UNTAGGED|NONE|\(UNTAGGED\))$/.test(raw);
+        const tag = known
           ? raw.replace(/\s/g, "")
           : /TRACK/.test(raw)
             ? TRACK_HEAD
-            : UNTAGGED;
+            : untaggedExisting || (removal && !raw)
+              ? UNTAGGED
+              : raw;
         return {
           tag,
+          rawTag: c.tag,
+          // Unknown tags and uncountable groups stay as unresolved
+          // observations with their evidence — never silently dropped.
+          unresolved: (!known && tag !== TRACK_HEAD && tag !== UNTAGGED) || c.ambiguous,
+          view: c.context === "enlarged_detail" ? "enlarged" : "plan",
           condition: map[c.condition] ?? (removal ? "remove" : "new"),
           qty: c.ambiguous ? null : c.qty,
           region: c.region,
           box: c.box,
           note: c.note,
         };
-      })
-      .filter((v) => removal || v.tag !== UNTAGGED);
+      }));
   } catch (err) {
     page.visionError = err instanceof Error ? err.message : String(err);
   }

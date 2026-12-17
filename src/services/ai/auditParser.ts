@@ -132,6 +132,12 @@ export type AuditResult = {
    *   null          → isDemo is false (real extraction)
    */
   demoReason: "no_key" | "parse_error" | null;
+  /**
+   * Staged reading of a large file: one entry per bounded part (sheet/row
+   * range or PDF page range), so partial coverage is never presented as a
+   * complete read.
+   */
+  coverage?: { part: string; status: "read" | "failed"; detail: string | null }[];
 };
 
 export type ClarifyingAnswer = {
@@ -149,6 +155,13 @@ export type ParseAuditInput = {
    * instead of re-guessing (and instead of asking again).
    */
   answers?: ClarifyingAnswer[];
+  /**
+   * Internal: one bounded part of a large spreadsheet (cell evidence text).
+   * Set by the staged reader; callers never pass it.
+   */
+  sheetPart?: { label: string; text: string };
+  /** Internal: original 1-based pages of a PDF subset part. */
+  pdfPart?: { label: string; pages: number[] };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -330,6 +343,19 @@ export async function parseAuditFileCore(
         },
       ];
     } else if (isPdf) {
+      if (!data.pdfPart) {
+        const { PDFDocument } = await import("pdf-lib");
+        const bytes = Buffer.from(data.base64, "base64");
+        const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        const total = pdf.getPageCount();
+        if (total > PDF_PART_PAGES || bytes.length > PDF_MAX_BYTES) {
+          if (Math.ceil(total / PDF_PART_PAGES) > MAX_PARTS)
+            throw new Error(
+              `The PDF has ${total} pages (limit ${PDF_PART_PAGES * MAX_PARTS} for a document read). Use the drawing takeoff for drawing sets; nothing was read partially.`,
+            );
+          return await readPdfInParts(data, bytes, total);
+        }
+      }
       messageContent = [
         {
           type: "document",
@@ -347,19 +373,31 @@ export async function parseAuditFileCore(
     } else if (isSheet) {
       let textContent: string;
       try {
-        const XLSX = await import("xlsx");
-        const buffer = Buffer.from(data.base64, "base64");
-        const workbook = XLSX.read(buffer, { type: "buffer" });
-        if (workbook.SheetNames.length === 0) {
-          throw new Error("Spreadsheet has no sheets.");
+        if (data.sheetPart) {
+          textContent = data.sheetPart.text;
+        } else {
+          const XLSX = await import("xlsx");
+          const buffer = Buffer.from(data.base64, "base64");
+          const workbook = XLSX.read(buffer, { type: "buffer", cellFormula: true });
+          if (workbook.SheetNames.length === 0) {
+            throw new Error("Spreadsheet has no sheets.");
+          }
+          // Cells keep their sheet, coordinate and formula as evidence; a
+          // large workbook is read in bounded parts instead of truncated.
+          const { workbookEvidence, chunkEvidence } = await import(
+            "@/lib/documents/workbookEvidence"
+          );
+          const parts = chunkEvidence(
+            workbookEvidence(XLSX, workbook as never),
+            SHEET_PART_CHARS,
+          );
+          if (parts.length > MAX_PARTS)
+            throw new Error(
+              `The workbook needs ${parts.length} parts to read (limit ${MAX_PARTS}). Split it into smaller files; nothing was read partially.`,
+            );
+          if (parts.length > 1) return await readInParts(data, parts);
+          textContent = parts[0]?.text ?? "";
         }
-        const sheets: string[] = [];
-        for (const name of workbook.SheetNames) {
-          const ws = workbook.Sheets[name];
-          const csv = XLSX.utils.sheet_to_csv(ws);
-          sheets.push(`## Sheet: ${name}\n${csv}`);
-        }
-        textContent = sheets.join("\n\n");
       } catch (xlsxErr) {
         // Do NOT silently ship raw binary bytes decoded as "UTF-8" to the
         // model — that produces garbage input, a near-certain non-JSON
@@ -379,14 +417,10 @@ export async function parseAuditFileCore(
       // seen so far (12 sheets / ~1,700 rows / ~150K chars). Raised from
       // 120K after a real 12-sheet file was silently losing its last
       // 1-2 sheets to this cap before ever reaching the model.
-      const MAX_CHARS = 300_000;
-      if (textContent.length > MAX_CHARS) {
-        textContent = `${textContent.slice(0, MAX_CHARS)}\n\n[...truncated — file too large to include in full...]`;
-      }
       messageContent = [
         {
           type: "text",
-          text: `Extract the fixture schedule from this audit spreadsheet:\n\n${textContent}`,
+          text: `Extract the fixture schedule from this audit spreadsheet${data.sheetPart ? ` (${data.sheetPart.label} — one part of a larger workbook; extract only what is in this part)` : ""}. Cells are given as REF=value with formulas in parentheses:\n\n${textContent}`,
         },
       ];
     } else if (isOutlookMsg) {
@@ -686,6 +720,94 @@ export async function parseAuditFileCore(
       notes: `AI parsing failed (${msg}). Showing sample data instead — you can go back and try again, or edit the fields manually.`,
     };
   }
+}
+
+// ── staged reading of large files ──────────────────────────────────────────
+
+/** Bounded part size for spreadsheet cell evidence. */
+const SHEET_PART_CHARS = 200_000;
+/** Pages per PDF part sent to one model call. */
+const PDF_PART_PAGES = 90;
+const PDF_MAX_BYTES = 30_000_000;
+/** Parts per file read in one request; beyond this the file is rejected visibly. */
+const MAX_PARTS = 12;
+
+function mergeResults(
+  results: { part: string; r: AuditResult }[],
+): AuditResult {
+  const ok = results.filter((x) => !x.r.isDemo);
+  const first = ok[0]?.r ?? results[0].r;
+  const coverage = results.map((x) => ({
+    part: x.part,
+    status: x.r.isDemo ? ("failed" as const) : ("read" as const),
+    detail: x.r.isDemo ? x.r.notes : null,
+  }));
+  if (!ok.length)
+    return { ...first, coverage, notes: `No part of the file could be read. ${first.notes ?? ""}`.trim() };
+  const pick = <K extends keyof AuditResult>(k: K) =>
+    ok.map((x) => x.r[k]).find((v) => v !== null && v !== undefined) ?? first[k];
+  const fixtures = ok.flatMap((x) => x.r.fixtures);
+  const failed = coverage.filter((c) => c.status === "failed");
+  return {
+    customer: pick("customer"),
+    address: pick("address"),
+    city: pick("city"),
+    state: pick("state"),
+    buildingType: pick("buildingType"),
+    utilityCompany: pick("utilityCompany"),
+    scope: pick("scope"),
+    suggestedModel: pick("suggestedModel"),
+    fixtureCount: fixtures.reduce((n, f) => n + (Number(f.qty) || 0), 0),
+    fixtures,
+    equipmentLines: ok.flatMap((x) => x.r.equipmentLines),
+    documentType: pick("documentType"),
+    isQuoteSource: ok.some((x) => x.r.isQuoteSource),
+    notes: [
+      `Read in ${results.length} parts (${results.map((x) => x.part).join("; ")}).`,
+      failed.length ? `NOT READ: ${failed.map((f) => f.part).join("; ")} — the extraction is incomplete.` : null,
+      ...ok.map((x) => x.r.notes).filter(Boolean),
+    ]
+      .filter(Boolean)
+      .join(" "),
+    questions: [...new Set(ok.flatMap((x) => x.r.questions))].slice(0, 4),
+    isDemo: false,
+    demoReason: null,
+    coverage,
+  };
+}
+
+async function readInParts(
+  data: ParseAuditInput,
+  parts: { label: string; text: string }[],
+): Promise<AuditResult> {
+  const results: { part: string; r: AuditResult }[] = [];
+  for (const p of parts)
+    results.push({ part: p.label, r: await parseAuditFileCore({ ...data, sheetPart: p }) });
+  return mergeResults(results);
+}
+
+async function readPdfInParts(
+  data: ParseAuditInput,
+  bytes: Uint8Array,
+  total: number,
+): Promise<AuditResult> {
+  const { batchesOf } = await import("@/lib/takeoff/evidence/coverage");
+  const { subsetPdf } = await import("@/lib/takeoff/est/pages");
+  const pages = Array.from({ length: total }, (_, i) => i + 1);
+  const results: { part: string; r: AuditResult }[] = [];
+  for (const b of batchesOf(pages, PDF_PART_PAGES)) {
+    const sub = await subsetPdf(bytes, b.pages);
+    const label = `pages ${b.pages[0]}–${b.pages[b.pages.length - 1]} of ${total}`;
+    results.push({
+      part: label,
+      r: await parseAuditFileCore({
+        ...data,
+        base64: Buffer.from(sub.bytes).toString("base64"),
+        pdfPart: { label, pages: b.pages },
+      }),
+    });
+  }
+  return mergeResults(results);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

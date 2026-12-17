@@ -34,8 +34,11 @@ import {
   laborMinutesFor,
 } from "@/services/db/sheetScanService";
 
-/** Documents read in one go. Past this the wait stops being reasonable. */
-const MAX_DOCUMENTS = 6;
+/**
+ * Every supplied document is read, one at a time (staged): there is no
+ * document cap. Large files are split into bounded parts by the parser, and
+ * each document reports its own outcome/coverage.
+ */
 
 /**
  * A wattage the document stated, or `null` when it didn't.
@@ -90,9 +93,7 @@ export async function readDocumentsIntoSheet(
       (a) => a.question.trim() !== "" && a.answer.trim() !== "",
     );
 
-    // Six is already a lot of AI calls for one click; past that the wait stops
-    // being reasonable and the estimator is better off splitting the job.
-    const documents = (data.documents ?? []).slice(0, MAX_DOCUMENTS);
+    const documents = data.documents ?? [];
 
     const lines: ScannedLine[] = [];
     const costs: ScannedCost[] = [];
@@ -236,6 +237,7 @@ export async function readDocumentsIntoSheet(
         notes: result.notes,
         failed: false,
         failureReason: null,
+        coverage: result.coverage,
       });
     }
 

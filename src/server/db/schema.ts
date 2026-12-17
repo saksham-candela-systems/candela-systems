@@ -2331,3 +2331,166 @@ export const lightingTakeoffPagesRelations = relations(
     }),
   }),
 );
+
+// ─── Cost books (named, versioned rate sets) ─────────────────────────────
+// Historical starter data such as the Lumen book: material $/unit, labour
+// HOURS PER UNIT and provisional package budgets. Seed rows are immutable;
+// company changes are new `cost_book_company_rates` versions.
+
+export const costBookSets = pgTable("cost_book_sets", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  code: text("code").notNull().unique(),
+  title: text("title").notNull(),
+  label: text("label").notNull(),
+  version: integer("version").notNull().default(1),
+  sourceFileName: text("source_file_name"),
+  sourceSha256: text("source_sha256"),
+  rowCount: integer("row_count").notNull().default(0),
+  importedBy: text("imported_by"),
+  importedAt: timestamp("imported_at").notNull().defaultNow(),
+});
+export type CostBookSetRow = typeof costBookSets.$inferSelect;
+
+export const costBookEntries = pgTable(
+  "cost_book_entries",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    setId: integer("set_id")
+      .notNull()
+      .references(() => costBookSets.id),
+    key: text("key").notNull(),
+    family: text("family").notNull(),
+    trade: text("trade").notNull(),
+    csi: text("csi"),
+    description: text("description").notNull(),
+    unit: text("unit").notNull(),
+    unitNormalized: text("unit_normalized").$type<"EA" | "FT" | "LS">().notNull(),
+    material: numeric("material", { mode: "number" }),
+    laborHours: numeric("labor_hours", { mode: "number" }),
+    package: text("package"),
+    budgetEquipment: numeric("budget_equipment", { mode: "number" }),
+    source: text("source"),
+    notes: text("notes"),
+    system: text("system").notNull(),
+    action: text("action").notNull(),
+    sizeLabel: text("size_label"),
+    sizeKind: text("size_kind"),
+    sizeOrder: numeric("size_order", { mode: "number" }),
+    sourceRow: integer("source_row").notNull(),
+    /** JSON of the verbatim source cells. */
+    raw: text("raw").notNull(),
+  },
+  (t) => [uniqueIndex("cost_book_entries_set_key_idx").on(t.setId, t.key)],
+);
+export type CostBookEntryRow = typeof costBookEntries.$inferSelect;
+
+export const costBookCompanyRates = pgTable(
+  "cost_book_company_rates",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    setId: integer("set_id")
+      .notNull()
+      .references(() => costBookSets.id),
+    /** Stable id across versions ("co:<seedKey>" or "custom:<slug>"). */
+    rateKey: text("rate_key").notNull(),
+    version: integer("version").notNull(),
+    /** Seed entry this overrides; null for a custom entry. */
+    seedEntryId: integer("seed_entry_id").references(() => costBookEntries.id),
+    seedKey: text("seed_key"),
+    description: text("description").notNull(),
+    unitNormalized: text("unit_normalized").$type<"EA" | "FT" | "LS">().notNull(),
+    system: text("system").notNull(),
+    action: text("action").notNull(),
+    family: text("family").notNull(),
+    sizeLabel: text("size_label"),
+    sizeKind: text("size_kind"),
+    sizeOrder: numeric("size_order", { mode: "number" }),
+    material: numeric("material", { mode: "number" }),
+    laborHours: numeric("labor_hours", { mode: "number" }),
+    projectId: integer("project_id").references(() => projects.id),
+    author: text("author").notNull(),
+    effectiveDate: text("effective_date").notNull(),
+    reason: text("reason").notNull(),
+    /** Estimate line it was saved from, if any. */
+    fromLine: text("from_line"),
+    supersededAt: timestamp("superseded_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("cost_book_company_rates_key_version_idx").on(
+      t.setId,
+      t.rateKey,
+      t.version,
+    ),
+  ],
+);
+export type CostBookCompanyRateRow = typeof costBookCompanyRates.$inferSelect;
+
+export const projectCostBooks = pgTable("project_cost_books", {
+  projectId: integer("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  setId: integer("set_id")
+    .notNull()
+    .references(() => costBookSets.id),
+  wagePerHour: numeric("wage_per_hour", { mode: "number" }),
+  selectedBy: text("selected_by"),
+  selectedAt: timestamp("selected_at").notNull().defaultNow(),
+});
+
+export const costBookSetsRelations = relations(costBookSets, ({ many }) => ({
+  entries: many(costBookEntries),
+  companyRates: many(costBookCompanyRates),
+}));
+export const costBookEntriesRelations = relations(
+  costBookEntries,
+  ({ one }) => ({
+    set: one(costBookSets, {
+      fields: [costBookEntries.setId],
+      references: [costBookSets.id],
+    }),
+  }),
+);
+export const costBookCompanyRatesRelations = relations(
+  costBookCompanyRates,
+  ({ one }) => ({
+    set: one(costBookSets, {
+      fields: [costBookCompanyRates.setId],
+      references: [costBookSets.id],
+    }),
+  }),
+);
+
+// ─── Durable background jobs ─────────────────────────────────────────────
+// Server-side processing that continues after the browser closes. One row
+// per accepted job; steps are claimed with a lease so two workers or clients
+// never run the same step at once.
+
+export const backgroundJobs = pgTable(
+  "background_jobs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    kind: text("kind").$type<"lighting" | "general">().notNull(),
+    targetId: integer("target_id").notNull(),
+    projectId: integer("project_id"),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    status: text("status")
+      .$type<"queued" | "running" | "done" | "failed" | "blocked">()
+      .notNull()
+      .default("queued"),
+    leaseOwner: text("lease_owner"),
+    leaseUntil: timestamp("lease_until"),
+    heartbeatAt: timestamp("heartbeat_at"),
+    stepsDone: integer("steps_done").notNull().default(0),
+    attempts: integer("attempts").notNull().default(0),
+    nextRunAt: timestamp("next_run_at").notNull().defaultNow(),
+    lastMessage: text("last_message"),
+    lastError: text("last_error"),
+    errorKind: text("error_kind").$type<"transient" | "configuration" | "fatal">(),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("background_jobs_ready_idx").on(t.status, t.nextRunAt)],
+);
+export type BackgroundJob = typeof backgroundJobs.$inferSelect;

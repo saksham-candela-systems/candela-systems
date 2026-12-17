@@ -121,12 +121,40 @@ export type PageRecord = {
   /** Trade legend read by the picture reader (symbols drawn as graphics). */
   legendSymbols?: { tag: string; description: string; condition: string }[];
   legendError?: string | null;
+  /**
+   * Region-level reading coverage of the drawing area: cells with linework
+   * but no searchable text need picture reading even when other cells have
+   * tags. Cells are row-major states: t=text, g=graphic only, e=empty,
+   * x=excluded (title/legend/notes/schedule).
+   */
+  coverage?: {
+    grid: number;
+    cells: string;
+    graphicOnly: number;
+    visionNeeded: boolean;
+    reasons: string[];
+  } | null;
+  /** Page geometry (coordinate contract): CropBox in PDF points + /Rotate. */
+  geometry?: { crop: [number, number, number, number]; rotate: 0 | 90 | 180 | 270 } | null;
+  /** Per-view scale notes (NTS kept as null feet-per-point). */
+  scales?: import("../evidence/feeders").ViewScale[];
+  /** Picture reader said the sheet was not completely read. */
+  visionComplete?: boolean | null;
+  visionUnread?: string[];
 };
 
 export type CompactItem = [string, number, number, number, number];
 
 export type VisionCount = {
   tag: string;
+  /** Tag exactly as the picture reader reported it (unknown tags kept). */
+  rawTag?: string;
+  /** Not a schedule type / not countable as given: an unresolved observation. */
+  unresolved?: boolean;
+  /** Same physical item reported twice (tile overlap) — merged in code. */
+  mergedFrom?: number;
+  /** Main plan or an enlarged view of part of it. */
+  view?: "plan" | "enlarged";
   condition: FixtureCondition;
   qty: number | null;
   region: string | null;
@@ -377,6 +405,20 @@ export type LightingResult = {
   operations?: RelocationOperation[];
   /** Decisions applied in this build, plus stale ones. */
   decisions?: { applied: TakeoffDecision[]; stale: TakeoffDecision[] };
+  /** Unresolved / reconciled physical observations (evidence, not counts). */
+  observations?: {
+    sheet: string;
+    tag: string;
+    qty: number | null;
+    kind:
+      | "unknown_tag"
+      | "duplicate_view"
+      | "unlinked_enlarged"
+      | "text_picture_disagreement";
+    why: string;
+  }[];
+  /** Every source file/page with a disposition (complete-package accounting). */
+  coverage?: import("../evidence/coverage").PackageCoverage;
   /** Multi-trade bid takeoff (Electrical, AV, Rigging, Theatrical Lighting). */
   bid?: import("../bid/types").BidResult;
 };

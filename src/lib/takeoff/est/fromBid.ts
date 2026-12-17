@@ -226,7 +226,11 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
   const out: EstimateLine[] = [];
   for (const l of bid.lines) {
     if (l.scope === "remain") continue;
-    const scope = scopeKey(scopeOf(`${l.details} ${l.notes.join(" ")}`));
+    // An observation whose view scope could not be assigned stays out of
+    // BASE (and out of any alternate) until assigned.
+    const scope = /SCOPE UNRESOLVED/.test(l.details)
+      ? "UNRESOLVED"
+      : scopeKey(scopeOf(`${l.details} ${l.notes.join(" ")}`));
     const quoted = l.notes.some((n) => /QUOTE/i.test(n));
     const cls = classifyLine(l);
     for (const part of splitByBuilding(l)) {
@@ -234,6 +238,8 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
         definitionKey: l.definition?.key ?? null,
         manufacturer: l.definition?.manufacturer ?? null,
         model: l.definition?.model ?? null,
+        rateRef: l.costRef?.ref ?? null,
+        awaitingQuote: l.awaitingQuote ?? null,
         building: part.building,
         scope,
         section: cls.section,

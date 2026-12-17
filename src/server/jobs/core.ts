@@ -1,0 +1,143 @@
+/**
+ * Durable job runner core (no database imports, so it is unit-testable).
+ *
+ * A job is one accepted takeoff. The worker claims it with a lease, runs ONE
+ * bounded step, heartbeats while the step runs and records the outcome. A
+ * second worker or browser cannot claim a leased job, so a step never runs
+ * twice concurrently; an expired lease (crashed process) is reclaimed and the
+ * step re-runs from the last persisted checkpoint.
+ */
+
+export type JobKind = "lighting" | "general";
+export type JobStatus = "queued" | "running" | "done" | "failed" | "blocked";
+export type ErrorKind = "transient" | "configuration" | "fatal";
+
+export type JobRow = {
+  id: number;
+  kind: JobKind;
+  targetId: number;
+  projectId: number | null;
+  status: JobStatus;
+  leaseOwner: string | null;
+  stepsDone: number;
+  attempts: number;
+};
+
+export interface JobStore {
+  /** Atomically lease the next runnable job (or a specific one). */
+  claim(owner: string, leaseMs: number, jobId?: number): Promise<JobRow | null>;
+  /** Extends the lease only while `owner` still holds it. */
+  heartbeat(jobId: number, owner: string, leaseMs: number): Promise<boolean>;
+  /** Records a finished step and releases the lease; false if the lease was lost. */
+  completeStep(
+    jobId: number,
+    owner: string,
+    r: { done: boolean; message: string },
+  ): Promise<boolean>;
+  fail(
+    jobId: number,
+    owner: string,
+    e: { kind: ErrorKind; message: string; retryAt: Date | null },
+  ): Promise<void>;
+}
+
+export type StepResult = { done: boolean; message: string; busy?: boolean };
+export type StepHandler = (job: JobRow) => Promise<StepResult>;
+
+export const MAX_ATTEMPTS = 5;
+
+/** Exponential backoff with a cap: 5s, 10s, 20s, 40s, 80s… */
+export function backoffMs(attempts: number): number {
+  return Math.min(5_000 * 2 ** Math.max(0, attempts - 1), 5 * 60_000);
+}
+
+/**
+ * Provider/configuration problems (missing key, billing, model unavailable,
+ * auth) stop the job as "blocked" — retrying cannot fix them. Network blips,
+ * 429/5xx and timeouts are transient.
+ */
+export function classifyError(err: unknown): ErrorKind {
+  const info = (err as { info?: { scope?: string; retryable?: boolean } }).info;
+  if (info?.scope === "configuration") return "configuration";
+  if (info?.retryable === true) return "transient";
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/api key|not configured|billing|credit balance|model .*(not found|unavailable)|unauthori[sz]ed|forbidden|\b401\b|\b403\b/i.test(msg))
+    return "configuration";
+  if (/timeout|timed out|ECONNRESET|ETIMEDOUT|fetch failed|socket|overloaded|rate limit|\b429\b|\b5\d\d\b|temporar/i.test(msg))
+    return "transient";
+  return "fatal";
+}
+
+/**
+ * Claim and run one step. Returns null when nothing was runnable.
+ * Heartbeats keep the lease alive during long steps.
+ */
+export async function runOneStep(opts: {
+  store: JobStore;
+  owner: string;
+  handlers: Record<JobKind, StepHandler>;
+  leaseMs?: number;
+  jobId?: number;
+  now?: () => number;
+}): Promise<{ job: JobRow; result: StepResult | null; error?: string } | null> {
+  const leaseMs = opts.leaseMs ?? 120_000;
+  const job = await opts.store.claim(opts.owner, leaseMs, opts.jobId);
+  if (!job) return null;
+  const beat = setInterval(
+    () => void opts.store.heartbeat(job.id, opts.owner, leaseMs),
+    Math.max(1_000, Math.floor(leaseMs / 3)),
+  );
+  try {
+    const result = await opts.handlers[job.kind](job);
+    if (result.busy) {
+      // Someone else (e.g. a legacy browser loop) holds the target's own lock.
+      await opts.store.fail(job.id, opts.owner, {
+        kind: "transient",
+        message: result.message,
+        retryAt: new Date((opts.now?.() ?? Date.now()) + 3_000),
+      });
+      return { job, result };
+    }
+    await opts.store.completeStep(job.id, opts.owner, result);
+    return { job, result };
+  } catch (err) {
+    const kind = classifyError(err);
+    const message = err instanceof Error ? err.message : String(err);
+    const attempts = job.attempts + 1;
+    await opts.store.fail(job.id, opts.owner, {
+      kind: kind === "transient" && attempts >= MAX_ATTEMPTS ? "fatal" : kind,
+      message,
+      retryAt:
+        kind === "transient" && attempts < MAX_ATTEMPTS
+          ? new Date((opts.now?.() ?? Date.now()) + backoffMs(attempts))
+          : null,
+    });
+    return { job, result: null, error: message };
+  } finally {
+    clearInterval(beat);
+  }
+}
+
+/** Drains runnable jobs with bounded concurrency until none are left. */
+export async function drain(opts: {
+  store: JobStore;
+  owner: string;
+  handlers: Record<JobKind, StepHandler>;
+  concurrency?: number;
+  maxSteps?: number;
+  leaseMs?: number;
+}): Promise<number> {
+  let steps = 0;
+  const max = opts.maxSteps ?? 1_000;
+  const lane = async (n: number) => {
+    while (steps < max) {
+      const r = await runOneStep({ ...opts, owner: `${opts.owner}#${n}` });
+      if (!r) return;
+      steps++;
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.max(1, opts.concurrency ?? 2) }, (_, i) => lane(i)),
+  );
+  return steps;
+}

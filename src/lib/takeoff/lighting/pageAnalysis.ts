@@ -4,6 +4,8 @@
  * schedules), candidate fixture tags with their positions, and — on the
  * fixture schedule — the schedule table. Pure; no PDF library here.
  */
+import { viewScales } from "../evidence/feeders";
+import { regionCoverage, titleBlockRegion } from "../evidence/regions";
 import type {
   Box,
   PackageFileKind,
@@ -25,9 +27,10 @@ const SHEET_RE_DOTTED = /^[A-Z]{1,2}-?\d\.\d{1,2}[A-Z]?$/;
 const SHEET_LABEL = /^(SHEET|DRAWING|DWG\.?)\s*(NO\.?|NUMBER|#)\s*:?$/i;
 const TITLE_LABEL = /^(SHEET|DRAWING)\s*TITLE\s*:?$/i;
 /** Bump when page reading changes; stored pages from older versions are re-read. */
-export const PAGE_ANALYSIS_VERSION = 3;
+export const PAGE_ANALYSIS_VERSION = 4;
 /** Candidate fixture tag: F1, F1A, F12B, X1, EM1, T2-EM … */
-export const TAG_RE = /^[A-Z]{1,3}\d{1,3}[A-Z]{0,3}(?:-[A-Z0-9]{1,4})?$/;
+export const TAG_RE =
+  /^(?:[A-Z]{1,3}\d{1,3}[A-Z]{0,3}(?:-[A-Z0-9]{1,4})?|[A-Z]{2,8}-\d{1,3}[A-Z]?)$/;
 /** Condition / status markers written next to a fixture tag. */
 export const MARKER_RE =
   /^\(?(ERL|EXR|RL|ER|REL|RELOCATED?|REMAIN)\)?(?:\(\d{1,3}\))?$/;
@@ -304,19 +307,10 @@ export function excludedRegions(
   sheetBox: Box | null,
 ): { label: string; box: Box }[] {
   const regions: { label: string; box: Box }[] = [];
-  if (sheetBox) {
-    const c = center(sheetBox);
-    if (c.x > 0.75)
-      regions.push({
-        label: "Title block",
-        box: { x: Math.max(0, sheetBox.x - 0.04), y: 0, w: 1, h: 1 },
-      });
-    else if (c.y > 0.85)
-      regions.push({
-        label: "Title block",
-        box: { x: 0, y: Math.max(0, sheetBox.y - 0.06), w: 1, h: 1 },
-      });
-  }
+  // The title block is located from its own labels around the drawing
+  // number — never a fixed strip — so plan content near the edge survives.
+  const tb = titleBlockRegion(items, sheetBox);
+  if (tb) regions.push({ label: "Title block", box: tb });
   for (const head of items) {
     const t = head.str.trim().toUpperCase();
     if (!REGION_HEAD.test(t) || t.length > 60) continue;
@@ -716,6 +710,9 @@ export function analyzePage(input: {
   addendumNo: number | null;
   page: number;
   items: TextItem[];
+  /** Linework per coverage cell (row-major, grid × grid), when measured. */
+  graphics?: number[] | null;
+  geometry?: PageRecord["geometry"];
 }): PageRecord {
   const items = input.items.filter((i) => i.str.trim());
   const hasText = items.length >= 5;
@@ -767,7 +764,7 @@ export function analyzePage(input: {
     kind,
     indexSource: sn ? "text" : "none",
     tokens,
-    excludedRegions: counting ? excludedRegions(items, sn?.box ?? null) : [],
+    excludedRegions: sn ? excludedRegions(items, sn.box) : [],
     markers,
     schedule: hasTable ? (schedule?.rows ?? null) : null,
     scheduleSource: hasTable ? "text" : undefined,
@@ -787,5 +784,39 @@ export function analyzePage(input: {
         : [],
     vision: null,
     visionError: null,
+    geometry: input.geometry ?? null,
+    scales: sn ? viewScales(items) : [],
+    coverage:
+      (kind === "lighting_plan" || kind === "removal_plan" || kind === "enlarged_plan") 
+        ? coverageOf(items, counting ? excludedRegions(items, sn?.box ?? null) : [], input.graphics ?? null, !hasText)
+        : null,
+  };
+}
+
+export const COVERAGE_GRID = 6;
+
+function coverageOf(
+  items: TextItem[],
+  excluded: { box: Box }[],
+  graphics: number[] | null,
+  scanned: boolean,
+): PageRecord["coverage"] {
+  const n = COVERAGE_GRID;
+  const cov = regionCoverage({
+    items,
+    excluded: excluded.map((e) => e.box),
+    grid: n,
+    graphicsAt: graphics
+      ? (cell) => graphics[Math.round(cell.y * n) * n + Math.round(cell.x * n)] ?? 0
+      : undefined,
+    scanned,
+  });
+  const code = { text: "t", graphic_only: "g", empty: "e", excluded: "x" } as const;
+  return {
+    grid: n,
+    cells: cov.cells.map((c) => code[c.state]).join(""),
+    graphicOnly: cov.graphicOnly,
+    visionNeeded: cov.visionNeeded,
+    reasons: cov.reasons,
   };
 }

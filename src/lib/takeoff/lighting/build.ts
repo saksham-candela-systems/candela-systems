@@ -33,6 +33,11 @@ import type {
   TagHit,
   TakeoffDecision,
 } from "./types";
+import { packageCoverage } from "../evidence/coverage";
+import {
+  reconcileEnlarged,
+  reconcileTextPicture,
+} from "../evidence/observations";
 import { PSEUDO_TAG_LABEL, TRACK_HEAD, UNTAGGED, issueStatus } from "./types";
 
 const DUP_RADIUS = 0.004;
@@ -472,16 +477,44 @@ export function definitionRef(t: FixtureType): DefinitionRef {
  * applies when no schedule in the package names a building. Anything else
  * stays unresolved (null) instead of borrowing another building's product.
  */
+/**
+ * Schedule family rows such as "CSSPOTV-XX": X / # stand for one character,
+ * so CSSPOTV-XX covers CSSPOTV-14 and CSSPOTV-26. Null when the tag is not a
+ * family pattern.
+ */
+export function familyPattern(tag: string): RegExp | null {
+  if (!/(X{1,3}|#{1,3})$/.test(tag) || !/[-\d]/.test(tag)) return null;
+  const head = tag.replace(/(X{1,3}|#{1,3})$/, "");
+  const n = tag.length - head.length;
+  if (!head || !/[-\d]$/.test(head)) return null;
+  return new RegExp(`^${head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[0-9A-Z]{${n}}$`);
+}
+
+/** Exact schedule tag first; else exactly one matching family row (same building). */
 export function makeDefinitionResolver(types: FixtureType[]) {
   const anyBuilding = types.some((t) => t.building);
+  const inScope = (t: FixtureType, building: string | null) =>
+    anyBuilding ? !!building && t.building === building : true;
+  const families = types
+    .map((t) => ({ t, re: familyPattern(t.tag) }))
+    .filter((f): f is { t: FixtureType; re: RegExp } => !!f.re);
   return (building: string | null, tag: string): FixtureType | null => {
-    const c = types.filter(
-      (t) =>
-        t.tag === tag &&
-        (anyBuilding ? !!building && t.building === building : true),
-    );
-    return c.length === 1 ? c[0] : null;
+    const c = types.filter((t) => t.tag === tag && inScope(t, building));
+    if (c.length) return c.length === 1 ? c[0] : null;
+    const f = families.filter((x) => inScope(x.t, building) && x.re.test(tag));
+    return f.length === 1 ? f[0].t : null;
   };
+}
+
+/** Schedule tags plus family patterns, usable wherever a tag Set is expected. */
+export function scheduleTagSet(types: FixtureType[]): Set<string> {
+  const exact = new Set(types.map((t) => t.tag));
+  const res = types.map((t) => familyPattern(t.tag)).filter((r): r is RegExp => !!r);
+  if (!res.length) return exact;
+  const set = new Set(exact);
+  const has = set.has.bind(set);
+  set.has = (x: string) => has(x) || res.some((r) => r.test(x));
+  return set;
 }
 
 export function buildLightingResult(input: {
@@ -632,7 +665,7 @@ export function buildLightingResult(input: {
   const defByKey = new Map(
     fixtureTypes.map((t) => [t.definitionKey as string, t]),
   );
-  const scheduleTags = new Set(fixtureTypes.map((t) => t.tag));
+  const scheduleTags = scheduleTagSet(fixtureTypes);
   const defKeyFor = (building: string | null, tag: string): string | null =>
     tag === UNTAGGED || tag === TRACK_HEAD
       ? `pseudo|${building ?? "?"}|${tag}`
@@ -661,16 +694,6 @@ export function buildLightingResult(input: {
     (planKinds as readonly string[]).includes(s.kind);
   const plans = current.filter(isPlan);
   const enlarged = current.filter((s) => s.kind === "enlarged_plan");
-  for (const s of enlarged)
-    flag({
-      severity: "review",
-      topic: "Enlarged plan",
-      message:
-        "Enlarged plan sheet was not added to the totals to avoid double counting. Confirm the same area is shown on the main plan.",
-      sheet: s.sheet,
-      fileName: s.fileName,
-      page: s.page,
-    });
 
   type Raw = {
     s: SheetIssue;
@@ -681,6 +704,7 @@ export function buildLightingResult(input: {
   const groups: CountGroup[] = [];
   const unknownSheets = new Set<string>();
   const hitsBySheet = new Map<string, TagHit[]>();
+  const observations: NonNullable<LightingResult["observations"]> = [];
 
   for (const s of plans) {
     const p = pageOf(pages, s);
@@ -816,6 +840,68 @@ export function buildLightingResult(input: {
   }
   groups.push(...gmap.values());
 
+  // Enlarged plan sheets: linked to the main plan of the same building and
+  // area. Devices the main plan already shows are a duplicate view;
+  // enlarged-only devices count once; an unlinked enlarged plan is kept as
+  // unresolved evidence (blank), never silently added or dropped.
+  for (const s of enlarged) {
+    const p = pageOf(pages, s);
+    if (!p) continue;
+    const area = regionOf(s.title);
+    const linked = plans.filter(
+      (m) =>
+        (m.building ?? null) === (s.building ?? null) &&
+        ((area !== "Plan" && regionOf(m.title) === area) ||
+          (pageOf(pages, m)?.markers ?? []).some((mk) =>
+            mk.str.toUpperCase().replace(/\s+/g, "").includes(s.sheet.replace(/^.*-(?=E)/, "")),
+          )),
+    );
+    const hits = tagHits(p, scheduleTags).filter((h) => !h.excluded);
+    const byTag = new Map<string, Box[]>();
+    for (const h of hits) if (h.tag !== UNTAGGED) byTag.set(h.tag, [...(byTag.get(h.tag) ?? []), h.box]);
+    const building = s.building ?? null;
+    for (const [tag, boxes] of byTag) {
+      const onMain = linked.length
+        ? groups
+            .filter((g) => linked.some((m) => m.sheet === g.sheet) && g.tag === tag && g.condition === "new")
+            .reduce((n, g) => n + (g.qty ?? 0), 0)
+        : 0;
+      if (linked.length && onMain > 0) {
+        observations.push({ sheet: s.sheet, tag, qty: boxes.length, kind: "duplicate_view", why: `enlarged plan repeats ${tag} shown on ${linked.map((m) => m.sheet).join(", ")} (${onMain} there) — counted once, on the main plan` });
+        continue;
+      }
+      groups.push({
+        id: `${s.sheet}|${area}|${tag}|new|enlarged`,
+        sheet: s.sheet,
+        sheetRevision: s.issue,
+        fileName: s.fileName,
+        fileSha: s.fileSha,
+        page: s.page,
+        region: area,
+        tag,
+        condition: "new",
+        qty: linked.length ? boxes.length : null,
+        basis: "text",
+        boxes,
+        note: linked.length
+          ? `enlarged plan only (linked to ${linked.map((m) => m.sheet).join(", ")}); counted once`
+          : "enlarged plan not linked to a main-plan area — not counted until linked",
+        building,
+        definitionKey: defKeyFor(building, tag),
+      });
+      if (!linked.length) unknownSheets.add(s.sheet);
+    }
+    if (!linked.length)
+      flag({
+        severity: "review",
+        topic: "Enlarged plan",
+        message: "Enlarged plan could not be linked to a main-plan area of the same building. Its tags are kept as unresolved evidence, not added to the totals.",
+        sheet: s.sheet,
+        fileName: s.fileName,
+        page: s.page,
+      });
+  }
+
   // Unresolved duplicate issues: evidence is kept, quantities are unknown.
   const seenUnresolved = new Set<string>();
   for (const s of unresolved.filter(isPlan)) {
@@ -866,23 +952,98 @@ export function buildLightingResult(input: {
     }
   }
 
-  // Vision groups (pages text could not cover).
+  // Picture-reader observations, reconciled with the text layer per tag.
+  // Both are kept; text zero never overrides a positive picture count, and a
+  // real disagreement is unresolved (blank) with both values shown.
   for (const s of plans) {
     if (issueStatus(s) !== "current") continue;
     const p = pageOf(pages, s);
     if (!p?.vision) continue;
-    const hasTextHits = (hitsBySheet.get(s.sheet) ?? []).some(
-      (h) => !h.excluded,
-    );
-    if (hasTextHits && s.kind !== "removal_plan") continue;
-    let vi = 0;
+    const textHits = (hitsBySheet.get(s.sheet) ?? []).filter((h) => !h.excluded);
+    const hasTextHits = textHits.length > 0;
     const building = s.building ?? null;
-    for (const v of p.vision) {
-      vi++;
+    const enlarged = reconcileEnlarged(
+      p.vision.map((v, i) => ({ ...v, region: v.region ?? null, _i: i })),
+    );
+    for (const d of enlarged.duplicates)
+      observations.push({ sheet: s.sheet, tag: d.obs.tag, qty: d.obs.qty, kind: "duplicate_view", why: d.why });
+    for (const u of enlarged.unlinked) {
+      observations.push({ sheet: s.sheet, tag: u.tag, qty: u.qty, kind: "unlinked_enlarged", why: "enlarged view not linked to a main-plan area — not counted" });
+      unknownSheets.add(s.sheet);
+    }
+    const usable = enlarged.counted.filter((v) => {
       const known =
         scheduleTags.has(v.tag) || v.tag === UNTAGGED || v.tag === TRACK_HEAD;
-      if (!known) continue;
-      if (hasTextHits && v.condition !== "remove") continue;
+      if (!known) {
+        observations.push({
+          sheet: s.sheet,
+          tag: v.rawTag ?? v.tag,
+          qty: v.qty,
+          kind: "unknown_tag",
+          why: `"${v.rawTag ?? v.tag}" is not a schedule type for this building — unresolved, not counted`,
+        });
+        unknownSheets.add(s.sheet);
+        return false;
+      }
+      return true;
+    });
+    if (p.visionComplete === false || (p.visionUnread?.length ?? 0) > 0) {
+      unknownSheets.add(s.sheet);
+      flag({
+        severity: "review",
+        topic: "Incomplete picture reading",
+        message: `The picture reader did not read the whole sheet${p.visionUnread?.length ? ` (unread: ${p.visionUnread.join("; ")})` : ""}. Quantities on this sheet are incomplete.`,
+        sheet: s.sheet,
+        fileName: s.fileName,
+        page: s.page,
+      });
+    }
+    // Which picture observations become count groups.
+    let take = usable;
+    if (hasTextHits) {
+      if (s.kind === "removal_plan") take = usable.filter((v) => v.condition === "remove");
+      else {
+        const textBy = new Map<string, number>();
+        for (const h of textHits) textBy.set(h.tag, (textBy.get(h.tag) ?? 0) + 1);
+        const picBy = new Map<string, number | null>();
+        for (const v of usable) {
+          const prev = picBy.has(v.tag) ? picBy.get(v.tag) : 0;
+          picBy.set(v.tag, prev === null || v.qty === null ? null : (prev ?? 0) + v.qty);
+        }
+        const rec = reconcileTextPicture(textBy, picBy);
+        const pictureTags = new Set(rec.filter((r) => r.basis === "vision").map((r) => r.tag));
+        take = usable.filter((v) => pictureTags.has(v.tag));
+        for (const r of rec.filter((x) => x.basis === "unresolved")) {
+          // Replace the text count for this tag on this sheet with one
+          // unresolved group carrying both observations.
+          for (let gi = groups.length - 1; gi >= 0; gi--)
+            if (groups[gi].sheet === s.sheet && groups[gi].tag === r.tag && groups[gi].basis === "text")
+              groups.splice(gi, 1);
+          groups.push({
+            id: `${s.sheet}|${regionOf(s.title)}|${r.tag}|new|disagree`,
+            sheet: s.sheet,
+            sheetRevision: s.issue,
+            fileName: s.fileName,
+            fileSha: s.fileSha,
+            page: s.page,
+            region: regionOf(s.title),
+            tag: r.tag,
+            condition: "new",
+            qty: null,
+            basis: "vision",
+            boxes: [],
+            note: r.why,
+            building,
+            definitionKey: defKeyFor(building, r.tag),
+          });
+          observations.push({ sheet: s.sheet, tag: r.tag, qty: null, kind: "text_picture_disagreement", why: r.why });
+          unknownSheets.add(s.sheet);
+        }
+      }
+    }
+    let vi = 0;
+    for (const v of take) {
+      vi++;
       const region = v.region ?? regionOf(s.title);
       groups.push({
         id: `${s.sheet}|${region}|${v.tag}|${v.condition}|vision|${vi}`,
@@ -897,21 +1058,24 @@ export function buildLightingResult(input: {
         qty: v.qty,
         basis: "vision",
         boxes: v.box ? [v.box] : [],
-        note: v.note,
+        note: [v.note, v.view === "enlarged" ? "enlarged view only" : null, v.mergedFrom ? `merged ${v.mergedFrom} overlapping reports of one item` : null]
+          .filter(Boolean)
+          .join(" · ") || null,
         building,
         definitionKey: defKeyFor(building, v.tag),
       });
       if (v.qty === null) unknownSheets.add(s.sheet);
     }
-    flag({
-      severity: "review",
-      topic: "Picture reading",
-      message:
-        "Counts on this sheet came from the picture reader, not the text layer. Check them against the drawing.",
-      sheet: s.sheet,
-      fileName: s.fileName,
-      page: s.page,
-    });
+    if (take.length)
+      flag({
+        severity: "review",
+        topic: "Picture reading",
+        message:
+          "Some counts on this sheet came from the picture reader, not the text layer. Check them against the drawing.",
+        sheet: s.sheet,
+        fileName: s.fileName,
+        page: s.page,
+      });
   }
   for (const s of plans) {
     const p = pageOf(pages, s);
@@ -1107,6 +1271,8 @@ export function buildLightingResult(input: {
     log,
     operations,
     decisions: decisionLog,
+    observations,
+    coverage: packageCoverage(input.files, pages, sheets),
   };
 }
 

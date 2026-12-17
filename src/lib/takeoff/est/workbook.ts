@@ -36,6 +36,10 @@ export type EstimateLine = {
   definitionKey?: string | null;
   manufacturer?: string | null;
   model?: string | null;
+  /** Cost-book trace, e.g. "lumen-historical-v1:light_fixture". */
+  rateRef?: string | null;
+  /** Supply by a package awaiting a vendor quote (budget is provisional). */
+  awaitingQuote?: { package: string; budgetPerUnit: number | null } | null;
 };
 
 export type Input<T> = { value: T | null; source: string };
@@ -771,6 +775,8 @@ export type EstimateSummary = {
   pricedPortion: number | null;
   missingInputs: string[];
   unpricedLines: number;
+  /** Packages whose supply still awaits a vendor quote (totals incomplete). */
+  awaitingQuotes?: string[];
 };
 
 /**
@@ -830,5 +836,10 @@ export function summarizeEstimate(
       mat === null && lab === null ? null : (mat ?? 0) + (lab ?? 0),
     missingInputs: ins.filter(([, v]) => v.value === null).map(([k]) => k),
     unpricedLines: lines.filter((l) => l.status !== "priced").length,
+    awaitingQuotes: [
+      ...new Set(
+        lines.flatMap((l) => (l.awaitingQuote ? [l.awaitingQuote.package] : [])),
+      ),
+    ].sort(),
   };
 }

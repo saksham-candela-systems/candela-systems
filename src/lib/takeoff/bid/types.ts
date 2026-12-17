@@ -52,6 +52,15 @@ export type BidLine = {
   definition?: import("../lighting/types").DefinitionRef | null;
   /** Explicit system/equipment class from definition context, if any. */
   system?: string | null;
+  /** Cost-book rate trace (set:key[+company@vN]) and match reasons. */
+  costRef?: {
+    ref: string | null;
+    setCode: string;
+    status: "matched" | "missing" | "ambiguous";
+    reasons: string[];
+  } | null;
+  /** Supply priced by a package with no accepted vendor quote yet. */
+  awaitingQuote?: { package: string; budgetPerUnit: number | null } | null;
 };
 
 export type SpecSection = {
@@ -99,4 +108,8 @@ export type BidResult = {
   /** Plain-language open items for the estimator. */
   openItems: string[];
   mismatches: string[];
+  /** Systems found in the drawings vs systems an active reader counted. */
+  systems?: import("../evidence/scope").SystemCoverage[];
+  /** The explicitly selected cost book that priced the lines, if any. */
+  costBook?: { setCode: string; title: string; label: string } | null;
 };

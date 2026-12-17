@@ -29,7 +29,7 @@ const config = defineConfig({
   plugins: [
     tsconfigPaths({ projects: ["./tsconfig.json"] }),
     tailwindcss(),
-    nitro({ preset: "bun" }),
+    nitro({ preset: "bun", plugins: ["./src/server/jobs/nitroPlugin.ts"] }),
     tanstackStart(),
     viteReact(),
   ],

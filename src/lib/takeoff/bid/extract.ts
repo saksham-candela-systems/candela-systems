@@ -209,8 +209,13 @@ export type DrawnHit = {
   marker: "ERL" | "EXR" | null;
 };
 
-export function inTitleStrip(b: Box): boolean {
-  return b.x > 0.9;
+/**
+ * Retained for callers that pass no excluded regions: nothing is treated as
+ * title block by position alone. Title blocks are found geometrically
+ * (`titleBlockRegion`) and passed in `excluded`.
+ */
+export function inTitleStrip(_b: Box): boolean {
+  return false;
 }
 
 /**

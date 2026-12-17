@@ -1224,6 +1224,13 @@ export async function buildRows(run: Run): Promise<void> {
     run.rateSource === "catalogue"
       ? await (await import("./catalogueIndex")).loadCatalogueIndex()
       : null;
+  // An explicitly selected project cost book takes over rate resolution.
+  const costBook = run.projectId
+    ? await (await import("@/server/costBook/store")).projectCostBook(
+        run.projectId,
+      )
+    : null;
+  const resolver = costBook ? await import("@/lib/costBook/resolve") : null;
 
   type Proposed = typeof S.takeoffRows.$inferInsert;
   const proposed: Proposed[] = [];
@@ -1238,8 +1245,61 @@ export async function buildRows(run: Run): Promise<void> {
       manufacturer?: string | null;
       model?: string | null;
       spec?: string | null;
+      condition?: string;
+      family?: string | null;
+      size?: import("@/lib/costBook/parse").SizeInfo | null;
     },
   ) => {
+    if (costBook && resolver) {
+      const action =
+        extra.condition === "demolish"
+          ? ("remove" as const)
+          : extra.condition === "relocated"
+            ? ("relocate" as const)
+            : extra.condition === "existing"
+              ? null
+              : ("install" as const);
+      const system = resolver.systemForTrade(tab);
+      const installFamily =
+        extra.family !== undefined
+          ? extra.family
+          : resolver.familyFor({ description, unit });
+      const family = action
+        ? resolver.actionFamilyFor({ action, system, installFamily, unit })
+        : null;
+      const r = action
+        ? resolver.resolveRate(
+            {
+              unit,
+              system,
+              action,
+              family,
+              size: extra.size ?? resolver.sizeFor(installFamily, description),
+              description,
+              projectId: run.projectId,
+            },
+            costBook.entries,
+            costBook.company,
+          )
+        : null;
+      const ok = r?.status === "matched";
+      return {
+        materialRate: ok ? r.material : null,
+        laborHours: ok ? r.laborHours : null,
+        rateSource: ok ? `${r.ref} (historical starter data, requires review)` : null,
+        rateStatus: ok
+          ? ("matched" as const)
+          : r?.status === "ambiguous"
+            ? ("ambiguous" as const)
+            : ("unmatched" as const),
+        rateCandidates: JSON.stringify(r ? [{ costBook: r.ref, reasons: r.reasons }] : []),
+        csi: ok ? (r.entry?.csi ?? null) : null,
+        referenceQty: null,
+        reasons: (ok && r.material !== null && r.laborHours !== null
+          ? []
+          : ["missing_rate"]) as ReviewReason[],
+      };
+    }
     if (catalogueIndex) {
       // Shared catalogue: prefill the best unit-compatible candidate. It is
       // "matched" only when clearly best; otherwise it stays "ambiguous" so
@@ -1297,6 +1357,7 @@ export async function buildRows(run: Run): Promise<void> {
       manufacturer: info?.manufacturer,
       model: info?.model,
       spec: info?.rating,
+      condition: a.condition,
     });
     const reasons = new Set<ReviewReason>([...a.reasons, ...p.reasons]);
     if (!info)
@@ -1362,15 +1423,18 @@ export async function buildRows(run: Run): Promise<void> {
   }
 
   // Feeders: dedupe the same feeder seen on a riser and a plan, then calculate.
+  // Same run only with compatible building + BOTH endpoints + sets +
+  // conductors + raceway; a feeder with an unknown endpoint is never merged
+  // (normal → ATS-1 and generator → ATS-1 stay separate).
+  const { feederMergeKey, conductorComposition } = await import(
+    "@/lib/takeoff/evidence/feeders"
+  );
   const feederByKey = new Map<string, { obs: FeederObs; sheets: SheetRow[] }>();
+  let unkeyed = 0;
   for (const f of feeders) {
-    const key = [f.obs.from, f.obs.to, f.obs.conductorSize, f.obs.sets]
-      .map((x) =>
-        String(x ?? "?")
-          .toUpperCase()
-          .replace(/\s+/g, ""),
-      )
-      .join("|");
+    const key =
+      feederMergeKey({ ...f.obs, building: f.sheet.building ?? null }) ??
+      `unmatched-${++unkeyed}|${f.sheet.building ?? ""}|${f.obs.from ?? "?"}|${f.obs.to ?? "?"}`;
     const prev = feederByKey.get(key);
     if (!prev) feederByKey.set(key, { obs: f.obs, sheets: [f.sheet] });
     else {
@@ -1389,6 +1453,8 @@ export async function buildRows(run: Run): Promise<void> {
         to: obs.to,
         sets: obs.sets,
         conductorsPerSet: obs.conductorsPerSet,
+        phasePerSet: conductorComposition(obs.note).phase,
+        neutralPerSet: conductorComposition(obs.note).neutral,
         conductorSize: obs.conductorSize,
         conductorMaterial: obs.conductorMaterial,
         groundSize: obs.groundSize,
@@ -1527,19 +1593,37 @@ export function feederRows(
   const basis = feederBasis(calc);
   const route = `${calc.from ?? "?"} → ${calc.to ?? "?"}`;
   const parts: {
-    part: "conductor" | "ground" | "conduit";
+    part: "conductor" | "neutral" | "ground" | "conduit";
     description: string;
     qty: number | null;
     text: string;
-  }[] = [
-    {
-      part: "conductor",
-      description:
-        `Feeder conductor ${calc.conductorSize ?? "size unknown"} ${calc.conductorMaterial ?? ""}`.trim(),
-      qty: q.conductorLf,
-      text: q.explain.conductor,
-    },
-  ];
+  }[] =
+    q.phaseLf !== null && q.phaseLf !== undefined
+      ? [
+          {
+            part: "conductor",
+            description:
+              `Feeder phase conductor ${calc.conductorSize ?? "size unknown"} ${calc.conductorMaterial ?? ""}`.trim(),
+            qty: q.phaseLf,
+            text: `${calc.sets ?? "?"} sets × ${calc.phasePerSet} phase × route = ${q.phaseLf} LF`,
+          },
+          {
+            part: "neutral",
+            description:
+              `Feeder neutral conductor ${calc.conductorSize ?? "size unknown"} ${calc.conductorMaterial ?? ""}`.trim(),
+            qty: q.neutralLf ?? null,
+            text: `${calc.sets ?? "?"} sets × ${calc.neutralPerSet} neutral × route = ${q.neutralLf ?? "unknown"} LF`,
+          },
+        ]
+      : [
+          {
+            part: "conductor",
+            description:
+              `Feeder conductor ${calc.conductorSize ?? "size unknown"} ${calc.conductorMaterial ?? ""}`.trim(),
+            qty: q.conductorLf,
+            text: q.explain.conductor,
+          },
+        ];
   if (calc.groundSize) {
     parts.push({
       part: "ground",

@@ -74,3 +74,97 @@ export function applyRates(
     };
   });
 }
+
+// ─── selected cost book (explicit per project) ──────────────────────────
+
+export type SelectedCostBook = {
+  entries: import("@/lib/costBook/resolve").CostBookEntry[];
+  company: import("@/lib/costBook/resolve").CompanyRate[];
+  setCode: string;
+  projectId: number | null;
+  asOf?: string;
+};
+
+const BID_UNIT: Record<string, string> = { LF: "FT" };
+
+/**
+ * Prices bid lines from the project's explicitly selected cost book. Match
+ * evidence is unit → system → action → family/size → description; a line
+ * with no compatible entry keeps a blank rate and says why. Package supply
+ * is flagged as awaiting vendor pricing; the package budget is never used as
+ * the line's material rate.
+ */
+export function applyCostBookRates(
+  lines: BidLine[],
+  book: SelectedCostBook,
+  resolve: typeof import("@/lib/costBook/resolve"),
+): BidLine[] {
+  return lines.map((l) => {
+    const notes = [...l.notes];
+    if (l.scope === "remain")
+      return { ...l, notes: [...notes, "Not priced (no work)."] };
+    const action = resolve.actionForScope(l.scope);
+    const system = resolve.systemForTrade(l.system ?? l.trade);
+    const isLightingFixture = !!l.definition && l.trade === "electrical";
+    const isTheatrical = system === "theatrical";
+    const installFamily = resolve.familyFor({
+      description: l.description,
+      unit: l.unit,
+      isLightingFixture,
+      isTheatrical,
+    });
+    const family = action
+      ? resolve.actionFamilyFor({
+          action,
+          system,
+          installFamily,
+          isLightingFixture,
+          unit: l.unit,
+        })
+      : null;
+    const r = action
+      ? resolve.resolveRate(
+          {
+            unit: BID_UNIT[l.unit] ?? l.unit,
+            system,
+            action,
+            family,
+            size: resolve.sizeFor(installFamily, l.description),
+            description: catalogueQuery(l),
+            asOf: book.asOf,
+            projectId: book.projectId,
+          },
+          book.entries,
+          book.company,
+        )
+      : null;
+    const costRef = {
+      ref: r?.ref ?? null,
+      setCode: book.setCode,
+      status: r?.status ?? ("missing" as const),
+      reasons: r?.reasons ?? ["no work action for this scope"],
+    };
+    if (!r || r.status !== "matched") {
+      notes.push(
+        `NO RATE — ${book.setCode}: ${(r?.reasons ?? ["no work action"]).slice(-1)[0]}.`,
+      );
+      return { ...l, materialRate: null, laborHours: null, rateSource: null, costRef, notes };
+    }
+    notes.push(
+      `Rate: ${r.ref} (historical starter data, requires review) — ${r.reasons.slice(3).join("; ")}.`,
+    );
+    if (r.material === null) notes.push("NO RATE — material blank in the cost book.");
+    if (r.laborHours === null) notes.push("NO RATE — labour hours blank in the cost book.");
+    return {
+      ...l,
+      materialRate: r.material,
+      laborHours: r.laborHours,
+      rateSource: r.ref,
+      costRef,
+      awaitingQuote: r.package
+        ? { package: r.package, budgetPerUnit: r.budgetEquipment }
+        : null,
+      notes,
+    };
+  });
+}

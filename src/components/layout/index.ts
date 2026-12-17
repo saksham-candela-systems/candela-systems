@@ -150,6 +150,12 @@ export const navGroups: NavGroup[] = [
         icon: IconBook2,
         group: "tools",
       },
+      {
+        title: "Cost Books",
+        url: "/cost-books",
+        icon: IconBook2,
+        group: "tools",
+      },
     ],
   },
 ];

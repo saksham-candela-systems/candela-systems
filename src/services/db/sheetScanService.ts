@@ -80,6 +80,8 @@ export type ScannedDocument = {
   /** True when nothing usable came back (no AI key, unreadable file, …). */
   failed: boolean;
   failureReason: string | null;
+  /** Parts of a large file and whether each was read (staged reading). */
+  coverage?: { part: string; status: "read" | "failed"; detail: string | null }[];
 };
 
 export type SheetScanResult = {

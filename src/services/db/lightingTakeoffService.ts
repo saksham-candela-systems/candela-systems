@@ -189,17 +189,63 @@ export const startLightingTakeoff = createServerFn({ method: "POST" })
       .update(S.lightingTakeoffs)
       .set({ status: "extracting", updatedAt: new Date() })
       .where(eq(S.lightingTakeoffs.id, takeoffId));
+    await acceptLightingJob(run.id, run.projectId, true);
     return { ok: true };
   });
 
+/** Accepts (or resumes) the durable background job for a takeoff. */
+async function acceptLightingJob(
+  takeoffId: number,
+  projectId: number,
+  resume: boolean,
+) {
+  const { enqueueJob } = await import("@/server/jobs/dbStore");
+  const { wakeWorker } = await import("@/server/jobs/worker");
+  const job = await enqueueJob({
+    kind: "lighting",
+    targetId: takeoffId,
+    projectId,
+    idempotencyKey: `lighting:${takeoffId}`,
+    createdBy: null,
+    resume,
+  });
+  wakeWorker();
+  return job;
+}
+
+/**
+ * Progress check. Processing runs in the server's background worker (it
+ * continues after the tab closes); this only accepts/resumes the job and
+ * reports its latest step.
+ */
 export const advanceLightingTakeoffFn = createServerFn({ method: "POST" })
-  .inputValidator((takeoffId: number) => takeoffId)
-  .handler(async ({ data: takeoffId }) => {
+  .inputValidator(
+    (input: number | { projectId: number; takeoffId: number }) =>
+      typeof input === "number" ? { projectId: null, takeoffId: input } : input,
+  )
+  .handler(async ({ data }) => {
     await (await import("@/server/viewer")).requireViewer("run a takeoff");
-    const { advanceLightingTakeoff } = await import(
-      "@/server/takeoff/lightingPackage"
-    );
-    return advanceLightingTakeoff(takeoffId);
+    const run = await loadRun(data.takeoffId);
+    if (data.projectId !== null && run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    if (run.status === "ready" || run.status === "failed")
+      return { done: true, message: run.status };
+    if (run.status === "uploading")
+      return { done: false, message: "Waiting for the upload to finish." };
+    const job = await acceptLightingJob(run.id, run.projectId, true);
+    return {
+      done: false,
+      message:
+        job.status === "blocked" || job.status === "failed"
+          ? (job.lastError ?? "Background processing stopped.")
+          : (job.lastMessage ?? "Processing in the background."),
+      job: {
+        status: job.status,
+        stepsDone: job.stepsDone,
+        attempts: job.attempts,
+        errorKind: job.errorKind,
+      },
+    };
   });
 
 export type LightingTakeoffView = {

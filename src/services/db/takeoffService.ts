@@ -554,8 +554,33 @@ export const advanceTakeoffRun = createServerFn({ method: "POST" })
     const run = await loadRun(data.runId);
     if (runScope(run) !== data.projectId)
       throw new Error("That takeoff belongs to another project.");
-    const { advanceRun } = await import("@/server/takeoff/pipeline");
-    return advanceRun(run.id);
+    // Processing runs in the server's background worker; this call only
+    // accepts/resumes the job and reports progress. Closing the tab does not
+    // stop it.
+    const TERMINAL = ["ready", "partial", "failed", "blocked", "cancelled"];
+    if (TERMINAL.includes(run.status))
+      return { status: run.status, did: "Nothing to do.", done: true };
+    const { enqueueJob } = await import("@/server/jobs/dbStore");
+    const { wakeWorker } = await import("@/server/jobs/worker");
+    const job = await enqueueJob({
+      kind: "general",
+      targetId: run.id,
+      projectId: data.projectId > 0 ? data.projectId : null,
+      idempotencyKey: `general:${run.id}`,
+      createdBy: null,
+      resume: true,
+    });
+    wakeWorker();
+    return {
+      status: run.status,
+      did:
+        job.status === "blocked" || job.status === "failed"
+          ? (job.lastError ?? "Background processing stopped.")
+          : (job.lastMessage ?? "Processing in the background."),
+      done: false,
+      busy: false,
+      waitMs: 3000,
+    };
   });
 
 export const cancelTakeoffRun = createServerFn({ method: "POST" })

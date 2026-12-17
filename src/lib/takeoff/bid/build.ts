@@ -5,10 +5,17 @@
  * open-item list. Pricing is applied separately (`applyRates`). Pure.
  */
 import {
+  normalizeType,
   parseProvideNotes,
   quantityTableFromItems,
-  scopeOf,
 } from "../est/stated";
+import {
+  pageScopes,
+  type SystemKey,
+  scopeForBox,
+  systemCoverage,
+  systemsOnPage,
+} from "../evidence/scope";
 import { compareSheets, markerCondition } from "../lighting/build";
 import { toLines } from "../lighting/pageAnalysis";
 import { UNTAGGED, issueStatus } from "../lighting/types";
@@ -1074,39 +1081,55 @@ export function statedLines(
     const p = pageOf(pages, s);
     if (!p?.textItems?.length) continue;
     const items = expandItems(p.textItems);
-    const text = items.map((i) => i.str).join(" ");
-    const alts = [
-      ...new Set(
-        [
-          ...text
-            .toUpperCase()
-            .matchAll(/\bALT(?:ERNATE)?\.?\s*(?:#\s*)?(EC-\d+|NO\.?\s*\d+)/g),
-        ].map((m) => m[1].replace(/NO\.?\s*/, "ALTERNATE NO.")),
-      ),
-    ];
-    const pageScope =
-      alts.length === 1 ? scopeOf(`ALT ${alts[0]}`) : { kind: "base" as const };
+    // Scope is assigned per VIEW from markers in/near the view, before
+    // aggregation. A page naming several alternates never defaults an
+    // unmarked view to BASE.
+    const ps = pageScopes(items);
     const ctx = {
       sheetKey: s.sheet,
       page: s.page,
       view: s.title ?? "",
-      scope: pageScope,
+      scope: { kind: "base" as const },
     };
-    const obs = [
-      ...quantityTableFromItems(items, ctx),
-      ...parseProvideNotes(text, { ...ctx, system: "electrical" }).filter(
-        (o) => o.quantity !== null && o.quantity > 1,
-      ),
-    ];
-    if (alts.length > 1 && obs.length)
+    // PROVIDE (n) notes are read per text line so each keeps its position.
+    const rows = new Map<number, typeof items>();
+    for (const it of items) {
+      const k = Math.round((it.box.y + it.box.h / 2) * 400);
+      rows.set(k, [...(rows.get(k) ?? []), it]);
+    }
+    const noteObs = [...rows.values()].flatMap((row) => {
+      const sorted = [...row].sort((a, b) => a.box.x - b.box.x);
+      const text = sorted.map((i) => i.str).join(" ");
+      const x0 = Math.min(...sorted.map((i) => i.box.x));
+      const y0 = Math.min(...sorted.map((i) => i.box.y));
+      const box = {
+        x: x0,
+        y: y0,
+        w: Math.max(...sorted.map((i) => i.box.x + i.box.w)) - x0,
+        h: Math.max(...sorted.map((i) => i.box.y + i.box.h)) - y0,
+      };
+      return parseProvideNotes(text, { ...ctx, system: "electrical" })
+        .filter((o) => o.quantity !== null && o.quantity > 1)
+        .map((o) => ({ ...o, box }));
+    });
+    const obs = [...quantityTableFromItems(items, ctx), ...noteObs].map((o, i) => ({
+      ...o,
+      id: `${s.sheet}:p${s.page}:stated:${i}`,
+      viewScope: scopeForBox(ps, o.box ?? null),
+    }));
+    const unresolvedScope = obs.filter((o) => o.viewScope.kind === "unresolved");
+    if (unresolvedScope.length)
       openItems.push(
-        `${s.sheet}: stated quantities on a page naming several alternates (${alts.join(", ")}) were put in BASE — assign each to its view.`,
+        `${s.sheet}: ${unresolvedScope.length} stated quantit${unresolvedScope.length === 1 ? "y" : "ies"} could not be assigned to BASE or one alternate (${[...new Set(unresolvedScope.flatMap((o) => (o.viewScope.kind === "unresolved" ? o.viewScope.candidates : [])))].join(", ")}) — kept out of BASE until assigned.`,
       );
     for (const o of obs) {
+      const vs = o.viewScope;
       const scopeNote =
-        o.scope.kind === "alternate"
-          ? `ALT ${o.scope.id} — page-level scope (${s.sheet} names only this alternate); confirm the view`
-          : "";
+        vs.kind === "alternate"
+          ? `ALT ${vs.id} — ${vs.why}`
+          : vs.kind === "unresolved"
+            ? `SCOPE UNRESOLVED (${vs.candidates.join(", ")}) — ${vs.why}`
+            : "";
       lines.push({
         id: o.id,
         trade: "electrical",
@@ -1181,8 +1204,47 @@ export function buildBid(input: {
   }
 
   const stated = statedLines(current, pages);
+  // A stated quantity (table / PROVIDE note) and the drawn instances of the
+  // same devices on the same sheet and scope are one representation: the
+  // stated figure is used, the drawn count on that sheet becomes a check.
+  for (const st of stated.lines) {
+    const sheet = st.dwg;
+    const type = normalizeType(st.description);
+    const scopeOfLine = (l: BidLine) => (/SCOPE UNRESOLVED/.test(l.details) ? "UNRESOLVED" : (/\bALT\s+(\S+)/.exec(l.details)?.[1] ?? "BASE"));
+    for (const d of lines) {
+      if (d.scope !== st.scope || !(sheet in d.perSheet)) continue;
+      if (normalizeType(d.description.replace(/^(Furnish & Install|Remove Existing|Relocate Existing)\s*/i, "")) !== type) continue;
+      if (scopeOfLine(d) !== scopeOfLine(st)) continue;
+      const counted = d.perSheet[sheet];
+      delete d.perSheet[sheet];
+      d.qty = sumPerSheet(d.perSheet);
+      d.notes.push(
+        `${sheet}: drawn count ${counted ?? "unknown"} not added — the sheet states ${st.qty ?? "?"} for the same devices${counted !== null && st.qty !== null && counted !== st.qty ? ` (variance: stated ${st.qty}, counted ${counted})` : ""}.`,
+      );
+    }
+  }
   lines.push(...stated.lines);
   openItems.push(...stated.openItems);
+
+  // Selected systems vs systems an active reader counted. FA on E sheets and
+  // security/AV on E-SEC sheets are detected from content, not prefix.
+  const sysPages = current
+    .map((s) => ({ sheet: s.sheet, text: (expandItems(pageOf(pages, s)?.textItems) ?? []).map((i) => i.str).join(" ") }))
+    .filter((p) => p.text);
+  const processedBy: SystemKey[] = ["lighting", "electrical"];
+  for (const t of TRADES) if (t.key !== "electrical" && lines.some((l) => l.trade === t.key)) processedBy.push(t.key as SystemKey);
+  for (const l of stated.lines) {
+    const sys = systemOfStated(l.description);
+    if (sys && !processedBy.includes(sys)) processedBy.push(sys);
+  }
+  const found = new Set(sysPages.flatMap((p) => systemsOnPage(p.text)));
+  const systems = systemCoverage({
+    pages: sysPages,
+    selected: [...new Set<SystemKey>(["electrical", "lighting", ...found])],
+    processedBy,
+  });
+  for (const sc of systems.filter((x) => x.status === "incomplete"))
+    openItems.push(`System incomplete: ${sc.why}.`);
 
   for (const t of TRADES)
     if (!current.some((s) => t.prefixes.includes(sheetPrefix(s.sheet))))
@@ -1214,5 +1276,14 @@ export function buildBid(input: {
     checks: [],
     openItems,
     mismatches,
+    systems,
   };
+}
+
+function systemOfStated(description: string): SystemKey | null {
+  const d = description.toUpperCase();
+  if (/CARD READER|DOOR CONTACT|CAMERA|PIR|MOTION|PIM|ACCESS NODE|INTERCOM/.test(d)) return "security";
+  if (/DISPLAY|PROJECTOR|TELEVISION|SCREEN|SPEAKER/.test(d)) return "av";
+  if (/CAT ?6|DATA|TEL|WIRELESS|WAP/.test(d)) return "communications";
+  return null;
 }

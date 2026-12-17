@@ -24,6 +24,7 @@ import { Route as ProtectedLumenAiRouteImport } from './routes/_protected/lumen-
 import { Route as ProtectedJobsRouteImport } from './routes/_protected/jobs'
 import { Route as ProtectedHttpLogsRouteImport } from './routes/_protected/http-logs'
 import { Route as ProtectedDraftsRouteImport } from './routes/_protected/drafts'
+import { Route as ProtectedCostBooksRouteImport } from './routes/_protected/cost-books'
 import { Route as ProtectedAuditsRouteImport } from './routes/_protected/audits'
 import { Route as ProtectedApprovalsRouteImport } from './routes/_protected/approvals'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api.trpc.$'
@@ -112,6 +113,11 @@ const ProtectedDraftsRoute = ProtectedDraftsRouteImport.update({
   path: '/drafts',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedCostBooksRoute = ProtectedCostBooksRouteImport.update({
+  id: '/cost-books',
+  path: '/cost-books',
+  getParentRoute: () => ProtectedRoute,
+} as any)
 const ProtectedAuditsRoute = ProtectedAuditsRouteImport.update({
   id: '/audits',
   path: '/audits',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/approvals': typeof ProtectedApprovalsRoute
   '/audits': typeof ProtectedAuditsRoute
+  '/cost-books': typeof ProtectedCostBooksRoute
   '/drafts': typeof ProtectedDraftsRoute
   '/http-logs': typeof ProtectedHttpLogsRoute
   '/jobs': typeof ProtectedJobsRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/approvals': typeof ProtectedApprovalsRoute
   '/audits': typeof ProtectedAuditsRoute
+  '/cost-books': typeof ProtectedCostBooksRoute
   '/drafts': typeof ProtectedDraftsRoute
   '/http-logs': typeof ProtectedHttpLogsRoute
   '/jobs': typeof ProtectedJobsRoute
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_protected/approvals': typeof ProtectedApprovalsRoute
   '/_protected/audits': typeof ProtectedAuditsRoute
+  '/_protected/cost-books': typeof ProtectedCostBooksRoute
   '/_protected/drafts': typeof ProtectedDraftsRoute
   '/_protected/http-logs': typeof ProtectedHttpLogsRoute
   '/_protected/jobs': typeof ProtectedJobsRoute
@@ -278,6 +287,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/approvals'
     | '/audits'
+    | '/cost-books'
     | '/drafts'
     | '/http-logs'
     | '/jobs'
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/approvals'
     | '/audits'
+    | '/cost-books'
     | '/drafts'
     | '/http-logs'
     | '/jobs'
@@ -336,6 +347,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_protected/approvals'
     | '/_protected/audits'
+    | '/_protected/cost-books'
     | '/_protected/drafts'
     | '/_protected/http-logs'
     | '/_protected/jobs'
@@ -480,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedDraftsRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/cost-books': {
+      id: '/_protected/cost-books'
+      path: '/cost-books'
+      fullPath: '/cost-books'
+      preLoaderRoute: typeof ProtectedCostBooksRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
     '/_protected/audits': {
       id: '/_protected/audits'
       path: '/audits'
@@ -577,6 +596,7 @@ declare module '@tanstack/react-router' {
 interface ProtectedRouteChildren {
   ProtectedApprovalsRoute: typeof ProtectedApprovalsRoute
   ProtectedAuditsRoute: typeof ProtectedAuditsRoute
+  ProtectedCostBooksRoute: typeof ProtectedCostBooksRoute
   ProtectedDraftsRoute: typeof ProtectedDraftsRoute
   ProtectedHttpLogsRoute: typeof ProtectedHttpLogsRoute
   ProtectedJobsRoute: typeof ProtectedJobsRoute
@@ -599,6 +619,7 @@ interface ProtectedRouteChildren {
 const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedApprovalsRoute: ProtectedApprovalsRoute,
   ProtectedAuditsRoute: ProtectedAuditsRoute,
+  ProtectedCostBooksRoute: ProtectedCostBooksRoute,
   ProtectedDraftsRoute: ProtectedDraftsRoute,
   ProtectedHttpLogsRoute: ProtectedHttpLogsRoute,
   ProtectedJobsRoute: ProtectedJobsRoute,

@@ -504,6 +504,10 @@ export type FeederCalc = {
   to: string | null;
   sets: number | null;
   conductorsPerSet: number | null;
+  /** Phase conductors per set, when the drawing states them separately. */
+  phasePerSet?: number | null;
+  /** Neutral conductors per set, when stated separately. */
+  neutralPerSet?: number | null;
   conductorSize: string | null;
   conductorMaterial: string | null;
   groundSize: string | null;
@@ -522,6 +526,10 @@ export type FeederCalc = {
 
 export type FeederQuantities = {
   conductorLf: number | null;
+  /** route × sets × phase/set; null unless phase count is known. */
+  phaseLf?: number | null;
+  /** route × sets × neutral/set; null unless neutral count is known. */
+  neutralLf?: number | null;
   groundLf: number | null;
   conduitLf: number | null;
   runLengthFt: number | null;
@@ -573,11 +581,21 @@ export function feederQuantities(f: FeederCalc): FeederQuantities {
       ? null
       : round4(xs.reduce<number>((a, b) => a * (b as number), 1));
 
-  const conductorLf = mul(f.sets, f.conductorsPerSet, run);
+  const split =
+    f.phasePerSet !== undefined && f.phasePerSet !== null && f.neutralPerSet !== undefined && f.neutralPerSet !== null;
+  const conductorLf = mul(
+    f.sets,
+    split ? (f.phasePerSet as number) + (f.neutralPerSet as number) : f.conductorsPerSet,
+    run,
+  );
+  const phaseLf = split ? mul(f.sets, f.phasePerSet ?? null, run) : null;
+  const neutralLf = split ? mul(f.sets, f.neutralPerSet ?? null, run) : null;
   const groundLf = f.groundSize ? mul(f.sets, f.groundsPerSet, run) : null;
   const conduitLf = mul(f.sets, run);
   return {
     conductorLf,
+    phaseLf,
+    neutralLf,
     groundLf,
     conduitLf,
     runLengthFt: run,

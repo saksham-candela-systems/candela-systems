@@ -42,7 +42,7 @@ export function useLightingTakeoff(projectId: number, id: number) {
   });
 }
 
-/** Drives the server state machine one slice at a time while processing. */
+/** Polls background progress while the server processes the takeoff. */
 export function useLightingDriver(
   projectId: number,
   id: number,
@@ -64,15 +64,18 @@ export function useLightingDriver(
       await prior;
       if (cancelled) return;
       try {
-        for (let i = 0; i < 2000 && !cancelled; i++) {
-          const r = await advanceLightingTakeoffFn({ data: id });
+        // The server's background worker does the processing; this loop only
+        // reports progress, so closing the tab does not stop the takeoff.
+        for (let i = 0; i < 5000 && !cancelled; i++) {
+          const r = await advanceLightingTakeoffFn({
+            data: { projectId, takeoffId: id },
+          });
           setMessage(r.message);
-          // Refresh in the background; the next step doesn't wait for it.
-          if (i % 3 === 0 && !r.done)
-            void qc.invalidateQueries({
-              queryKey: lightingTakeoffKey(projectId, id),
-            });
+          void qc.invalidateQueries({
+            queryKey: lightingTakeoffKey(projectId, id),
+          });
           if (r.done) break;
+          await new Promise((res) => setTimeout(res, 3000));
         }
         setError(null);
       } catch (e) {

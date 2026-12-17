@@ -26,6 +26,8 @@ export type Observation = {
   basis: "stated_table" | "stated_note" | "counted" | "schedule";
   action: "new" | "remove" | "relocate" | "reinstall" | "reuse" | "existing";
   source: string;
+  /** Position of the stated cell/note on the page (normalised view space). */
+  box?: { x: number; y: number; w: number; h: number } | null;
 };
 
 // ─── alternates ────────────────────────────────────────────────────────────
@@ -277,6 +279,7 @@ export function quantityTableFromItems(
   const sameRow = (a: PosItem, b: PosItem) =>
     Math.abs(cy(a) - cy(b)) < Math.max(a.box.h, b.box.h) * 0.6;
   const lines: string[] = [];
+  const boxes: PosItem["box"][] = [];
   items = items.filter((i) => i.str.trim());
   for (const c of items.filter((i) => /^Count$/i.test(i.str.trim()))) {
     const left = items
@@ -315,7 +318,16 @@ export function quantityTableFromItems(
         .sort((a, b) => b.box.x - a.box.x)[0];
       if (near) desc.push(near.str.trim());
     }
-    if (desc.length) lines.push(`${desc.join(" ")} ${q.str.trim()} Count`);
+    if (desc.length) {
+      lines.push(`${desc.join(" ")} ${q.str.trim()} Count`);
+      boxes.push(q.box);
+    }
   }
-  return parseQuantityTable(lines, ctx);
+  // Parsed line by line so each observation keeps its table-cell position.
+  const out: Observation[] = [];
+  lines.forEach((l, i) => {
+    for (const o of parseQuantityTable([l], ctx))
+      out.push({ ...o, id: `${ctx.sheetKey}:p${ctx.page}:tbl:${out.length}`, box: boxes[i] });
+  });
+  return out;
 }

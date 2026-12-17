@@ -139,18 +139,28 @@ async function fileBytes(
 // ─── cache (owner + project + bytes + page + stage + prompt + parser) ──────
 
 async function cached<T>(
-  key: string,
+  baseKey: string,
   scope: { ownerKey: string | null; projectId: number | null },
   produce: () => Promise<T>,
 ): Promise<{ value: T; fromCache: boolean }> {
   const d = await db();
   const { takeoffCache } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
+  const { scopedCacheParts, cacheRowAllowed } = await import(
+    "@/lib/takeoff/cacheScope"
+  );
+  // Bound to workspace + project + owner: never an unscoped hit.
+  const full = {
+    workspaceId: process.env.WORKSPACE_ID ?? process.env.VITE_WORKSPACE_ID ?? "default",
+    ...scope,
+  };
+  const key = sha256(scopedCacheParts(full, [baseKey]).join("|"));
   const [row] = await d
     .select()
     .from(takeoffCache)
     .where(eq(takeoffCache.cacheKey, key));
-  if (row) return { value: JSON.parse(row.payload) as T, fromCache: true };
+  if (row && cacheRowAllowed(row, full))
+    return { value: JSON.parse(row.payload) as T, fromCache: true };
   const value = await produce();
   await d
     .insert(takeoffCache)

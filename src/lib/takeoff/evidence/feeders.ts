@@ -52,13 +52,18 @@ export function conductorComposition(text: string | null): {
   let phase: number | null = null;
   let neutral: number | null = null;
   let ground: number | null = null;
+  let untagged = 0;
   for (const m of t.matchAll(/(\d+)\s*-?\s*#\s*(\d+\/0|\d+)\s*(?:AWG|KCMIL|MCM)?\s*(N(?:EUT(?:RAL)?)?|G(?:ND|ROUND)?|EGC|PH(?:ASE)?)?\b/g)) {
     const n = Number(m[1]);
     const tag = m[3] ?? "";
     if (/^N/.test(tag)) neutral = (neutral ?? 0) + n;
     else if (/^(G|EGC)/.test(tag)) ground = (ground ?? 0) + n;
     else if (/^PH/.test(tag)) phase = (phase ?? 0) + n;
+    else untagged += n;
   }
+  // Unlabelled conductors are phase ONLY when the neutral is labelled
+  // separately in the same callout (the composition is then explicit).
+  if (phase === null && neutral !== null && untagged > 0) phase = untagged;
   const ph = /\((\d)\s*PH(?:ASE)?\s*\+\s*N\)/.exec(t);
   if (ph) {
     phase = Number(ph[1]);

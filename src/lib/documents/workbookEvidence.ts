@@ -87,12 +87,14 @@ export function chunkEvidence(sheets: SheetEvidence[], maxChars: number): Eviden
       size = 0;
     };
     let last = header.row;
+    // Room for the part heading and the repeated header row.
+    const budget = Math.max(1_000, maxChars - header.text.length - 200);
     for (const r of s.rows) {
-      if (size + r.text.length + 1 > maxChars && buf.length) {
+      if (size + r.text.length + 1 > budget && buf.length) {
         flush(last);
         from = r.row;
       }
-      buf.push(r.text.length > maxChars ? `${r.text.slice(0, maxChars - 40)} …[row too long, cut]` : r.text);
+      buf.push(r.text.length > budget ? `${r.text.slice(0, budget - 40)} …[row too long, cut]` : r.text);
       size += r.text.length + 1;
       last = r.row;
     }

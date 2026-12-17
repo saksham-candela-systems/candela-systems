@@ -28,9 +28,17 @@ export const Route = createFileRoute("/api/lighting-page/$id")({
         const { eq } = await import("drizzle-orm");
         const db = await getDb();
         const [run] = await db
-          .select({ files: lightingTakeoffs.files })
+          .select({
+            files: lightingTakeoffs.files,
+            projectId: lightingTakeoffs.projectId,
+          })
           .from(lightingTakeoffs)
           .where(eq(lightingTakeoffs.id, id));
+        // Evidence is project content: a caller naming a project must name
+        // the takeoff's own project.
+        const project = url.searchParams.get("project");
+        if (run && project !== null && Number(project) !== run.projectId)
+          return new Response("Forbidden", { status: 403 });
         const file = run
           ? (
               JSON.parse(

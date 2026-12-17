@@ -714,10 +714,21 @@ async function tradesStep(
   const from = (spec.specScanned ?? 0) + 1;
   const to = Math.min(spec.pageCount ?? 0, from + SPEC_SCAN_PER_STEP - 1);
   try {
+    const { responsibilitiesIn } = await import(
+      "@/lib/takeoff/evidence/responsibility"
+    );
     for (let n = from; n <= to; n++) {
       const items = await pageItems(doc, n);
-      const sec = specSectionOf(items.map((i) => i.str).join(" "));
-      if (!sec || !specSectionWanted(sec.number)) continue;
+      const text = items.map((i) => i.str).join(" ");
+      const sec = specSectionOf(text);
+      // Responsibility statements (furnish/install/connect/test, temporary
+      // work, excavation, pads, allowances, exclusions) from every page.
+      const resp = responsibilitiesIn(text, `${spec.name} p.${n}`);
+      if (!sec || !specSectionWanted(sec.number)) {
+        const base = resp.length ? specBase(n) : null;
+        if (base) await savePage(takeoffId, { ...base, responsibilities: resp });
+        continue;
+      }
       const base = specBase(n);
       if (!base) continue;
       const keepText = /^012[13]/.test(sec.number);
@@ -726,6 +737,7 @@ async function tradesStep(
         title: `SECTION ${sec.number} – ${sec.title}`,
         specSection: sec,
         textItems: keepText ? compactItems(items) : undefined,
+        responsibilities: resp,
       });
       // Allowance / alternate schedules sit on the section's later pages.
       for (

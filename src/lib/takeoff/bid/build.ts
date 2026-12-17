@@ -16,6 +16,11 @@ import {
   systemCoverage,
   systemsOnPage,
 } from "../evidence/scope";
+import { equipmentOn, mergeEquipment } from "../evidence/equipment";
+import {
+  responsibilitiesIn,
+  responsibilityConflicts,
+} from "../evidence/responsibility";
 import { compareSheets, markerCondition } from "../lighting/build";
 import { toLines } from "../lighting/pageAnalysis";
 import { UNTAGGED, issueStatus } from "../lighting/types";
@@ -1246,6 +1251,69 @@ export function buildBid(input: {
   for (const sc of systems.filter((x) => x.status === "incomplete"))
     openItems.push(`System incomplete: ${sc.why}.`);
 
+  // Equipment from one-lines, risers and panel/gear schedules: one physical
+  // item per building + tag across views (a panel's lighting-load mention is
+  // not a panel takeoff). Existing gear is reported, not priced.
+  const equipObs = current
+    .filter((s) => /ONE[- ]?LINE|RISER|PANEL|SCHEDULE|DIAGRAM|POWER DISTRIBUTION/i.test(s.title ?? "") && sheetPrefix(s.sheet) === "E")
+    .flatMap((s) => {
+      const p = pageOf(pages, s);
+      if (!p?.textItems?.length) return [];
+      return equipmentOn(toLines(expandItems(p.textItems)).map((l) => l.map((i) => i.str).join(" ")), { building: s.building ?? null, sheet: s.sheet });
+    });
+  const equipment = mergeEquipment(equipObs);
+  const KIND_LABEL: Record<string, string> = {
+    panelboard: "Panelboard",
+    switchboard: "Switchboard",
+    transformer: "Transformer",
+    ats: "Automatic Transfer Switch",
+    generator: "Generator",
+    disconnect: "Disconnect",
+    dimmer_rack: "Dimmer Rack",
+    relay_rack: "Relay Rack",
+  };
+  for (const e of equipment) {
+    if (e.existing) continue;
+    const theatrical = e.kind === "dimmer_rack" || e.kind === "relay_rack";
+    lines.push({
+      id: `equip|${e.key}`,
+      trade: theatrical ? "theatrical" : "electrical",
+      csi: "",
+      csiTitle: "",
+      csiFromSpecs: false,
+      scope: "new",
+      code: e.tag,
+      description: `${KIND_LABEL[e.kind]} ${e.tag}${e.amps ? ` ${e.amps}A` : ""}${e.kva ? ` ${e.kva} KVA` : ""}`,
+      unit: "EA",
+      perSheet: Object.fromEntries(e.sheets.map((sh, i) => [sh, i === 0 ? 1 : 0])),
+      qty: 1,
+      dwg: e.sheets.join(", "),
+      details: "",
+      scheduleQty: null,
+      scheduleSource: null,
+      materialRate: null,
+      laborHours: null,
+      rateSource: null,
+      notes: [
+        `Equipment observed on ${e.sheets.join(", ")} (one physical item${e.sheets.length > 1 ? " across views" : ""}).`,
+        ...(e.conflict ? [`Unresolved: ${e.conflict} — rating not used.`] : []),
+      ],
+      building: e.building,
+      system: theatrical ? "theatrical" : null,
+    });
+  }
+
+  // Responsibilities (separate from trade/action/alternate scope): specs and
+  // manuals as scanned, plus notes on the current drawing sheets.
+  const responsibilities = [
+    ...pages.flatMap((p) => p.responsibilities ?? []),
+    ...sysPages.flatMap((p) => responsibilitiesIn(p.text, `sheet ${p.sheet}`)),
+  ];
+  for (const c of responsibilityConflicts(responsibilities))
+    openItems.push(
+      `Responsibility conflict — ${c.topic.replace("_", " ")} of ${c.subject.toLowerCase()}: ${c.parties.join(" vs ")} (${c.sources.join("; ")}). Resolve before pricing.`,
+    );
+
   for (const t of TRADES)
     if (!current.some((s) => t.prefixes.includes(sheetPrefix(s.sheet))))
       openItems.push(
@@ -1277,6 +1345,8 @@ export function buildBid(input: {
     openItems,
     mismatches,
     systems,
+    responsibilities,
+    equipment,
   };
 }
 

@@ -108,6 +108,10 @@ export type BidResult = {
   /** Plain-language open items for the estimator. */
   openItems: string[];
   mismatches: string[];
+  /** Gear from one-lines / risers / schedules, merged across views. */
+  equipment?: import("../evidence/equipment").Equipment[];
+  /** Who furnishes/installs/connects/tests etc., with sources. */
+  responsibilities?: import("../evidence/responsibility").Responsibility[];
   /** Systems found in the drawings vs systems an active reader counted. */
   systems?: import("../evidence/scope").SystemCoverage[];
   /** The explicitly selected cost book that priced the lines, if any. */

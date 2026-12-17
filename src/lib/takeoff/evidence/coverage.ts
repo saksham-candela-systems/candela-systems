@@ -26,14 +26,104 @@ export type FileCoverage = {
   pages: { page: number; status: PageDisposition; reason: string }[];
 };
 
+export type ExtractionStatus = "read" | "partial" | "failed" | "unread";
+
+/**
+ * Content adequacy, separate from accounting: a page can be indexed (it has
+ * a disposition) while its relevant content was not adequately read.
+ */
+export type ExtractionCoverage = {
+  pages: {
+    file: string;
+    page: number;
+    sheet: string | null;
+    status: ExtractionStatus;
+    reason: string;
+  }[];
+  complete: boolean;
+  problems: string[];
+};
+
 export type PackageCoverage = {
   files: FileCoverage[];
   totals: Record<PageDisposition, number>;
   totalPages: number;
-  /** True only when nothing is pending/failed/unresolved. */
+  /** Every file/page has a disposition and none is pending/failed/unresolved. */
+  accountingComplete: boolean;
+  /** Accounting complete AND every relevant page's content adequately read. */
   complete: boolean;
   problems: string[];
+  extraction: ExtractionCoverage;
 };
+
+const RELEVANT_KINDS = new Set([
+  "lighting_plan",
+  "removal_plan",
+  "enlarged_plan",
+  "fixture_schedule",
+  "legend",
+  "panel_schedule",
+  "other_electrical",
+]);
+
+/** Relevant = an electrical-family drawing page, or an unclassified page that may hold scope. */
+export function extractionCoverage(
+  files: PackageFile[],
+  pages: PageRecord[],
+  sheets: SheetIssue[],
+): ExtractionCoverage {
+  const superseded = new Set(
+    sheets
+      .filter((s) => s.status === "superseded")
+      .map((s) => `${s.fileSha}:${s.page}`),
+  );
+  const nameOf = new Map(files.map((f) => [f.sha256, f.path ?? f.name]));
+  const out: ExtractionCoverage["pages"] = [];
+  for (const p of pages) {
+    if (p.fileKind !== "drawings" && p.fileKind !== "addendum") continue;
+    if (p.drawingList || superseded.has(`${p.fileSha}:${p.page}`)) continue;
+    const relevant = p.sheet
+      ? RELEVANT_KINDS.has(p.kind) || /^(E|FA|T)/.test(p.sheet)
+      : !p.hasText;
+    if (!relevant) continue;
+    const file = nameOf.get(p.fileSha) ?? p.fileName;
+    const label = p.sheet
+      ? `${p.building ? `${p.building}-` : ""}${p.sheet}`
+      : null;
+    let status: ExtractionStatus = "read";
+    let reason = "text layer read";
+    if (p.visionError) {
+      status = "failed";
+      reason = `picture reader failed: ${p.visionError}`;
+    } else if (
+      p.visionComplete === false ||
+      (p.visionUnread?.length ?? 0) > 0
+    ) {
+      status = "partial";
+      reason = `not completely read${p.visionUnread?.length ? `: ${p.visionUnread.join("; ")}` : ""}`;
+    } else if (!p.hasText && !p.vision) {
+      status = "unread";
+      reason = p.sheet
+        ? "scanned page: no text layer and no picture reading"
+        : "unclassified page with no text layer — may hold scope";
+    } else if (p.coverage?.visionNeeded && !p.vision) {
+      status = "unread";
+      reason = `graphic-only drawing areas not picture-read (${p.coverage.graphicOnly} cell(s))`;
+    } else if (p.legendError) {
+      status = "partial";
+      reason = `legend picture reading failed: ${p.legendError}`;
+    }
+    out.push({ file, page: p.page, sheet: label, status, reason });
+  }
+  const bad = out.filter((x) => x.status !== "read");
+  return {
+    pages: out,
+    complete: bad.length === 0,
+    problems: bad.map(
+      (b) => `${b.sheet ?? `${b.file} p.${b.page}`}: ${b.reason}`,
+    ),
+  };
+}
 
 const EMPTY: Record<PageDisposition, number> = {
   processed: 0,
@@ -222,13 +312,17 @@ export function packageCoverage(
         `${fc.name}: ${bad.length} page(s) ${[...new Set(bad.map((b) => b.status))].join("/")}`,
       );
   }
+  const accountingComplete =
+    totals.pending === 0 && totals.failed === 0 && totals.unresolved === 0;
+  const extraction = extractionCoverage(files, pages, sheets);
   return {
     files: out,
     totals,
     totalPages,
-    complete:
-      totals.pending === 0 && totals.failed === 0 && totals.unresolved === 0,
+    accountingComplete,
+    complete: accountingComplete && extraction.complete,
     problems,
+    extraction,
   };
 }
 

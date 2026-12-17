@@ -9,7 +9,13 @@
  */
 
 export type JobKind = "lighting" | "general";
-export type JobStatus = "queued" | "running" | "done" | "failed" | "blocked";
+export type JobStatus =
+  | "queued"
+  | "running"
+  | "done"
+  | "partial"
+  | "failed"
+  | "blocked";
 export type ErrorKind = "transient" | "configuration" | "fatal";
 
 export type JobRow = {
@@ -32,7 +38,7 @@ export interface JobStore {
   completeStep(
     jobId: number,
     owner: string,
-    r: { done: boolean; message: string },
+    r: { done: boolean; message: string; partial?: boolean },
   ): Promise<boolean>;
   fail(
     jobId: number,
@@ -41,8 +47,35 @@ export interface JobStore {
   ): Promise<void>;
 }
 
-export type StepResult = { done: boolean; message: string; busy?: boolean };
-export type StepHandler = (job: JobRow) => Promise<StepResult>;
+/**
+ * Typed outcome of one step. "partial" = finished with a valid draft but
+ * some regions failed (visible, not hidden); "blocked" = configuration
+ * problem (no retry); "failed" = cannot continue.
+ */
+export type StepOutcome =
+  | "progress"
+  | "done"
+  | "partial"
+  | "blocked"
+  | "failed";
+export type StepResult = {
+  done: boolean;
+  message: string;
+  busy?: boolean;
+  outcome?: StepOutcome;
+};
+export type StepHandler = (
+  job: JobRow,
+  ctx: { fence: () => Promise<boolean> },
+) => Promise<StepResult>;
+
+/** Thrown when a worker discovers it no longer holds the job lease. */
+export class LeaseLostError extends Error {
+  constructor() {
+    super("Job lease lost to another worker; progress not committed.");
+    this.name = "LeaseLostError";
+  }
+}
 
 export const MAX_ATTEMPTS = 5;
 
@@ -95,8 +128,23 @@ export async function runOneStep(opts: {
     () => void opts.store.heartbeat(job.id, opts.owner, leaseMs),
     Math.max(1_000, Math.floor(leaseMs / 3)),
   );
+  let lost = false;
+  const fence = async () => {
+    if (lost) return false;
+    lost = !(await opts.store.heartbeat(job.id, opts.owner, leaseMs));
+    return !lost;
+  };
   try {
-    const result = await opts.handlers[job.kind](job);
+    const result = await opts.handlers[job.kind](job, { fence });
+    if (lost) return { job, result, error: "lease lost" };
+    if (result.outcome === "blocked" || result.outcome === "failed") {
+      await opts.store.fail(job.id, opts.owner, {
+        kind: result.outcome === "blocked" ? "configuration" : "fatal",
+        message: result.message,
+        retryAt: null,
+      });
+      return { job, result };
+    }
     if (result.busy) {
       // Someone else (e.g. a legacy browser loop) holds the target's own lock.
       await opts.store.fail(job.id, opts.owner, {
@@ -106,9 +154,15 @@ export async function runOneStep(opts: {
       });
       return { job, result };
     }
-    await opts.store.completeStep(job.id, opts.owner, result);
+    await opts.store.completeStep(job.id, opts.owner, {
+      done: result.done,
+      message: result.message,
+      partial: result.outcome === "partial",
+    });
     return { job, result };
   } catch (err) {
+    if (err instanceof LeaseLostError || lost)
+      return { job, result: null, error: "lease lost" };
     const kind = classifyError(err);
     const message = err instanceof Error ? err.message : String(err);
     const attempts = job.attempts + 1;
@@ -134,6 +188,7 @@ export async function drain(opts: {
   concurrency?: number;
   maxSteps?: number;
   leaseMs?: number;
+  now?: () => number;
 }): Promise<number> {
   let steps = 0;
   const max = opts.maxSteps ?? 1_000;

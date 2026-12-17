@@ -157,3 +157,71 @@ export function routeLength(input: {
     why: `${v.length} vertices, ${Math.round(pts)} pt at ${input.scale.label}`,
   };
 }
+
+/** Persisted route evidence on a feeder (estimator-drawn vertices). */
+export type FeederRoute = {
+  sheetLabel: string;
+  /** Vertices in PDF points of the source sheet (coordinate contract). */
+  vertices: { x: number; y: number }[];
+  /** Which scale note of that sheet/view the route is measured under. */
+  scaleLabel: string | null;
+  /** Filled by the server: result of the measurement. */
+  feet?: number | null;
+  why?: string;
+};
+
+/**
+ * Measure a persisted route under the sheet's own scale notes. With several
+ * view scales the chosen label must match one; NTS / no scale → unresolved.
+ */
+export function measureFeederRoute(input: {
+  route: FeederRoute;
+  sheetScaleText: string | null;
+  sheetScaleNone: boolean;
+}): { feet: number | null; basis: "measured" | "unknown"; why: string } {
+  if (input.sheetScaleNone)
+    return {
+      feet: null,
+      basis: "unknown",
+      why: `${input.route.sheetLabel} is marked "Scale: None"; measured length refused`,
+    };
+  const notes = viewScales(
+    (input.sheetScaleText ?? "")
+      .split(/\s*[;|]\s*|\n/)
+      .filter(Boolean)
+      .map((t) => ({
+        str: /SCALE/i.test(t) ? t : `SCALE: ${t}`,
+        box: { x: 0, y: 0, w: 0, h: 0 },
+      })),
+  );
+  if (!notes.length)
+    return {
+      feet: null,
+      basis: "unknown",
+      why: `no scale read for ${input.route.sheetLabel}; measured length refused`,
+    };
+  const pick = input.route.scaleLabel
+    ? notes.find((n) =>
+        n.label
+          .replace(/\s+/g, "")
+          .toUpperCase()
+          .includes(
+            input.route.scaleLabel?.replace(/\s+/g, "").toUpperCase() ?? "",
+          ),
+      )
+    : notes.length === 1
+      ? notes[0]
+      : null;
+  if (!pick)
+    return {
+      feet: null,
+      basis: "unknown",
+      why: `${input.route.sheetLabel} has ${notes.length} view scales (${notes.map((n) => n.label).join("; ")}); choose the view the route is on`,
+    };
+  const r = routeLength({ vertices: input.route.vertices, scale: pick });
+  return {
+    feet: r.feet,
+    basis: r.basis === "measured" ? "measured" : "unknown",
+    why: `${input.route.sheetLabel}: ${r.why}`,
+  };
+}

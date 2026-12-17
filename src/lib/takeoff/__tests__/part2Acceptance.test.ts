@@ -702,7 +702,7 @@ describe("C. incomplete reading stays visible", () => {
 });
 
 describe("D. views, alternates and stated quantities", () => {
-  it("enlarged-only devices count once; main/enlarged duplicates reconcile", () => {
+  it("enlarged-only devices count once; unlinked overlaps stay ambiguous", () => {
     const r = buildLightingResult({
       files: [],
       projectName: "T",
@@ -731,11 +731,13 @@ describe("D. views, alternates and stated quantities", () => {
         }),
       ]),
     });
-    expect(lineQty(r, "F1")).toBe(2);
+    // Part 2B: same region + type does not prove every instance repeats —
+    // without a saved view link the F1 overlap is ambiguous, not "2".
+    expect(lineQty(r, "F1")).toBeNull();
     expect(lineQty(r, "F2")).toBe(1);
     expect(
       r.observations?.some(
-        (o) => o.kind === "duplicate_view" && o.tag === "F1",
+        (o) => o.kind === "ambiguous_view" && o.tag === "F1",
       ),
     ).toBe(true);
   });

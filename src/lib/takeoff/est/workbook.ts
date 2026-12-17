@@ -8,6 +8,7 @@
  * when nothing is outstanding.
  */
 import { Recalc, recalcCheck } from "../bid/recalc";
+import { type Blocker, dedupeBlockers, lineBlockers } from "./readiness";
 import {
   type Cell,
   type CellStyle,
@@ -72,6 +73,12 @@ export type EstimateSettings = {
     area: Input<number>;
   }[];
   alternates: { id: string; label: string; semantics: string }[];
+  /**
+   * Readiness blockers from the package/bid (coverage, systems, sheet
+   * issues, observations, responsibilities). Line-level blockers (quotes,
+   * unresolved scope, unknown building) are added from the lines.
+   */
+  blockers?: Blocker[];
 };
 
 export const SECTION_ORDER = [
@@ -101,6 +108,7 @@ export const SECTION_ORDER = [
 ] as const;
 
 const RECAP = "Bid Recap & Summary";
+const READINESS = "Readiness";
 const s = (v: string, st?: CellStyle): Cell => ({ t: "s", v, s: st });
 const n = (v: number, st?: CellStyle): Cell => ({ t: "n", v, s: st });
 const b = (st: CellStyle): Cell => ({ t: "b", s: st });
@@ -193,6 +201,22 @@ export function buildEstimateSheets(
     );
     areaRow[bd.code] = `$D$${r}`;
   });
+  // Readiness: one count cell that every complete total depends on.
+  const blockers = readinessOf(lines, st);
+  const blR = inRow0 + inputs.length + st.buildings.length;
+  recap.put(blR, 1, s("Open readiness blockers (count)"));
+  recap.put(blR, 3, n(blockers.length, "inputDecimal"));
+  recap.put(
+    blR,
+    4,
+    s(
+      blockers.length
+        ? `complete bid blank until resolved — see the "${READINESS}" sheet`
+        : "none",
+      "note",
+    ),
+  );
+  const BL = `'${RECAP}'!$D$${blR}`;
 
   const tabs: Sheet[] = [];
   const mats: Sheet[] = [];
@@ -482,8 +506,8 @@ export function buildEstimateSheets(
     const tab = `'${bd.tab}'`;
     recap.put(R, 1, s(bd.name));
     recap.put(R, 11, f(`${tab}!Q${G.out}`, "decimal"));
-    recap.put(R, 2, f(`IF(L${R}=0,${tab}!K${G.mat},"")`, "money"));
-    recap.put(R, 3, f(`IF(L${R}=0,${tab}!O${G.lab},"")`, "money"));
+    recap.put(R, 2, f(`IF(AND(L${R}=0,${BL}=0),${tab}!K${G.mat},"")`, "money"));
+    recap.put(R, 3, f(`IF(AND(L${R}=0,${BL}=0),${tab}!O${G.lab},"")`, "money"));
     recap.put(
       R,
       4,
@@ -658,12 +682,18 @@ export function buildEstimateSheets(
     `E${bondR}`,
   ];
   recap.put(baseR, 2, s("BASE BID PRICE", "bold"));
-  recap.put(baseR, 4, f(guard(parts, parts.join("+")), "totalMoney"));
+  recap.put(
+    baseR,
+    4,
+    f(`IF(${BL}=0,${guard(parts, parts.join("+"))},"")`, "totalMoney"),
+  );
   recap.put(
     baseR,
     5,
     s(
-      "blank until every line, rate, allowance and markup input is known",
+      blockers.length
+        ? `INCOMPLETE — ${blockers.length} readiness blocker(s) open; see the priced portion and the "${READINESS}" sheet`
+        : "blank until every line, rate, allowance and markup input is known",
       "note",
     ),
   );
@@ -725,6 +755,28 @@ export function buildEstimateSheets(
   if (mh + man.length + 2 >= inRow0)
     throw new Error("Recap layout overlaps the inputs block");
 
+  const rd = new Grid();
+  rd.put(1, 0, s(`READINESS — ${st.projectName}`, "title"));
+  rd.put(
+    2,
+    0,
+    s(
+      blockers.length
+        ? `${blockers.length} open blocker(s): the complete bid is blank. This file is a DRAFT.`
+        : "No open blockers.",
+      "bold",
+    ),
+  );
+  ["KIND", "BUILDING", "BLOCKER", "SOURCE"].forEach((h, c) => {
+    rd.put(4, c, s(h, "header"));
+  });
+  blockers.forEach((bk, i) => {
+    rd.put(5 + i, 0, s(bk.kind));
+    rd.put(5 + i, 1, s(bk.building ?? "project"));
+    rd.put(5 + i, 2, s(bk.message, "wrap"));
+    rd.put(5 + i, 3, s(bk.source ?? ""));
+  });
+
   const sheets: Sheet[] = [
     {
       name: RECAP,
@@ -734,6 +786,7 @@ export function buildEstimateSheets(
     },
     ...tabs,
     ...mats,
+    { name: READINESS, rows: rd.rows, colWidths: [14, 12, 90, 30] },
   ];
   for (const sh of sheets)
     sh.rows = sh.rows.map((row) => row.map((c) => c ?? null));
@@ -777,6 +830,10 @@ export type EstimateSummary = {
   unpricedLines: number;
   /** Packages whose supply still awaits a vendor quote (totals incomplete). */
   awaitingQuotes?: string[];
+  /** Typed readiness blockers (same list the workbook counts). */
+  blockers: Blocker[];
+  /** True only when the complete BASE BID PRICE is stated. */
+  complete: boolean;
 };
 
 /**
@@ -843,5 +900,21 @@ export function summarizeEstimate(
         ),
       ),
     ].sort(),
+    blockers: readinessOf(lines, st),
+    complete: get("BASE BID PRICE") !== null,
   };
+}
+
+/** The exact blocker list the workbook counts. */
+export function readinessOf(
+  lines: EstimateLine[],
+  st: EstimateSettings,
+): Blocker[] {
+  return dedupeBlockers([
+    ...(st.blockers ?? []),
+    ...lineBlockers(
+      lines,
+      st.buildings.map((bd) => bd.code),
+    ),
+  ]);
 }

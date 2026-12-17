@@ -52,6 +52,12 @@ export type BidLine = {
   definition?: import("../lighting/types").DefinitionRef | null;
   /** Explicit system/equipment class from definition context, if any. */
   system?: string | null;
+  /**
+   * Item category from the line's own source (fixture schedule, legend
+   * category, definition text, one-line gear). Pricing uses this — never
+   * the mere presence of a definition or tag.
+   */
+  category?: import("../itemCategory").ItemCategory;
   /** Cost-book rate trace (set:key[+company@vN]) and match reasons. */
   costRef?: {
     ref: string | null;
@@ -59,6 +65,12 @@ export type BidLine = {
     status: "matched" | "missing" | "ambiguous";
     reasons: string[];
   } | null;
+  /**
+   * View-level scope assigned before aggregation: "BASE", an alternate id
+   * ("EC-1", "ALT-1") or "UNRESOLVED". The same type in BASE and EC-1 is two
+   * lines.
+   */
+  viewScope?: string;
   /** Supply priced by a package with no accepted vendor quote yet. */
   awaitingQuote?: { package: string; budgetPerUnit: number | null } | null;
 };
@@ -108,6 +120,9 @@ export type BidResult = {
   /** Plain-language open items for the estimator. */
   openItems: string[];
   mismatches: string[];
+  /** Typed readiness blockers for the complete bid (coverage, systems…). */
+  blockers?: import("../est/readiness").Blocker[];
+  responsibilityConflicts?: import("../evidence/responsibility").ResponsibilityConflict[];
   /** Gear from one-lines / risers / schedules, merged across views. */
   equipment?: import("../evidence/equipment").Equipment[];
   /** Who furnishes/installs/connects/tests etc., with sources. */

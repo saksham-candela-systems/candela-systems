@@ -33,6 +33,7 @@ import {
   feederQuantities,
 } from "@/lib/takeoff/quantities";
 import { matchRate, type RateRecord } from "@/lib/takeoff/rates";
+import { categoryOf, systemOfCategory } from "@/lib/takeoff/itemCategory";
 import {
   catalogueRateSourceString,
   matchCatalogueRate,
@@ -1258,6 +1259,7 @@ export async function buildRows(run: Run): Promise<void> {
       spec?: string | null;
       condition?: string;
       family?: string | null;
+      category?: string | null;
       size?: import("@/lib/costBook/parse").SizeInfo | null;
     },
   ) => {
@@ -1270,11 +1272,30 @@ export async function buildRows(run: Run): Promise<void> {
             : extra.condition === "existing"
               ? null
               : ("install" as const);
-      const system = resolver.systemForTrade(tab);
+      // Explicit category from the legend's own category field and
+      // definition text, then the discipline; never "has a definition".
+      const disciplineCat =
+        tab === "fire_alarm"
+          ? ("fire_alarm" as const)
+          : tab === "communications"
+            ? ("communications" as const)
+            : null;
+      const category =
+        extra.family !== undefined
+          ? null
+          : categoryOf({
+              trade: tab,
+              description,
+              field: extra.category ?? null,
+              sourceCategory: disciplineCat,
+            });
+      const system = category
+        ? systemOfCategory(category)
+        : resolver.systemForTrade(tab);
       const installFamily =
         extra.family !== undefined
           ? extra.family
-          : resolver.familyFor({ description, unit });
+          : resolver.familyFor({ description, unit, category });
       const family = action
         ? resolver.actionFamilyFor({ action, system, installFamily, unit })
         : null;
@@ -1373,6 +1394,7 @@ export async function buildRows(run: Run): Promise<void> {
       model: info?.model,
       spec: info?.rating,
       condition: a.condition,
+      category: info?.category ?? null,
     });
     const reasons = new Set<ReviewReason>([...a.reasons, ...p.reasons]);
     if (!info)

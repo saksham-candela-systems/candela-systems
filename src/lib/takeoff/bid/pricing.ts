@@ -11,6 +11,7 @@ import {
   catalogueRateSourceString,
   matchCatalogueRate,
 } from "../catalogueRates";
+import { categoryOf, systemOfCategory } from "../itemCategory";
 import type { BidLine } from "./types";
 
 /** The item noun the catalogue should match: no action, code or tag. */
@@ -104,14 +105,19 @@ export function applyCostBookRates(
     if (l.scope === "remain")
       return { ...l, notes: [...notes, "Not priced (no work)."] };
     const action = resolve.actionForScope(l.scope);
-    const system = resolve.systemForTrade(l.system ?? l.trade);
-    const isLightingFixture = !!l.definition && l.trade === "electrical";
-    const isTheatrical = system === "theatrical";
+    // Explicit item category; results saved before categories existed fall
+    // back to their recorded system (fixtures were tagged "lighting_fixture").
+    const category =
+      l.category ??
+      (l.system === "lighting_fixture"
+        ? "lighting_fixture"
+        : categoryOf({ trade: l.trade, description: l.description }));
+    const system = systemOfCategory(category);
+    const isLightingFixture = category === "lighting_fixture";
     const installFamily = resolve.familyFor({
       description: l.description,
       unit: l.unit,
-      isLightingFixture,
-      isTheatrical,
+      category,
     });
     const family = action
       ? resolve.actionFamilyFor({

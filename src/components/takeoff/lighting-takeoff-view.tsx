@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { BidReport } from "@/components/takeoff/bid-report";
 import { PageEvidence } from "@/components/takeoff/lighting-evidence";
+import { SystemScopeCard } from "@/components/takeoff/system-scope-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -180,11 +181,11 @@ export function LightingTakeoffView({
             <Button
               size="sm"
               variant="outline"
-              disabled={processing || rebuild.isPending}
+              disabled={(processing && !v.error) || rebuild.isPending}
               onClick={() => rebuild.mutate()}
             >
               <IconRefresh className="size-4" />{" "}
-              {v.status === "failed" ? "Resume" : "Rebuild"}
+              {v.status === "failed" || v.error ? "Resume" : "Rebuild"}
             </Button>
             {r ? (
               <a
@@ -278,6 +279,7 @@ export function LightingTakeoffView({
         </TabsContent>
         <TabsContent value="files">
           <CoverageCard view={v} />
+          <SystemScopeCard projectId={projectId} />
           <FilesTab view={v} />
         </TabsContent>
         <TabsContent value="sheets">
@@ -735,6 +737,18 @@ function CoverageCard({ view }: { view: View }) {
             </Badge>
           ))}
         </div>
+        {cov.extraction && !cov.extraction.complete && (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">
+              Content not adequately read ({cov.extraction.problems.length})
+            </p>
+            <ul className="list-disc pl-5 text-xs text-muted-foreground">
+              {cov.extraction.problems.slice(0, 12).map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {cov.problems.length > 0 && (
           <ul className="list-disc pl-5 text-xs text-muted-foreground">
             {cov.problems.slice(0, 12).map((p) => (
@@ -836,6 +850,29 @@ function BidEstimateCard({ view }: { view: View }) {
             Rates from cost book "{view.result.bid.costBook.title}" —{" "}
             {view.result.bid.costBook.label}.
           </p>
+        )}
+        {e.blockers?.length > 0 && (
+          <Alert variant="destructive">
+            <AlertTitle>
+              Complete bid not stated — {e.blockers.length} open blocker(s)
+            </AlertTitle>
+            <AlertDescription>
+              <ul className="list-disc pl-4 text-xs">
+                {e.blockers.slice(0, 15).map((bk) => (
+                  <li key={`${bk.kind}-${bk.building}-${bk.message}`}>
+                    <span className="font-medium">{bk.kind}</span>
+                    {bk.building ? ` (${bk.building})` : ""}: {bk.message}
+                  </li>
+                ))}
+              </ul>
+              {e.blockers.length > 15 && (
+                <p className="text-xs">
+                  …and {e.blockers.length - 15} more (see the Readiness sheet in
+                  the export).
+                </p>
+              )}
+            </AlertDescription>
+          </Alert>
         )}
         {(e.awaitingQuotes?.length ?? 0) > 0 && (
           <Alert>

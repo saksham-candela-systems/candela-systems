@@ -324,14 +324,12 @@ function ProjectSelection({ setId }: { setId: number }) {
     queryFn: () => getProjectCostBook({ data: projectId as number }),
     enabled: projectId !== null,
   });
-  const [wage, setWage] = useState("");
   const save = useMutation({
     mutationFn: (sel: number | null) =>
       selectProjectCostBook({
         data: {
           projectId: projectId as number,
           setId: sel,
-          wagePerHour: wage === "" ? null : Number(wage),
         },
       }),
     onSuccess: () => {
@@ -367,15 +365,6 @@ function ProjectSelection({ setId }: { setId: number }) {
             ))}
           </NativeSelect>
         </Field>
-        <Field className="w-40">
-          <FieldLabel>Wage $/h (optional)</FieldLabel>
-          <Input
-            inputMode="decimal"
-            value={wage}
-            onChange={(e) => setWage(e.target.value)}
-            placeholder="not set"
-          />
-        </Field>
         <Button
           disabled={projectId === null || save.isPending}
           onClick={() => save.mutate(setId)}
@@ -394,7 +383,7 @@ function ProjectSelection({ setId }: { setId: number }) {
             {current.isLoading
               ? "Loading…"
               : current.data
-                ? `Currently: ${current.data.title} (selected ${current.data.selectedAt.slice(0, 10)} by ${current.data.selectedBy ?? "—"}${current.data.wagePerHour !== null ? `, wage $${current.data.wagePerHour}/h` : ""})`
+                ? `Currently: ${current.data.title} (selected ${current.data.selectedAt.slice(0, 10)} by ${current.data.selectedBy ?? "—"}}). Labour rate is set in the takeoff's Rates & markups.`
                 : "Currently: shared rate catalogue (no cost book selected)"}
           </p>
         )}

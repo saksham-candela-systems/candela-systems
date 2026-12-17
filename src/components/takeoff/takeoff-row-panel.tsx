@@ -628,6 +628,11 @@ function FeederEditor({
     lengthBasis: calc.lengthBasis,
     allowanceFt: String(calc.allowanceFt),
     allowanceNote: calc.allowanceNote ?? "",
+    routeSheet: calc.route?.sheetLabel ?? "",
+    routeScale: calc.route?.scaleLabel ?? "",
+    routeVertices: (calc.route?.vertices ?? [])
+      .map((v) => `${v.x},${v.y}`)
+      .join("; "),
   });
   const save = useMutation({
     mutationFn: () => {
@@ -640,6 +645,21 @@ function FeederEditor({
         return x;
       };
       const route = n(f.routeLengthFt);
+      // Drawn route: "x,y; x,y; …" in PDF points of the source sheet.
+      const vertices = f.routeVertices
+        .split(";")
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => {
+          const [x, y] = p.split(",").map((v) => Number(v.trim()));
+          if (!Number.isFinite(x) || !Number.isFinite(y))
+            throw new Error(`Route vertex "${p}" is not "x,y" in PDF points.`);
+          return { x, y };
+        });
+      if (vertices.length && (vertices.length < 2 || !f.routeSheet.trim()))
+        throw new Error(
+          "A measured route needs a sheet and at least two vertices.",
+        );
       return updateFeeder({
         data: {
           projectId,
@@ -654,6 +674,13 @@ function FeederEditor({
             lengthBasis: route === null ? "unknown" : f.lengthBasis,
             allowanceFt: n(f.allowanceFt) ?? 0,
             allowanceNote: f.allowanceNote || null,
+            route: vertices.length
+              ? {
+                  sheetLabel: f.routeSheet.trim(),
+                  scaleLabel: f.routeScale.trim() || null,
+                  vertices,
+                }
+              : null,
           },
         },
       });
@@ -744,9 +771,44 @@ function FeederEditor({
           onChange={(e) => setF({ ...f, allowanceNote: e.target.value })}
         />
       </Field>
+      <div className="grid grid-cols-3 gap-2">
+        <Field>
+          <FieldLabel>Route sheet</FieldLabel>
+          <Input
+            placeholder="e.g. AMS-E311"
+            value={f.routeSheet}
+            onChange={(e) => setF({ ...f, routeSheet: e.target.value })}
+          />
+        </Field>
+        <Field>
+          <FieldLabel>View scale</FieldLabel>
+          <Input
+            placeholder='e.g. 1/8" = 1&apos;-0"'
+            value={f.routeScale}
+            onChange={(e) => setF({ ...f, routeScale: e.target.value })}
+          />
+        </Field>
+        <Field className="col-span-3">
+          <FieldLabel>Route vertices (PDF points, x,y; x,y; …)</FieldLabel>
+          <Input
+            placeholder="100,200; 820,200; 820,640"
+            value={f.routeVertices}
+            onChange={(e) => setF({ ...f, routeVertices: e.target.value })}
+          />
+        </Field>
+      </div>
+      {calc.route?.why && (
+        <p className="text-xs text-muted-foreground">
+          Measured route evidence: {calc.route.why}
+          {calc.route.feet === null
+            ? " — length unresolved"
+            : ` → ${calc.route.feet} ft`}
+        </p>
+      )}
       <FieldDescription>
         Conductor LF = sets × conductors × (route + allowance); conduit LF =
-        sets × (route + allowance). Calculated by the app.
+        sets × (route + allowance). A drawn route is measured under that sheet's
+        scale; NTS or unknown scale stays unresolved.
       </FieldDescription>
       <Button
         size="sm"

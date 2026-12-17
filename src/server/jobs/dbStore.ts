@@ -66,7 +66,7 @@ export const dbJobStore: JobStore = {
     const { db, sql } = await deps();
     const res = await db.execute(sql`
       UPDATE background_jobs SET
-        status = ${r.done ? "done" : "running"},
+        status = ${r.partial ? "partial" : r.done ? "done" : "running"},
         steps_done = steps_done + 1,
         attempts = 0,
         last_message = ${r.message.slice(0, 2000)},

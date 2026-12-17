@@ -522,6 +522,8 @@ export type FeederCalc = {
   allowanceNote: string | null;
   /** Source sheet says "Scale: None" — measuring from it is refused. */
   sourceScaleNone: boolean;
+  /** Persisted measured route (vertices + view scale) and its evidence. */
+  route?: import("./evidence/feeders").FeederRoute | null;
 };
 
 export type FeederQuantities = {

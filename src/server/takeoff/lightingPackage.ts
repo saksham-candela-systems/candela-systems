@@ -307,14 +307,67 @@ async function update(
     .where(eq(S.lightingTakeoffs.id, takeoffId));
 }
 
+/**
+ * Provider outages and configuration problems must reach the job runner
+ * (retry with backoff / block) instead of being recorded as a page that
+ * "could not be read". Only genuine per-page reading failures (bad reply,
+ * unreadable drawing) are kept on the page as a visible partial result.
+ */
+async function rethrowIfRetryable(err: unknown) {
+  const { classifyError } = await import("@/server/jobs/core");
+  if (classifyError(err) !== "fatal") throw err;
+}
+
 // ─── the state machine ─────────────────────────────────────────────────────
 
 export type LightingAdvance = { done: boolean; message: string };
 
+/** Final job outcome from the stored takeoff (failed / partial draft / done). */
+export async function lightingOutcome(
+  takeoffId: number,
+): Promise<{ outcome: "done" | "partial" | "failed"; message: string }> {
+  const { db, S, eq } = await deps();
+  const [run] = await db
+    .select({
+      status: S.lightingTakeoffs.status,
+      error: S.lightingTakeoffs.error,
+      result: S.lightingTakeoffs.result,
+    })
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+  if (!run || run.status === "failed")
+    return { outcome: "failed", message: run?.error ?? "Takeoff failed." };
+  const result = run.result
+    ? (JSON.parse(
+        run.result,
+      ) as import("@/lib/takeoff/lighting/types").LightingResult)
+    : null;
+  const cov = result?.coverage;
+  if (cov && !cov.complete)
+    return {
+      outcome: "partial",
+      message: `Draft ready; ${cov.problems.length + (cov.extraction?.problems.length ?? 0)} region(s)/page(s) not adequately read.`,
+    };
+  return { outcome: "done", message: "Takeoff ready." };
+}
+
 export async function advanceLightingTakeoff(
   takeoffId: number,
-  opts: { throwOnError?: boolean } = {},
+  opts: {
+    throwOnError?: boolean;
+    /** Lease check: false = another worker owns this job now; do not commit. */
+    fence?: () => Promise<boolean>;
+  } = {},
 ): Promise<LightingAdvance> {
+  // Progress (files / stage) is committed only while this worker still
+  // holds the job lease, so a stale worker cannot overwrite newer progress.
+  const commit = async (set: Parameters<typeof update>[1]) => {
+    if (opts.fence && !(await opts.fence())) {
+      const { LeaseLostError } = await import("@/server/jobs/core");
+      throw new LeaseLostError();
+    }
+    await update(takeoffId, set);
+  };
   const { db, S, eq } = await deps();
   const [run] = await db
     .select()
@@ -340,10 +393,10 @@ export async function advanceLightingTakeoff(
       );
       if (next) {
         const msg = await extractStep(takeoffId, next);
-        await update(takeoffId, { files: JSON.stringify(files) });
+        await commit({ files: JSON.stringify(files) });
         return { done: false, message: msg };
       }
-      await update(takeoffId, {
+      await commit({
         status: run.useVision ? "vision" : "trades",
       });
       return { done: false, message: "All files read." };
@@ -351,14 +404,14 @@ export async function advanceLightingTakeoff(
     if (run.status === "vision") {
       const msg = await visionStep(takeoffId, files, run.projectId);
       if (msg) return { done: false, message: msg };
-      await update(takeoffId, { status: "trades" });
+      await commit({ status: "trades" });
       return { done: false, message: "Picture reading finished." };
     }
     if (run.status === "trades") {
       const msg = await tradesStep(takeoffId, files);
-      await update(takeoffId, { files: JSON.stringify(files) });
+      await commit({ files: JSON.stringify(files) });
       if (msg) return { done: false, message: msg };
-      await update(takeoffId, { status: "building" });
+      await commit({ status: "building" });
       return { done: false, message: "Trade sheets read." };
     }
     if (run.status === "building") {
@@ -370,9 +423,16 @@ export async function advanceLightingTakeoff(
     const message = err instanceof Error ? err.message : String(err);
     if (opts.throwOnError) {
       // Background worker: transient failures keep the checkpoint and are
-      // retried with backoff; configuration/fatal errors stop the takeoff.
-      const { classifyError } = await import("@/server/jobs/core");
-      if (classifyError(err) !== "transient")
+      // retried with backoff; a configuration problem leaves the stage as is
+      // (blocked, resumable); anything else fails the takeoff.
+      const { classifyError, LeaseLostError } = await import(
+        "@/server/jobs/core"
+      );
+      if (err instanceof LeaseLostError) throw err;
+      const kind = classifyError(err);
+      if (kind === "configuration")
+        await update(takeoffId, { error: `Blocked: ${message}` });
+      else if (kind === "fatal")
         await update(takeoffId, { status: "failed", error: message });
       throw err;
     }
@@ -577,10 +637,14 @@ export async function buildPricedBid(
   );
   const { loadCatalogueIndex } = await import("./catalogueIndex");
   const { db, S, sql } = await deps();
-  const bid = buildBid({ files, pages, lighting });
-  const [{ n }] = await db
+  const systemScope = projectId
+    ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
+    : [];
+  const bid = buildBid({ files, pages, lighting, systemScope });
+  const [cnt] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(S.catalogueLabor);
+  const n = Number(cnt?.n ?? 0);
   const book = projectId
     ? await (await import("@/server/costBook/store")).projectCostBook(projectId)
     : null;
@@ -845,6 +909,7 @@ async function tradeLegendStep(
       legendError: null,
     });
   } catch (err) {
+    await rethrowIfRetryable(err);
     await savePage(takeoffId, {
       ...page,
       legendSymbols: [],
@@ -917,6 +982,7 @@ async function readNoTextPage(
     noText.kind = sheetKind(sheet, noText.title, false);
     noText.indexSource = "vision";
   } catch (err) {
+    await rethrowIfRetryable(err);
     noText.visionError = err instanceof Error ? err.message : String(err);
   }
   if (!noText.sheet && !noText.visionError)
@@ -985,6 +1051,7 @@ async function visionSchedulesAndPlans(
       }
       page.scheduleSource = filled ? "vision" : "vision_failed";
     } catch (err) {
+      await rethrowIfRetryable(err);
       page.scheduleSource = "vision_failed";
       page.visionError = err instanceof Error ? err.message : String(err);
     }
@@ -1050,7 +1117,7 @@ async function readPlanByPicture(
     const tiled = await tiledPagePdf(one, 1);
     const removal = target.kind === "removal_plan";
     const view = tiled
-      ? `Page 1 is the whole sheet for orientation; pages 2-${tiled.tiles + 1} are zoomed tiles in reading order (${tiled.cols} across, ${tiled.rows} down). Count from the tiles; count each fixture once even if it touches two tiles.`
+      ? `Page 1 is the whole sheet for orientation; pages 2-${tiled.tiles + 1} are zoomed tiles in reading order (${tiled.cols} across, ${tiled.rows} down). Count from the tiles; count each fixture once even if it touches two tiles. Report each fixture you can locate as its own count (qty 1) with "box" in coordinates of PAGE 1 (0–1 of the whole sheet, top-left origin) — overlapping reports of one fixture are merged by position afterwards.`
       : "";
     const instruction = removal
       ? `Sheet ${target.sheet} is an ELECTRICAL REMOVALS plan. ${view} Count ONLY existing LIGHT FIXTURES drawn DASHED (to be removed). Do NOT count fixtures marked ERL or EXR, and ignore receptacles, switches, sensors, devices, panels, fire alarm, data, security, AV, theatrical and rigging items. Report condition "demolish". Use tag "TRACK HEAD" for track lighting heads; use the fixture's type tag only if one is printed next to it (types: ${tags.join(", ") || "none"}); otherwise tag "EXISTING". One count per room or area. If a group can't be counted reliably give qty null and ambiguous true.`
@@ -1100,11 +1167,22 @@ async function readPlanByPicture(
             qty: c.ambiguous ? null : c.qty,
             region: c.region,
             box: c.box,
-            note: c.note,
+            // A grouped count with no position cannot be checked against the
+            // tile overlap: say so instead of presenting it as verified.
+            note:
+              tiled && !c.box && (c.qty ?? 0) > 1
+                ? [
+                    c.note,
+                    "grouped count without positions — tile-overlap duplicates not verifiable",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : c.note,
           };
         }),
     );
   } catch (err) {
+    await rethrowIfRetryable(err);
     page.visionError = err instanceof Error ? err.message : String(err);
   }
   await savePage(takeoffId, page);

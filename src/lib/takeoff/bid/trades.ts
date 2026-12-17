@@ -19,7 +19,9 @@ export const TRADES: TradeDef[] = [
   {
     key: "electrical",
     tab: "Electrical",
-    prefixes: ["E", "ED", "T", "TD"],
+    // FA and TS (technology / security) sheets are electrical-family scope:
+    // a dedicated FA sheet is read, never treated as absent.
+    prefixes: ["E", "ED", "T", "TD", "FA", "TS"],
     defaultCsi: { number: "260000", title: "ELECTRICAL" },
   },
   {

@@ -34,9 +34,13 @@ import type {
   TakeoffDecision,
 } from "./types";
 import { packageCoverage } from "../evidence/coverage";
+import { pageScopes, scopeForBox, scopeLabel } from "../evidence/scope";
 import {
+  mapThroughLink,
+  matchInstances,
   reconcileEnlarged,
   reconcileTextPicture,
+  type ViewLink,
 } from "../evidence/observations";
 import { PSEUDO_TAG_LABEL, TRACK_HEAD, UNTAGGED, issueStatus } from "./types";
 
@@ -527,6 +531,10 @@ export function buildLightingResult(input: {
   projectName: string | null;
   decisions?: TakeoffDecision[];
 }): LightingResult {
+  // Saved estimator view links (enlarged view ↔ main-plan area).
+  const viewLinks: ViewLink[] = (input.decisions ?? []).flatMap((d) =>
+    d.kind === "link_view" && d.link ? [d.link] : [],
+  );
   const flags: ReviewFlag[] = [];
   const log: string[] = [];
   const { pages } = input;
@@ -709,6 +717,33 @@ export function buildLightingResult(input: {
   const unknownSheets = new Set<string>();
   const hitsBySheet = new Map<string, TagHit[]>();
   const observations: NonNullable<LightingResult["observations"]> = [];
+  // View-level BASE/alternate scope of an observation position, from the
+  // page's own view titles and alternate markers (assigned before totals).
+  const scopeCache = new Map<string, ReturnType<typeof pageScopes>>();
+  const scopeAt = (fileSha: string, page: number, box: Box | null) => {
+    const k = `${fileSha}:${page}`;
+    let ps = scopeCache.get(k);
+    if (!ps) {
+      const pr = pages.find((x) => x.fileSha === fileSha && x.page === page);
+      const items = pr?.textItems?.length
+        ? pr.textItems.map(([str, x, y, w, h]) => ({
+            str,
+            box: { x, y, w, h },
+          }))
+        : pr?.title
+          ? [
+              {
+                str: pr.title.toUpperCase(),
+                box: { x: 0.5, y: 0.97, w: 0.2, h: 0.01 },
+              },
+            ]
+          : [];
+      ps = pageScopes(items);
+      scopeCache.set(k, ps);
+    }
+    const vs = scopeForBox(ps, box);
+    return { label: scopeLabel(vs), why: vs.why };
+  };
 
   for (const s of plans) {
     const p = pageOf(pages, s);
@@ -817,10 +852,13 @@ export function buildLightingResult(input: {
     const region = regionOf(r.s.title);
     const building = r.s.building ?? null;
     const defKey = defKeyFor(building, r.hit.tag);
-    const key = `${r.s.sheet}|${region}|${defKey ?? `unresolved:${r.hit.tag}`}|${r.condition}`;
+    const vs = scopeAt(r.s.fileSha, r.s.page, r.hit.box);
+    const key = `${r.s.sheet}|${region}|${defKey ?? `unresolved:${r.hit.tag}`}|${r.condition}${vs.label === "BASE" ? "" : `|${vs.label}`}`;
     let g = gmap.get(key);
     if (!g) {
       g = {
+        viewScope: vs.label,
+        viewScopeWhy: vs.why,
         id: key,
         sheet: r.s.sheet,
         sheetRevision: r.s.issue,
@@ -869,47 +907,107 @@ export function buildLightingResult(input: {
       if (h.tag !== UNTAGGED)
         byTag.set(h.tag, [...(byTag.get(h.tag) ?? []), h.box]);
     const building = s.building ?? null;
+    // Instance-level correspondence: an explicit saved view link maps
+    // enlarged positions onto the main plan; each enlarged instance is then
+    // matched one-to-one. Without a link, an overlapping type is ambiguous.
+    const link = viewLinks.find(
+      (l) =>
+        l.enlargedSheet === s.sheet &&
+        linked.some((m) => m.sheet === l.mainSheet),
+    );
     for (const [tag, boxes] of byTag) {
-      const onMain = linked.length
-        ? groups
-            .filter(
-              (g) =>
-                linked.some((m) => m.sheet === g.sheet) &&
-                g.tag === tag &&
-                g.condition === "new",
-            )
-            .reduce((n, g) => n + (g.qty ?? 0), 0)
-        : 0;
-      if (linked.length && onMain > 0) {
-        observations.push({
+      const mainGroups = linked.length
+        ? groups.filter(
+            (g) =>
+              linked.some((m) => m.sheet === g.sheet) &&
+              g.tag === tag &&
+              g.condition === "new",
+          )
+        : [];
+      const onMain = mainGroups.reduce((n, g) => n + (g.qty ?? 0), 0);
+      const push = (
+        qty: number | null,
+        bx: Box[],
+        note: string,
+        suffix: string,
+      ) =>
+        groups.push({
+          id: `${s.sheet}|${area}|${tag}|new|enlarged${suffix}`,
           sheet: s.sheet,
+          sheetRevision: s.issue,
+          fileName: s.fileName,
+          fileSha: s.fileSha,
+          page: s.page,
+          region: area,
           tag,
-          qty: boxes.length,
-          kind: "duplicate_view",
-          why: `enlarged plan repeats ${tag} shown on ${linked.map((m) => m.sheet).join(", ")} (${onMain} there) — counted once, on the main plan`,
+          condition: "new",
+          qty,
+          basis: "text",
+          boxes: bx,
+          note,
+          building,
+          definitionKey: defKeyFor(building, tag),
         });
+      if (!linked.length) {
+        push(
+          null,
+          boxes,
+          "enlarged plan not linked to a main-plan area — not counted until linked",
+          "",
+        );
+        unknownSheets.add(s.sheet);
         continue;
       }
-      groups.push({
-        id: `${s.sheet}|${area}|${tag}|new|enlarged`,
+      if (onMain === 0) {
+        push(
+          boxes.length,
+          boxes,
+          `enlarged plan only (linked to ${linked.map((m) => m.sheet).join(", ")}); counted once`,
+          "",
+        );
+        continue;
+      }
+      if (link) {
+        const mainBoxes = mainGroups
+          .filter((g) => g.sheet === link.mainSheet)
+          .flatMap((g) => g.boxes);
+        const c = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+        const r = matchInstances(
+          mainBoxes.map(c),
+          boxes.map((b) => mapThroughLink(link, c(b))),
+          0.01,
+        );
+        if (r.matched)
+          observations.push({
+            sheet: s.sheet,
+            tag,
+            qty: r.matched,
+            kind: "duplicate_view",
+            why: `${r.matched} enlarged ${tag} match main-plan instances on ${link.mainSheet} through the saved view link — counted once, on the main plan`,
+          });
+        if (r.extraEnlarged.length)
+          push(
+            r.extraEnlarged.length,
+            r.extraEnlarged.map((i) => boxes[i]),
+            `${r.extraEnlarged.length} ${tag} shown only on the enlarged plan (no main-plan instance at the linked position); counted once`,
+            "|extra",
+          );
+        continue;
+      }
+      observations.push({
         sheet: s.sheet,
-        sheetRevision: s.issue,
-        fileName: s.fileName,
-        fileSha: s.fileSha,
-        page: s.page,
-        region: area,
         tag,
-        condition: "new",
-        qty: linked.length ? boxes.length : null,
-        basis: "text",
-        boxes,
-        note: linked.length
-          ? `enlarged plan only (linked to ${linked.map((m) => m.sheet).join(", ")}); counted once`
-          : "enlarged plan not linked to a main-plan area — not counted until linked",
-        building,
-        definitionKey: defKeyFor(building, tag),
+        qty: null,
+        kind: "ambiguous_view",
+        why: `enlarged plan shows ${boxes.length} ${tag}; linked main plan(s) ${linked.map((m) => m.sheet).join(", ")} show ${onMain}. Which instances repeat is unproven — physical count between ${Math.max(onMain, boxes.length)} and ${onMain + boxes.length}. Save a view link to match them.`,
       });
-      if (!linked.length) unknownSheets.add(s.sheet);
+      push(
+        null,
+        boxes,
+        "enlarged/main overlap unproven — quantity unresolved until the view is linked",
+        "|ambiguous",
+      );
+      unknownSheets.add(s.sheet);
     }
     if (!linked.length)
       flag({
@@ -988,6 +1086,33 @@ export function buildLightingResult(input: {
     const enlarged = reconcileEnlarged(
       p.vision.map((v, i) => ({ ...v, region: v.region ?? null, _i: i })),
     );
+    for (const a of enlarged.ambiguous) {
+      observations.push({
+        sheet: s.sheet,
+        tag: a.obs.tag,
+        qty: null,
+        kind: "ambiguous_view",
+        why: a.why,
+      });
+      groups.push({
+        id: `${s.sheet}|${a.obs.region}|${a.obs.tag}|${a.obs.condition}|vision-ambiguous|${a.obs._i}`,
+        sheet: s.sheet,
+        sheetRevision: s.issue,
+        fileName: s.fileName,
+        fileSha: s.fileSha,
+        page: s.page,
+        region: a.obs.region ?? regionOf(s.title),
+        tag: a.obs.tag,
+        condition: a.obs.condition,
+        qty: null,
+        basis: "vision",
+        boxes: a.obs.box ? [a.obs.box] : [],
+        note: a.why,
+        building,
+        definitionKey: defKeyFor(building, a.obs.tag),
+      });
+      unknownSheets.add(s.sheet);
+    }
     for (const d of enlarged.duplicates)
       observations.push({
         sheet: s.sheet,
@@ -1296,6 +1421,12 @@ export function buildLightingResult(input: {
   }
 
   // ── estimate lines ────────────────────────────────────────────────────
+  for (const g of groups)
+    if (!g.viewScope) {
+      const vs = scopeAt(g.fileSha, g.page, g.boxes[0] ?? null);
+      g.viewScope = vs.label;
+      g.viewScopeWhy = vs.why;
+    }
   const lines = buildLines(groups, defByKey, plans, unknownSheets);
   for (const l of lines)
     if (l.flag)

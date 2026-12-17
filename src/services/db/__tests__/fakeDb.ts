@@ -475,8 +475,38 @@ class InsertBuilder {
         run(skip).then(onfulfilled, onrejected),
       returning: () => run(skip),
     });
+    // Upsert on the target columns (drizzle's onConflictDoUpdate).
+    const upsert = (opts: {
+      target: unknown | unknown[];
+      set: Row;
+    }): Thenable => {
+      const targets = (
+        Array.isArray(opts.target) ? opts.target : [opts.target]
+      ).map((c) => this.db.info(c).key);
+      const go = () =>
+        Promise.resolve().then(() => {
+          const rows = this.db.require(this.table);
+          const out: Row[] = [];
+          for (const row of list) {
+            const hit = rows.find((r) =>
+              targets.every((k) => same(r[k], row[k])),
+            );
+            if (hit) {
+              Object.assign(hit, opts.set);
+              out.push({ ...hit });
+            } else out.push({ ...this.db.insertRow(this.table, row) });
+          }
+          return out;
+        });
+      return {
+        // biome-ignore lint/suspicious/noThenProperty: mirrors drizzle's thenable builder
+        then: (onfulfilled, onrejected) => go().then(onfulfilled, onrejected),
+        returning: () => go(),
+      };
+    };
     return Object.assign(make(false), {
       onConflictDoNothing: (_opts?: unknown) => make(true),
+      onConflictDoUpdate: upsert,
     });
   }
 }

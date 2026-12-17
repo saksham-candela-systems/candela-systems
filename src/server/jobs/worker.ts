@@ -24,19 +24,34 @@ export const CONCURRENCY = 2;
 
 export async function jobHandlers(): Promise<Record<JobKind, StepHandler>> {
   return {
-    lighting: async (job) => {
-      const { advanceLightingTakeoff } = await import(
+    lighting: async (job, { fence }) => {
+      const { advanceLightingTakeoff, lightingOutcome } = await import(
         "@/server/takeoff/lightingPackage"
       );
       const r = await advanceLightingTakeoff(job.targetId, {
         throwOnError: true,
+        fence,
       });
-      return { done: r.done, message: r.message };
+      if (!r.done)
+        return { done: false, message: r.message, outcome: "progress" };
+      // Typed final outcome from what was stored, not from "done" alone.
+      const o = await lightingOutcome(job.targetId);
+      return { done: true, message: o.message, outcome: o.outcome };
     },
     general: async (job) => {
       const { advanceRun } = await import("@/server/takeoff/pipeline");
       const r = await advanceRun(job.targetId);
-      return { done: r.done, message: r.did, busy: r.busy };
+      const outcome =
+        r.status === "blocked"
+          ? "blocked"
+          : r.status === "failed" || r.status === "cancelled"
+            ? "failed"
+            : r.status === "partial"
+              ? "partial"
+              : r.done
+                ? "done"
+                : "progress";
+      return { done: r.done, message: r.did, busy: r.busy, outcome };
     },
   };
 }

@@ -34,6 +34,11 @@ vi.mock("@/server/takeoff/ai", () => ({
   }),
 }));
 vi.mock("@/lib/db", () => ({ getDb: async () => holder.db }));
+vi.mock("@tanstack/react-start/server-only", () => ({}));
+vi.mock("@/server/jobs/worker", () => ({
+  wakeWorker: vi.fn(),
+  ensureWorker: vi.fn(),
+}));
 vi.mock("@/server/viewer", () => ({
   requireViewer: async () => ({
     authenticated: true,
@@ -296,6 +301,7 @@ beforeEach(async () => {
     files: schema.files,
     takeoffRuns: schema.takeoffRuns,
     projectCostBooks: schema.projectCostBooks,
+    backgroundJobs: schema.backgroundJobs,
     takeoffSheets: schema.takeoffSheets,
     takeoffSymbols: schema.takeoffSymbols,
     takeoffDetections: schema.takeoffDetections,
@@ -413,6 +419,47 @@ describe("takeoff recovery", () => {
     await advanceRun(1);
     expect(aiCheck).toHaveBeenCalledTimes(1);
   });
+  it("through the real worker handler a blocked run is recorded as a blocked job, not done", async () => {
+    seedRun(1, 100, 5);
+    for (const s of db.all(schema.takeoffSheets)) s.indexStatus = "pending";
+    aiCheck.mockResolvedValue({
+      ok: false,
+      error: {
+        category: "key_missing",
+        scope: "configuration",
+        message: "No key",
+        attempts: 1,
+      },
+    });
+    const { jobHandlers } = await vi.importActual<
+      typeof import("@/server/jobs/worker")
+    >("@/server/jobs/worker");
+    const { runOneStep } = await import("@/server/jobs/core");
+    const job = {
+      id: 1,
+      kind: "general" as const,
+      targetId: 1,
+      projectId: 1,
+      status: "queued" as const,
+      leaseOwner: null,
+      stepsDone: 0,
+      attempts: 0,
+    };
+    const calls: string[] = [];
+    const store = {
+      claim: async () => ({ ...job }),
+      heartbeat: async () => true,
+      completeStep: async (_id: number, _o: string, r: { done: boolean }) => {
+        calls.push(r.done ? "done" : "progress");
+        return true;
+      },
+      fail: async (_id: number, _o: string, e: { kind: string }) => {
+        calls.push(`fail:${e.kind}`);
+      },
+    };
+    await runOneStep({ store, owner: "w", handlers: await jobHandlers() });
+    expect(calls).toEqual(["fail:configuration"]);
+  });
   it("does not reset anything until configuration is usable", async () => {
     seedRun(1, 100, 5);
     const before = JSON.stringify(db.all(schema.takeoffSheets));
@@ -505,6 +552,59 @@ describe("takeoff build", () => {
     expect(conductor?.unit).toBe("LF");
     expect(conductor?.qty).toBeNull();
     expect(conductor?.assumptions).toMatch(/not shown/);
+  });
+
+  it("a drawn route is measured under the sheet's view scale and fills conductor/conduit footage", async () => {
+    seedRun(1, 100, 5);
+    await buildRows(await run(1));
+    const sheet = db
+      .all(schema.takeoffSheets)
+      .find((x) => x.sheetLabel === "E.201");
+    Object.assign(sheet as object, { scaleText: '1/8" = 1\'-0"' });
+    const conductor = rowsOf(1).find((r) => r.rowKey.endsWith("|conductor"));
+    const calc = JSON.parse(String(conductor?.calc));
+    const save = (route: unknown) =>
+      svc.updateFeeder({
+        data: {
+          projectId: 100,
+          runId: 1,
+          rowId: conductor?.id as string,
+          calc: { ...calc, sets: 2, conductorsPerSet: 4, route },
+        },
+      } as never);
+    // 720 pt at 1/8" = 1'-0" (1 in paper = 8 ft) → 80 ft
+    await save({
+      sheetLabel: "E.201",
+      scaleLabel: null,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 720, y: 0 },
+      ],
+    });
+    let rows = rowsOf(1);
+    expect(rows.find((r) => r.rowKey.endsWith("|conductor"))?.qty).toBe(640);
+    expect(rows.find((r) => r.rowKey.endsWith("|conduit"))?.qty).toBe(160);
+    expect(rows.find((r) => r.rowKey.endsWith("|conductor"))?.qtyBasis).toBe(
+      "measured",
+    );
+    expect(
+      rows.find((r) => r.rowKey.endsWith("|conductor"))?.assumptions,
+    ).toMatch(/Measured route: E.201: 2 vertices, 720 pt/);
+    // NTS → unresolved, not measured.
+    Object.assign(sheet as object, { scaleText: "NTS" });
+    await save({
+      sheetLabel: "E.201",
+      scaleLabel: null,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 720, y: 0 },
+      ],
+    });
+    rows = rowsOf(1);
+    expect(rows.find((r) => r.rowKey.endsWith("|conductor"))?.qty).toBeNull();
+    expect(
+      rows.find((r) => r.rowKey.endsWith("|conductor"))?.assumptions,
+    ).toMatch(/not to scale|NTS/);
   });
 
   it("rebuilding from the same checkpoints (retry/resume) does not duplicate rows", async () => {

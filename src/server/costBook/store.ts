@@ -259,3 +259,117 @@ export async function ensureLumenStarter(actor: string | null) {
     actor,
   });
 }
+
+/**
+ * Saves a new company rate version (override of a seed key, or a custom
+ * entry). The seed row is never edited; earlier versions stay in history.
+ */
+export async function saveCompanyRateVersion(
+  data: import("@/services/db/costBookService").CompanyRateInput,
+  actor: string,
+) {
+  const { db, S, and, eq, isNull, desc } = await deps();
+
+  let base: {
+    seedEntryId: number | null;
+    seedKey: string | null;
+    description: string;
+    unitNormalized: "EA" | "FT" | "LS";
+    system: string;
+    action: string;
+    family: string;
+    sizeLabel: string | null;
+    sizeKind: string | null;
+    sizeOrder: number | null;
+  };
+  let rateKey: string;
+  if (data.seedKey) {
+    const [seed] = await db
+      .select()
+      .from(S.costBookEntries)
+      .where(
+        and(
+          eq(S.costBookEntries.setId, data.setId),
+          eq(S.costBookEntries.key, data.seedKey),
+        ),
+      );
+    if (!seed) throw new Error(`No entry ${data.seedKey} in that cost book.`);
+    base = {
+      seedEntryId: seed.id,
+      seedKey: seed.key,
+      description: seed.description,
+      unitNormalized: seed.unitNormalized,
+      system: seed.system,
+      action: seed.action,
+      family: seed.family,
+      sizeLabel: seed.sizeLabel,
+      sizeKind: seed.sizeKind,
+      sizeOrder: seed.sizeOrder,
+    };
+    rateKey = `co:${seed.key}${data.projectId ? `#p${data.projectId}` : ""}`;
+  } else {
+    const { sizeFromKey } = await import("@/lib/costBook/parse");
+    const key = (data.customKey as string).trim();
+    const { family, size } = sizeFromKey(key);
+    base = {
+      seedEntryId: null,
+      seedKey: null,
+      description: data.description as string,
+      unitNormalized: data.unit as "EA" | "FT" | "LS",
+      system: data.system as string,
+      action: data.action as string,
+      family,
+      sizeLabel: size?.label ?? null,
+      sizeKind: size?.kind ?? null,
+      sizeOrder: size?.order ?? null,
+    };
+    rateKey = `custom:${key}`;
+  }
+  const [prev] = await db
+    .select()
+    .from(S.costBookCompanyRates)
+    .where(
+      and(
+        eq(S.costBookCompanyRates.setId, data.setId),
+        eq(S.costBookCompanyRates.rateKey, rateKey),
+      ),
+    )
+    .orderBy(desc(S.costBookCompanyRates.version))
+    .limit(1);
+  const version = (prev?.version ?? 0) + 1;
+  const [row] = await db
+    .insert(S.costBookCompanyRates)
+    .values({
+      setId: data.setId,
+      rateKey,
+      version,
+      ...base,
+      material: data.material,
+      laborHours: data.laborHours,
+      projectId: data.projectId ?? null,
+      author: actor,
+      effectiveDate: data.effectiveDate,
+      reason: data.reason.trim(),
+      fromLine: data.fromLine ?? null,
+    })
+    .returning();
+  // Earlier versions are marked superseded (history) only once this one
+  // is in effect; selection itself is by effective date, so a saved
+  // future replacement never hides today's rate.
+  if (data.effectiveDate <= new Date().toISOString().slice(0, 10))
+    await db
+      .update(S.costBookCompanyRates)
+      .set({ supersededAt: new Date() })
+      .where(
+        and(
+          eq(S.costBookCompanyRates.setId, data.setId),
+          eq(S.costBookCompanyRates.rateKey, rateKey),
+          isNull(S.costBookCompanyRates.supersededAt),
+          (await import("drizzle-orm")).lt(
+            S.costBookCompanyRates.version,
+            version,
+          ),
+        ),
+      );
+  return { rateKey, version, id: row.id };
+}

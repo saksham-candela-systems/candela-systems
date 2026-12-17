@@ -127,3 +127,175 @@ d("live DB: Lumen starter import", () => {
     expect(selAfter).toBe(selBefore);
   });
 });
+
+d(
+  "live DB: company rates never rewrite a persisted takeoff result (isolated synthetic project)",
+  () => {
+    it("custom + project override are picked up on repricing only; stored result unchanged", async () => {
+      const { getDb } = await import("@/lib/db");
+      const S = await import("@/server/db/schema");
+      const { eq, and, like } = await import("drizzle-orm");
+      const db = await getDb();
+      const store = await import("@/server/costBook/store");
+      const R = await import("@/lib/costBook/resolve");
+      const { applyCostBookRates } = await import("@/lib/takeoff/bid/pricing");
+      const { setId } = await store.ensureLumenStarter("itest");
+      const tag = `itest-2b-${Date.now()}`;
+      const [project] = await db
+        .insert(S.projects)
+        .values({
+          referenceCode: tag,
+          name: `ZZ synthetic ${tag}`,
+          customer: "test",
+          address: "x",
+          city: "x",
+        })
+        .returning();
+      try {
+        await db
+          .insert(S.projectCostBooks)
+          .values({ projectId: project.id, setId, selectedBy: "itest" });
+        const line = {
+          id: "l1",
+          trade: "electrical",
+          csi: "",
+          csiTitle: "",
+          csiFromSpecs: false,
+          scope: "remove",
+          code: "F1",
+          description: "Remove Existing LED Troffer",
+          unit: "EA",
+          perSheet: { "AMS-E101": 4 },
+          qty: 4,
+          dwg: "AMS-E101",
+          details: "",
+          scheduleQty: null,
+          scheduleSource: null,
+          materialRate: null,
+          laborHours: null,
+          rateSource: null,
+          notes: [],
+          building: "AMS",
+          category: "lighting_fixture",
+        } as never;
+        const price = async () => {
+          const b = await store.projectCostBook(project.id);
+          if (!b) throw new Error("not selected");
+          return applyCostBookRates(
+            [line],
+            {
+              entries: b.entries,
+              company: b.company,
+              setCode: b.set.code,
+              projectId: project.id,
+            },
+            R,
+          );
+        };
+        const issued = await price();
+        expect(issued[0].laborHours).toBe(0.45);
+        const resultJson = JSON.stringify({ bid: { lines: issued } });
+        const [tk] = await db
+          .insert(S.lightingTakeoffs)
+          .values({
+            projectId: project.id,
+            status: "ready",
+            settings: "{}",
+            result: resultJson,
+          })
+          .returning();
+        // Estimator saves a project-only override and a custom entry.
+        await store.saveCompanyRateVersion(
+          {
+            setId,
+            seedKey: "demo_light_fixture",
+            material: 0,
+            laborHours: 0.6,
+            effectiveDate: "2026-01-01",
+            reason: "itest crew data",
+            projectId: project.id,
+          },
+          "itest",
+        );
+        await store.saveCompanyRateVersion(
+          {
+            setId,
+            seedKey: null,
+            customKey: `${tag}-robot`,
+            description: "Robot Controller Installation",
+            unit: "EA",
+            system: "electrical",
+            action: "install",
+            material: 123,
+            laborHours: 2,
+            effectiveDate: "2026-01-01",
+            reason: "itest",
+            projectId: project.id,
+          },
+          "itest",
+        );
+        const [after] = await db
+          .select()
+          .from(S.lightingTakeoffs)
+          .where(eq(S.lightingTakeoffs.id, tk.id));
+        expect(after.result).toBe(resultJson); // persisted/issued result untouched
+        const repriced = await price();
+        expect(repriced[0].laborHours).toBe(0.6);
+        expect(repriced[0].materialRate).toBe(0);
+        expect(repriced[0].costRef?.ref).toMatch(
+          /\+co:demo_light_fixture#p\d+@v1$/,
+        );
+        const b = await store.projectCostBook(project.id);
+        const robot = R.resolveRate(
+          {
+            unit: "EA",
+            system: "electrical",
+            action: "install",
+            description: "Robot Controller Installation",
+            projectId: project.id,
+          },
+          b?.entries ?? [],
+          b?.company ?? [],
+        );
+        expect(robot.material).toBe(123);
+        // Another project does not see project-only rates.
+        const other = R.resolveRate(
+          {
+            unit: "EA",
+            system: "electrical",
+            action: "install",
+            description: "Robot Controller Installation",
+            projectId: project.id + 100000,
+          },
+          b?.entries ?? [],
+          b?.company ?? [],
+        );
+        expect(other.status).toBe("missing");
+        await db
+          .delete(S.lightingTakeoffs)
+          .where(eq(S.lightingTakeoffs.id, tk.id));
+      } finally {
+        await db
+          .delete(S.costBookCompanyRates)
+          .where(
+            and(
+              eq(S.costBookCompanyRates.setId, setId),
+              eq(S.costBookCompanyRates.projectId, project.id),
+            ),
+          );
+        await db
+          .delete(S.costBookCompanyRates)
+          .where(like(S.costBookCompanyRates.rateKey, `custom:${tag}%`));
+        await db
+          .delete(S.projectCostBooks)
+          .where(eq(S.projectCostBooks.projectId, project.id));
+        await db.delete(S.projects).where(eq(S.projects.id, project.id));
+      }
+      const [{ n }] = await db
+        .select({ n: (await import("drizzle-orm")).count() })
+        .from(S.costBookEntries)
+        .where(eq(S.costBookEntries.setId, setId));
+      expect(Number(n)).toBe(156);
+    });
+  },
+);

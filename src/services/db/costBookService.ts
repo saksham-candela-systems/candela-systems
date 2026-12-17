@@ -111,6 +111,7 @@ export const listCostBookEntries = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<CostBookEntryView[]> => {
     await (await import("@/server/viewer")).requireViewer("view cost books");
     const { loadCostBook } = await import("@/server/costBook/store");
+    const { applicableVersion } = await import("@/lib/costBook/resolve");
     const { entries, company } = await loadCostBook(data.setId);
     const q = (data.q ?? "").trim().toLowerCase();
     return entries
@@ -141,18 +142,30 @@ export const listCostBookEntries = createServerFn({ method: "GET" })
         action: e.action,
         size: e.size ? `${e.size.label} (${e.size.kind})` : null,
         sourceRow: e.sourceRow,
-        company: company
-          .filter((c) => c.seedKey === e.key && !c.supersededAt)
-          .map((c) => ({
-            rateKey: c.rateKey,
-            version: c.version,
-            material: c.material,
-            laborHours: c.laborHours,
-            author: c.author,
-            effectiveDate: c.effectiveDate,
-            reason: c.reason,
-            projectId: c.projectId,
-          })),
+        company: (() => {
+          // Version applying today (company-wide and per project).
+          const today = new Date().toISOString().slice(0, 10);
+          const mine = company.filter((c) => c.seedKey === e.key);
+          const projects = [...new Set(mine.map((c) => c.projectId))];
+          return projects
+            .map((p) =>
+              applicableVersion(
+                mine.filter((c) => c.projectId === p),
+                today,
+                p,
+              ),
+            )
+            .filter((c): c is NonNullable<typeof c> => !!c);
+        })().map((c) => ({
+          rateKey: c.rateKey,
+          version: c.version,
+          material: c.material,
+          laborHours: c.laborHours,
+          author: c.author,
+          effectiveDate: c.effectiveDate,
+          reason: c.reason,
+          projectId: c.projectId,
+        })),
       }));
   });
 
@@ -193,21 +206,10 @@ export const getProjectCostBook = createServerFn({ method: "GET" })
 
 /** Explicit per-project selection; setId null returns to the catalogue. */
 export const selectProjectCostBook = createServerFn({ method: "POST" })
-  .inputValidator(
-    (input: {
-      projectId: number;
-      setId: number | null;
-      wagePerHour?: number | null;
-    }) => {
-      if (
-        input.wagePerHour !== undefined &&
-        input.wagePerHour !== null &&
-        !(input.wagePerHour >= 0)
-      )
-        throw new Error("Wage must be zero or more.");
-      return input;
-    },
-  )
+  // The labour wage is NOT taken here: the estimate's labour rate comes
+  // from the one settings contract (Rates & markups), so a wage stored with
+  // the book would be an input the pricing/export path never reads.
+  .inputValidator((input: { projectId: number; setId: number | null }) => input)
   .handler(async ({ data }) => {
     const v = await (await import("@/server/viewer")).requireViewer(
       "select a cost book",
@@ -230,14 +232,14 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
       .values({
         projectId: data.projectId,
         setId: data.setId,
-        wagePerHour: data.wagePerHour ?? null,
+        wagePerHour: null,
         selectedBy: who(v),
       })
       .onConflictDoUpdate({
         target: S.projectCostBooks.projectId,
         set: {
           setId: data.setId,
-          wagePerHour: data.wagePerHour ?? null,
+          wagePerHour: null,
           selectedBy: who(v),
           selectedAt: new Date(),
         },
@@ -264,7 +266,12 @@ export const previewCostBookMatch = createServerFn({ method: "POST" })
     const { entries, company } = await loadCostBook(data.setId);
     const system = data.system as Parameters<typeof R.resolveRate>[0]["system"];
     const action = data.action as Parameters<typeof R.resolveRate>[0]["action"];
+    const { categoryOf } = await import("@/lib/takeoff/itemCategory");
     const installFamily = R.familyFor({
+      category: categoryOf({
+        trade: data.system,
+        description: data.description,
+      }),
       description: data.description,
       unit: data.unit,
     });
@@ -340,105 +347,8 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
       "edit company rates",
     );
     if (data.projectId) await requireProject(data.projectId);
-    const { db, S, and, eq, isNull, desc } = await deps();
-    let base: {
-      seedEntryId: number | null;
-      seedKey: string | null;
-      description: string;
-      unitNormalized: "EA" | "FT" | "LS";
-      system: string;
-      action: string;
-      family: string;
-      sizeLabel: string | null;
-      sizeKind: string | null;
-      sizeOrder: number | null;
-    };
-    let rateKey: string;
-    if (data.seedKey) {
-      const [seed] = await db
-        .select()
-        .from(S.costBookEntries)
-        .where(
-          and(
-            eq(S.costBookEntries.setId, data.setId),
-            eq(S.costBookEntries.key, data.seedKey),
-          ),
-        );
-      if (!seed) throw new Error(`No entry ${data.seedKey} in that cost book.`);
-      base = {
-        seedEntryId: seed.id,
-        seedKey: seed.key,
-        description: seed.description,
-        unitNormalized: seed.unitNormalized,
-        system: seed.system,
-        action: seed.action,
-        family: seed.family,
-        sizeLabel: seed.sizeLabel,
-        sizeKind: seed.sizeKind,
-        sizeOrder: seed.sizeOrder,
-      };
-      rateKey = `co:${seed.key}${data.projectId ? `#p${data.projectId}` : ""}`;
-    } else {
-      const { sizeFromKey } = await import("@/lib/costBook/parse");
-      const key = (data.customKey as string).trim();
-      const { family, size } = sizeFromKey(key);
-      base = {
-        seedEntryId: null,
-        seedKey: null,
-        description: data.description as string,
-        unitNormalized: data.unit as "EA" | "FT" | "LS",
-        system: data.system as string,
-        action: data.action as string,
-        family,
-        sizeLabel: size?.label ?? null,
-        sizeKind: size?.kind ?? null,
-        sizeOrder: size?.order ?? null,
-      };
-      rateKey = `custom:${key}`;
-    }
-    const [prev] = await db
-      .select()
-      .from(S.costBookCompanyRates)
-      .where(
-        and(
-          eq(S.costBookCompanyRates.setId, data.setId),
-          eq(S.costBookCompanyRates.rateKey, rateKey),
-        ),
-      )
-      .orderBy(desc(S.costBookCompanyRates.version))
-      .limit(1);
-    const version = (prev?.version ?? 0) + 1;
-    const [row] = await db
-      .insert(S.costBookCompanyRates)
-      .values({
-        setId: data.setId,
-        rateKey,
-        version,
-        ...base,
-        material: data.material,
-        laborHours: data.laborHours,
-        projectId: data.projectId ?? null,
-        author: who(v),
-        effectiveDate: data.effectiveDate,
-        reason: data.reason.trim(),
-        fromLine: data.fromLine ?? null,
-      })
-      .returning();
-    await db
-      .update(S.costBookCompanyRates)
-      .set({ supersededAt: new Date() })
-      .where(
-        and(
-          eq(S.costBookCompanyRates.setId, data.setId),
-          eq(S.costBookCompanyRates.rateKey, rateKey),
-          isNull(S.costBookCompanyRates.supersededAt),
-          (await import("drizzle-orm")).lt(
-            S.costBookCompanyRates.version,
-            version,
-          ),
-        ),
-      );
-    return { rateKey, version, id: row.id };
+    const { saveCompanyRateVersion } = await import("@/server/costBook/store");
+    return saveCompanyRateVersion(data, who(v));
   });
 
 export const listCompanyRateHistory = createServerFn({ method: "GET" })
@@ -635,12 +545,14 @@ export const exportCostBookCsv = createServerFn({ method: "GET" })
       "company_reason",
     ];
     const lines = [head.join(",")];
+    const today = new Date().toISOString().slice(0, 10);
+    const { applicableVersion } = await import("@/lib/costBook/resolve");
     for (const e of [...entries].sort((a, b) => a.sourceRow - b.sourceRow)) {
-      const c = company
-        .filter(
-          (x) => x.seedKey === e.key && !x.supersededAt && x.projectId === null,
-        )
-        .sort((a, b) => b.version - a.version)[0];
+      const c = applicableVersion(
+        company.filter((x) => x.seedKey === e.key && x.projectId === null),
+        today,
+        null,
+      );
       lines.push(
         [
           ...Object.values(e.raw),
@@ -656,7 +568,22 @@ export const exportCostBookCsv = createServerFn({ method: "GET" })
           .join(","),
       );
     }
-    for (const c of company.filter((x) => !x.seedKey && !x.supersededAt))
+    const customKeys = [
+      ...new Set(
+        company
+          .filter((x) => !x.seedKey && x.projectId === null)
+          .map((x) => x.rateKey),
+      ),
+    ];
+    for (const c of customKeys
+      .map((k) =>
+        applicableVersion(
+          company.filter((x) => x.rateKey === k && x.projectId === null),
+          today,
+          null,
+        ),
+      )
+      .filter((x): x is NonNullable<typeof x> => !!x))
       lines.push(
         [
           c.rateKey.replace(/^custom:/, ""),

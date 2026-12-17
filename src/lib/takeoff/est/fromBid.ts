@@ -228,10 +228,11 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
     if (l.scope === "remain") continue;
     // An observation whose view scope could not be assigned stays out of
     // BASE (and out of any alternate) until assigned.
-    const scope = /SCOPE UNRESOLVED/.test(l.details)
-      ? "UNRESOLVED"
-      : scopeKey(scopeOf(`${l.details} ${l.notes.join(" ")}`));
-    const quoted = l.notes.some((n) => /QUOTE/i.test(n));
+    const scope = l.viewScope
+      ? l.viewScope
+      : /SCOPE UNRESOLVED/.test(l.details)
+        ? "UNRESOLVED"
+        : scopeKey(scopeOf(`${l.details} ${l.notes.join(" ")}`));
     const cls = classifyLine(l);
     for (const part of splitByBuilding(l)) {
       out.push({
@@ -252,7 +253,9 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
         waste: normalizeUnit(l.unit) === "FT" ? null : 0,
         materialRate: l.materialRate,
         hoursPerUnit: l.laborHours,
-        responsibility: quoted ? "quoted" : "included",
+        // Installation is included; package supply awaiting a quote is
+        // carried as typed `awaitingQuote`, never inferred from note text.
+        responsibility: "included",
         status:
           part.qty === null
             ? "QUANTITY UNKNOWN"
@@ -320,7 +323,7 @@ export function estimateSettingsFromBid(
     ...new Set(
       estimateLinesFromBid(bid)
         .map((l) => l.scope)
-        .filter((s) => s !== "BASE"),
+        .filter((s) => s !== "BASE" && s !== "UNRESOLVED"),
     ),
   ];
   return {
@@ -362,5 +365,6 @@ export function estimateSettingsFromBid(
         semantics: a?.kind ?? "unknown",
       };
     }),
+    blockers: bid.blockers ?? [],
   };
 }

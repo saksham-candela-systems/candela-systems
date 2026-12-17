@@ -2479,7 +2479,7 @@ export const backgroundJobs = pgTable(
     projectId: integer("project_id"),
     idempotencyKey: text("idempotency_key").notNull().unique(),
     status: text("status")
-      .$type<"queued" | "running" | "done" | "failed" | "blocked">()
+      .$type<"queued" | "running" | "done" | "partial" | "failed" | "blocked">()
       .notNull()
       .default("queued"),
     leaseOwner: text("lease_owner"),
@@ -2500,3 +2500,29 @@ export const backgroundJobs = pgTable(
   (t) => [index("background_jobs_ready_idx").on(t.status, t.nextRunAt)],
 );
 export type BackgroundJob = typeof backgroundJobs.$inferSelect;
+
+// ─── Project system scope ────────────────────────────────────────────────
+// Which systems (electrical, lighting, fire alarm, communications, security,
+// AV, theatrical, rigging) the estimate covers. An excluded system needs a
+// recorded reason; a selected system that was not read blocks the final bid.
+
+export const projectSystemScopes = pgTable(
+  "project_system_scopes",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    system: text("system").notNull(),
+    included: boolean("included").notNull(),
+    reason: text("reason"),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("project_system_scopes_project_system_idx").on(
+      t.projectId,
+      t.system,
+    ),
+  ],
+);

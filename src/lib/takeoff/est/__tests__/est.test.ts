@@ -612,7 +612,7 @@ const val = (
 };
 
 describe("estimate workbook", () => {
-  it("has the five sheets in order and real formulas", () => {
+  it("has the five estimate sheets plus Readiness, in order, with real formulas", () => {
     const { sheets, formulas } = writeEstimateWorkbook([line({})], settings());
     expect(sheets.map((x) => x.name)).toEqual([
       "Bid Recap & Summary",
@@ -620,6 +620,7 @@ describe("estimate workbook", () => {
       "Electrical - Cres",
       "Material List - AMS",
       "Material List - Cres",
+      "Readiness",
     ]);
     expect(formulas).toBeGreaterThan(50);
     const r = rowOf(sheets, "Electrical - AMS", '4"C EMT');

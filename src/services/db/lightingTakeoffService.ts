@@ -231,13 +231,22 @@ export const advanceLightingTakeoffFn = createServerFn({ method: "POST" })
       return { done: true, message: run.status };
     if (run.status === "uploading")
       return { done: false, message: "Waiting for the upload to finish." };
-    const job = await acceptLightingJob(run.id, run.projectId, true);
+    // Polling never resumes a blocked/failed job (that would loop on a
+    // configuration error); Resume / Rebuild does that explicitly.
+    const job = await acceptLightingJob(run.id, run.projectId, false);
     return {
       done: false,
+      // A blocked/failed job is terminal for the poller; the screen shows it
+      // and the estimator resumes explicitly.
+      ...(job.status === "blocked" || job.status === "failed"
+        ? { done: true }
+        : {}),
       message:
-        job.status === "blocked" || job.status === "failed"
-          ? (job.lastError ?? "Background processing stopped.")
-          : (job.lastMessage ?? "Processing in the background."),
+        job.status === "blocked"
+          ? `Blocked: ${job.lastError ?? "configuration problem"} — fix it, then Resume.`
+          : job.status === "failed"
+            ? (job.lastError ?? "Background processing stopped.")
+            : (job.lastMessage ?? "Processing in the background."),
       job: {
         status: job.status,
         stepsDone: job.stepsDone,
@@ -445,6 +454,93 @@ export const decideSheetIssue = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const unitRect = (r: { x: number; y: number; w: number; h: number }) =>
+  [r.x, r.y, r.w, r.h].every((v) => Number.isFinite(v)) &&
+  r.x >= 0 &&
+  r.y >= 0 &&
+  r.w > 0 &&
+  r.h > 0 &&
+  r.x + r.w <= 1.0001 &&
+  r.y + r.h <= 1.0001;
+
+/**
+ * Saves an explicit view link (enlarged view rectangle ↔ main-plan area
+ * rectangle, normalised page coordinates) so enlarged instances are matched
+ * one by one, then rebuilds from stored pages.
+ */
+export const linkEnlargedView = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      projectId: number;
+      takeoffId: number;
+      enlargedSheet: string;
+      mainSheet: string;
+      enlargedRect: { x: number; y: number; w: number; h: number };
+      mainRect: { x: number; y: number; w: number; h: number };
+      reason: string;
+    }) => {
+      if (!unitRect(input.enlargedRect) || !unitRect(input.mainRect))
+        throw new Error("Rectangles must lie inside the page (0–1).");
+      if (!input.reason?.trim()) throw new Error("Give a reason for the link.");
+      return input;
+    },
+  )
+  .handler(async ({ data }) => {
+    const viewer = await (await import("@/server/viewer")).requireViewer(
+      "change a takeoff",
+    );
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    const result = run.result
+      ? (JSON.parse(run.result) as LightingResult)
+      : null;
+    const enl = result?.sheets.find(
+      (s) => s.sheet === data.enlargedSheet && s.status === "current",
+    );
+    const main = result?.sheets.find(
+      (s) => s.sheet === data.mainSheet && s.status === "current",
+    );
+    if (!enl || !main)
+      throw new Error("Both sheets must be current sheets of this takeoff.");
+    if ((enl.building ?? null) !== (main.building ?? null))
+      throw new Error("A view link cannot cross buildings.");
+    const decisions = (
+      JSON.parse(run.decisions || "[]") as TakeoffDecision[]
+    ).filter(
+      (d) =>
+        !(
+          d.kind === "link_view" && d.link?.enlargedSheet === data.enlargedSheet
+        ),
+    );
+    decisions.push({
+      id: `v${Date.now()}`,
+      kind: "link_view",
+      subject: data.enlargedSheet,
+      choice: { fileSha: enl.fileSha, page: enl.page },
+      candidateSet: "",
+      link: {
+        enlargedSheet: data.enlargedSheet,
+        mainSheet: data.mainSheet,
+        enlargedRect: data.enlargedRect,
+        mainRect: data.mainRect,
+      },
+      reason: data.reason.trim().slice(0, 500),
+      actor: viewer.name ?? viewer.email ?? null,
+      at: new Date().toISOString(),
+    });
+    const { db, S, eq } = await deps();
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ decisions: JSON.stringify(decisions), updatedAt: new Date() })
+      .where(eq(S.lightingTakeoffs.id, run.id));
+    const { buildAndStoreResult } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    await buildAndStoreResult(run.id);
+    return { ok: true };
+  });
+
 /** Rebuilds the result from the stored page records (no re-reading). */
 export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
   .inputValidator((input: { projectId: number; takeoffId: number }) => input)
@@ -495,5 +591,7 @@ export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
         updatedAt: new Date(),
       })
       .where(eq(S.lightingTakeoffs.id, run.id));
+    // Explicit resume: continue from the stored checkpoints.
+    await acceptLightingJob(run.id, run.projectId, true);
     return { ok: true, reread: stale };
   });

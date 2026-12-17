@@ -56,8 +56,12 @@ export const Route = createFileRoute("/api/lighting-export/$id")({
           const saved = JSON.parse(run.settings || "{}");
           const lines = estimateLinesFromBid(result.bid);
           const st = estimateSettingsFromBid(result.bid, saved, []);
+          const { readinessOf } = await import("@/lib/takeoff/est/workbook");
           bytes = writeEstimateWorkbook(lines, st).bytes;
-          name = `${project?.ref ?? "project"} electrical estimate (takeoff ${id}).xlsx`;
+          // A file with open readiness blockers is a draft: its complete
+          // BASE BID PRICE is blank and the Readiness sheet lists why.
+          const draft = readinessOf(lines, st).length > 0;
+          name = `${draft ? "DRAFT - " : ""}${project?.ref ?? "project"} electrical estimate (takeoff ${id}).xlsx`;
         } else {
           const { buildLightingWorkbook } = await import(
             "@/lib/takeoff/lighting/workbook"

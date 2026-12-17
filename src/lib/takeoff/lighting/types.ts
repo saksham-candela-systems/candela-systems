@@ -208,6 +208,9 @@ export type CountGroup = {
   building?: string | null;
   /** Null = the tag could not be tied to one definition (unresolved). */
   definitionKey?: string | null;
+  /** View-level scope: "BASE", an alternate id ("EC-1", "ALT-1") or "UNRESOLVED". */
+  viewScope?: string;
+  viewScopeWhy?: string;
 };
 
 export type ReviewFlag = {
@@ -258,7 +261,13 @@ export function issueStatus(
 /** Persisted estimator decision. Never inferred; always reason + actor. */
 export type TakeoffDecision = {
   id: string;
-  kind: "select_sheet_issue";
+  /**
+   * select_sheet_issue: the valid copy of a repeated sheet.
+   * link_view: an enlarged view mapped onto the main-plan area it depicts
+   * (choice = the enlarged page; `link` holds the two rectangles).
+   */
+  kind: "select_sheet_issue" | "link_view";
+  link?: import("../evidence/observations").ViewLink;
   /** `SheetIssue.issueKey`. */
   subject: string;
   choice: { fileSha: string; page: number };
@@ -419,6 +428,7 @@ export type LightingResult = {
       | "unknown_tag"
       | "duplicate_view"
       | "unlinked_enlarged"
+      | "ambiguous_view"
       | "text_picture_disagreement";
     why: string;
   }[];

@@ -13,10 +13,13 @@ import {
   pageScopes,
   type SystemKey,
   scopeForBox,
+  scopeLabel as scopeLabelOf,
   systemCoverage,
   systemsOnPage,
 } from "../evidence/scope";
 import { equipmentOn, mergeEquipment } from "../evidence/equipment";
+import { resultBlockers } from "../est/readiness";
+import { categoryOf } from "../itemCategory";
 import {
   responsibilitiesIn,
   responsibilityConflicts,
@@ -40,6 +43,7 @@ import {
 } from "./extract";
 import {
   disciplineOf,
+  ENRICH_PREFIXES,
   expandItems,
   isDefinitionSheet,
   sheetPrefix,
@@ -504,6 +508,14 @@ function readTrade(
   // 1) Legends and schedules.
   // Keyed by legend scope + code: AMS D1 and CRES D1 are different products.
   const codes = new Map<string, CodeInfo>();
+  // FA / TS sheets with no legend of their own use the building's
+  // electrical legend (FA devices are usually keyed on E001).
+  const planFamily = (sheet: string) => {
+    const f = familyOf(sheet);
+    if (/:(FA|TS)$/.test(f) && ![...codes.values()].some((c) => c.family === f))
+      return f.replace(/:(FA|TS)$/, ":E");
+    return f;
+  };
   const addDef = (code: string, desc: string, sheet: string, cond: string) => {
     const family = familyOf(sheet);
     const key = `${family}|${code}`;
@@ -587,11 +599,11 @@ function readTrade(
   const devKey = (b: string | null | undefined, no: string) =>
     `${b ?? ""}#${no}`;
   for (const s of defSheets)
-    for (const d of numberedDevicesOn(itemsOf(s), codesIn(familyOf(s.sheet))))
+    for (const d of numberedDevicesOn(itemsOf(s), codesIn(planFamily(s.sheet))))
       if (!deviceType.has(devKey(s.building, d.no)))
         deviceType.set(
           devKey(s.building, d.no),
-          `${familyOf(s.sheet)}|${d.type}`,
+          `${planFamily(s.sheet)}|${d.type}`,
         );
   const anyBuildingDevices = [...deviceType.keys()].some(
     (k) => !k.startsWith("#"),
@@ -620,7 +632,7 @@ function readTrade(
       `${trade.tab}: ${s.sheet} "${s.title}" is an enlarged plan; not counted to avoid double counting the main plans. Confirm nothing appears only there.`,
     );
   const countableFor = (sheet: string, title: string | null) => {
-    const fam = familyOf(sheet);
+    const fam = planFamily(sheet);
     const lightingOnly =
       /LIGHTING PLAN/i.test(title ?? "") && !/POWER|SYSTEMS/i.test(title ?? "");
     return new Set(
@@ -634,11 +646,34 @@ function readTrade(
   const skippedLetters = new Set<string>();
   type Key = string; // family|code|scope
   const per = new Map<Key, Record<string, number | null>>();
-  const bump = (defKey: string, scope: ItemScope, sheet: string, n = 1) => {
+  // Per key → sheet → view scope label → count (assigned before totals).
+  const perView = new Map<
+    string,
+    Map<string, Map<string, { n: number; why: string }>>
+  >();
+  const bump = (
+    defKey: string,
+    scope: ItemScope,
+    sheet: string,
+    n = 1,
+    view: { label: string; why: string } = { label: "BASE", why: "" },
+  ) => {
     const k = `${defKey}|${scope}`;
     const r = per.get(k) ?? {};
     r[sheet] = (r[sheet] ?? 0) + n;
     per.set(k, r);
+    const bySheet = perView.get(k) ?? new Map();
+    const byLabel = bySheet.get(sheet) ?? new Map();
+    const e = byLabel.get(view.label) ?? { n: 0, why: view.why };
+    e.n += n;
+    byLabel.set(view.label, e);
+    bySheet.set(sheet, byLabel);
+    perView.set(k, bySheet);
+  };
+  type VBox = { x: number; y: number; w: number; h: number };
+  const viewAt = (items: { str: string; box: VBox }[], box: VBox | null) => {
+    const vs = scopeForBox(pageScopes(items), box);
+    return { label: scopeLabelOf(vs), why: vs.why };
   };
   const seenNumbers = new Map<string, string>();
   const repeatNumbers: string[] = [];
@@ -652,11 +687,12 @@ function readTrade(
         `${trade.tab}: ${s.sheet} (${s.fileName} p.${s.page}) has no text layer; its items were not counted.`,
       );
       for (const k of per.keys())
-        if (k.startsWith(`${familyOf(s.sheet)}|`)) per.get(k)![s.sheet] = null;
+        if (k.startsWith(`${planFamily(s.sheet)}|`))
+          per.get(k)![s.sheet] = null;
       continue;
     }
     const items = itemsOf(s);
-    const fam = familyOf(s.sheet);
+    const fam = planFamily(s.sheet);
     const removal = isRemovalSheet(s.sheet, s.title);
     // Numbered devices: each number counted once, on the first plan it is on.
     for (const no of drawnDeviceNumbers(
@@ -670,7 +706,13 @@ function readTrade(
         continue;
       }
       seenNumbers.set(nk, s.sheet);
-      bump(deviceType.get(nk) as string, removal ? "remove" : "new", s.sheet);
+      bump(
+        deviceType.get(nk) as string,
+        removal ? "remove" : "new",
+        s.sheet,
+        1,
+        viewAt(items, null),
+      );
     }
     const countable = countableFor(s.sheet, s.title);
     for (const c of codes.values())
@@ -688,6 +730,8 @@ function readTrade(
           `${fam}|${m.code === "EXR" ? "?EXR" : "?ERL"}`,
           m.code === "EXR" ? "remain" : "relocate",
           s.sheet,
+          1,
+          viewAt(items, m.box),
         );
     for (const h of hits) {
       const c = h.marker ? markerCondition(h.marker, legendAbbrev) : null;
@@ -709,7 +753,7 @@ function readTrade(
         );
         continue;
       } else scope = "new";
-      bump(`${fam}|${h.code}`, scope, s.sheet);
+      bump(`${fam}|${h.code}`, scope, s.sheet, 1, viewAt(items, h.box));
     }
   }
   // Existing-to-remain shown on both removal and new plans: keep the removal count.
@@ -763,6 +807,7 @@ function readTrade(
 
   // 4) Lines.
   const lines: BidLine[] = [];
+  const keyOfLine = new Map<BidLine, string>();
   const allCodes = [...codes.values()].sort(
     (a, b) =>
       a.code.localeCompare(b.code, "en", { numeric: true }) ||
@@ -855,6 +900,11 @@ function readTrade(
         perSheet,
         qty: Object.keys(perSheet).length ? drawn : null,
         building: c.building,
+        category: categoryOf({
+          trade: trade.key,
+          description: desc,
+          definitionText: pickDescription(c, scope),
+        }),
         definition: unresolvedDef
           ? null
           : {
@@ -884,6 +934,7 @@ function readTrade(
         rateSource: null,
         notes,
       });
+      keyOfLine.set(lines[lines.length - 1], `${c.key}|${scope}`);
     }
   }
   for (const [k, perSheet] of per) {
@@ -956,7 +1007,57 @@ function readTrade(
       ],
     });
   }
-  return { lines, openItems, mismatches };
+  // Split each counted line by the view scope of its observations.
+  const out: BidLine[] = [];
+  for (const line of lines) {
+    const k = keyOfLine.get(line);
+    const bySheet = k ? perView.get(k) : undefined;
+    const labels = new Set<string>();
+    for (const m of bySheet?.values() ?? [])
+      for (const lb of m.keys()) labels.add(lb);
+    if (
+      !bySheet ||
+      (labels.size <= 1 &&
+        !labels.has("UNRESOLVED") &&
+        [...labels].every((x) => x === "BASE"))
+    ) {
+      out.push({ ...line, viewScope: "BASE" });
+      continue;
+    }
+    for (const label of labels) {
+      const perSheet: Record<string, number | null> = {};
+      let why = "";
+      for (const [sheet, m] of bySheet) {
+        const e = m.get(label);
+        if (!e) continue;
+        perSheet[sheet] = line.perSheet[sheet] === null ? null : e.n;
+        why ||= e.why;
+      }
+      out.push({
+        ...line,
+        id: label === "BASE" ? line.id : `${line.id}|${label}`,
+        perSheet,
+        qty: line.qty === null ? null : sumPerSheet(perSheet),
+        dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
+        viewScope: label,
+        details: [
+          line.details,
+          label === "UNRESOLVED"
+            ? `SCOPE UNRESOLVED — ${why}`
+            : label === "BASE"
+              ? ""
+              : `ALT ${label} — ${why}`,
+        ]
+          .filter(Boolean)
+          .join("; "),
+        notes: [
+          ...line.notes.filter((n) => !n.startsWith("Per sheet:")),
+          `Per sheet: ${perSheetText(perSheet)}.`,
+        ],
+      });
+    }
+  }
+  return { lines: out, openItems, mismatches };
 }
 
 // ─── lighting (Electrical) ─────────────────────────────────────────────────
@@ -1051,8 +1152,60 @@ function lightingLines(
       building: l.building ?? null,
       definition: l.definition ?? null,
       system: "lighting_fixture",
+      // Lines from the lighting result come from the fixture schedule.
+      category: "lighting_fixture",
     });
   }
+  // View scope was assigned to every count group before aggregation: one
+  // line per (definition, action, BASE/alternate) — never merged.
+  const split: BidLine[] = [];
+  for (const line of lines) {
+    const src = lighting.lines.find(
+      (l) => `electrical:lighting:${l.key}` === line.id,
+    );
+    const gs = (src?.groupIds ?? [])
+      .map((id) => groupById.get(id))
+      .filter((g): g is NonNullable<typeof g> => !!g);
+    const labels = [...new Set(gs.map((g) => g.viewScope ?? "BASE"))];
+    if (labels.length <= 1 && (labels[0] ?? "BASE") === "BASE") {
+      split.push({ ...line, viewScope: "BASE" });
+      continue;
+    }
+    for (const label of labels) {
+      const mine = gs.filter((g) => (g.viewScope ?? "BASE") === label);
+      const perSheet: Record<string, number | null> = {};
+      for (const g of mine) {
+        const prev = perSheet[g.sheet];
+        perSheet[g.sheet] =
+          prev === null || g.qty === null ? null : (prev ?? 0) + g.qty;
+      }
+      const why = mine[0]?.viewScopeWhy ?? "";
+      split.push({
+        ...line,
+        id: label === "BASE" ? line.id : `${line.id}|${label}`,
+        perSheet,
+        qty: line.qty === null ? null : sumPerSheet(perSheet),
+        dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
+        viewScope: label,
+        details: [
+          line.details,
+          label === "UNRESOLVED"
+            ? `SCOPE UNRESOLVED — ${why}`
+            : label === "BASE"
+              ? ""
+              : `ALT ${label} — ${why}`,
+        ]
+          .filter(Boolean)
+          .join("; "),
+        notes: [
+          ...line.notes.filter((n) => !n.startsWith("Per sheet:")),
+          `Per sheet: ${perSheetText(perSheet)}.`,
+        ],
+      });
+    }
+  }
+  lines.length = 0;
+  lines.push(...split);
   const mismatches = lighting.flags
     .filter(
       (f) =>
@@ -1153,6 +1306,11 @@ export function statedLines(
               : "new",
         code: null,
         description: titleCase(o.description),
+        category: categoryOf({
+          trade: "electrical",
+          description: o.description,
+        }),
+        viewScope: scopeLabelOf(vs),
         unit: "EA",
         perSheet: { [s.sheet]: o.quantity },
         qty: o.quantity,
@@ -1176,6 +1334,10 @@ export function buildBid(input: {
   files: PackageFile[];
   pages: PageRecord[];
   lighting: LightingResult;
+  /** Explicit project system scope (included/excluded with reasons). */
+  systemScope?:
+    | { system: SystemKey; included: boolean; reason: string | null }[]
+    | null;
 }): BidResult {
   const { files, pages, lighting } = input;
   const builtAt = new Date().toISOString();
@@ -1256,19 +1418,58 @@ export function buildBid(input: {
         .join(" "),
     }))
     .filter((p) => p.text);
-  const processedBy: SystemKey[] = ["lighting", "electrical"];
-  for (const t of TRADES)
-    if (t.key !== "electrical" && lines.some((l) => l.trade === t.key))
-      processedBy.push(t.key as SystemKey);
-  for (const l of stated.lines) {
-    const sys = systemOfStated(l.description);
-    if (sys && !processedBy.includes(sys)) processedBy.push(sys);
-  }
+  // A system is processed only when an active reader produced lines of
+  // that category AND every sheet carrying its content was read in full.
+  const catSystem = (c: string | undefined): SystemKey | null =>
+    !c || c === "unknown"
+      ? null
+      : c === "lighting_fixture"
+        ? "lighting"
+        : [
+              "fire_alarm",
+              "communications",
+              "security",
+              "av",
+              "theatrical",
+              "rigging",
+            ].includes(c)
+          ? (c as SystemKey)
+          : "electrical";
+  const withLines = new Set(
+    lines.map((l) => catSystem(l.category)).filter((x): x is SystemKey => !!x),
+  );
+  const readSheets = new Set(
+    current
+      .filter(
+        (x) =>
+          ENRICH_PREFIXES.has(sheetPrefix(x.sheet)) &&
+          !!pageOf(pages, x)?.textItems?.length,
+      )
+      .map((x) => x.sheet),
+  );
+  const contentSheets = new Map<SystemKey, string[]>();
+  for (const p of sysPages)
+    for (const k of systemsOnPage(p.text))
+      contentSheets.set(k, [...(contentSheets.get(k) ?? []), p.sheet]);
+  const processedBy = [...withLines].filter(
+    (k) =>
+      k === "lighting" ||
+      (contentSheets.get(k) ?? []).every((sh) => readSheets.has(sh)),
+  );
   const found = new Set(sysPages.flatMap((p) => systemsOnPage(p.text)));
+  const scope = input.systemScope ?? null;
+  const excluded = (scope ?? []).filter((x) => !x.included);
+  const selected = scope?.length
+    ? scope.filter((x) => x.included).map((x) => x.system)
+    : [...new Set<SystemKey>(["electrical", "lighting", ...found])];
   const systems = systemCoverage({
     pages: sysPages,
-    selected: [...new Set<SystemKey>(["electrical", "lighting", ...found])],
+    selected,
     processedBy,
+    excluded: excluded.map((x) => ({
+      system: x.system,
+      reason: x.reason ?? "excluded",
+    })),
   });
   for (const sc of systems.filter((x) => x.status === "incomplete"))
     openItems.push(`System incomplete: ${sc.why}.`);
@@ -1334,6 +1535,7 @@ export function buildBid(input: {
       ],
       building: e.building,
       system: theatrical ? "theatrical" : null,
+      category: theatrical ? "theatrical" : "gear",
     });
   }
 
@@ -1343,7 +1545,8 @@ export function buildBid(input: {
     ...pages.flatMap((p) => p.responsibilities ?? []),
     ...sysPages.flatMap((p) => responsibilitiesIn(p.text, `sheet ${p.sheet}`)),
   ];
-  for (const c of responsibilityConflicts(responsibilities))
+  const respConflicts = responsibilityConflicts(responsibilities);
+  for (const c of respConflicts)
     openItems.push(
       `Responsibility conflict — ${c.topic.replace("_", " ")} of ${c.subject.toLowerCase()}: ${c.parties.join(" vs ")} (${c.sources.join("; ")}). Resolve before pricing.`,
     );
@@ -1353,11 +1556,6 @@ export function buildBid(input: {
       openItems.push(
         `${t.tab}: no ${t.prefixes.join("/")}-prefixed sheets were found. This does NOT show the scope is absent — ${t.tab} items can sit on E-series and security sheets; review those sheets' notes.`,
       );
-  const notTaken = prefixesFound.filter((p) => ["TS", "FA"].includes(p));
-  for (const p of notTaken)
-    openItems.push(
-      `${p}-series sheets (${disciplineOf(`${p}1`)}) are in the set but are not one of the four trade tabs; not taken off.`,
-    );
   for (const u of unreadable)
     openItems.push(`Unreadable page: ${u.fileName} p.${u.page} — ${u.reason}`);
   for (const f of lighting.flags.filter(
@@ -1380,19 +1578,12 @@ export function buildBid(input: {
     mismatches,
     systems,
     responsibilities,
+    responsibilityConflicts: respConflicts,
     equipment,
+    blockers: resultBlockers(lighting, {
+      systems,
+      responsibilities,
+      responsibilityConflicts: respConflicts,
+    }),
   };
-}
-
-function systemOfStated(description: string): SystemKey | null {
-  const d = description.toUpperCase();
-  if (
-    /CARD READER|DOOR CONTACT|CAMERA|PIR|MOTION|PIM|ACCESS NODE|INTERCOM/.test(
-      d,
-    )
-  )
-    return "security";
-  if (/DISPLAY|PROJECTOR|TELEVISION|SCREEN|SPEAKER/.test(d)) return "av";
-  if (/CAT ?6|DATA|TEL|WIRELESS|WAP/.test(d)) return "communications";
-  return null;
 }

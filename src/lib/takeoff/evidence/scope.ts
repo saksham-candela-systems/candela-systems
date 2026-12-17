@@ -200,7 +200,12 @@ export type SystemCoverage = {
   selected: boolean;
   sheets: string[];
   processed: boolean;
-  status: "processed" | "incomplete" | "not_selected" | "not_found";
+  status:
+    | "processed"
+    | "incomplete"
+    | "not_selected"
+    | "not_found"
+    | "excluded";
   why: string;
 };
 
@@ -212,6 +217,8 @@ export function systemCoverage(input: {
   pages: { sheet: string; text: string }[];
   selected: SystemKey[];
   processedBy: SystemKey[];
+  /** Systems explicitly outside project scope, with the recorded reason. */
+  excluded?: { system: SystemKey; reason: string }[];
 }): SystemCoverage[] {
   const found = new Map<SystemKey, string[]>();
   for (const p of input.pages)
@@ -222,13 +229,16 @@ export function systemCoverage(input: {
     const sheets = [...new Set(found.get(system) ?? [])];
     const selected = input.selected.includes(system);
     const processed = input.processedBy.includes(system);
-    const status: SystemCoverage["status"] = !selected
-      ? "not_selected"
-      : !sheets.length
-        ? "not_found"
-        : processed
-          ? "processed"
-          : "incomplete";
+    const ex = input.excluded?.find((e) => e.system === system);
+    const status: SystemCoverage["status"] = ex
+      ? "excluded"
+      : !selected
+        ? "not_selected"
+        : !sheets.length
+          ? "not_found"
+          : processed
+            ? "processed"
+            : "incomplete";
     return {
       system,
       selected,
@@ -236,13 +246,15 @@ export function systemCoverage(input: {
       processed,
       status,
       why:
-        status === "incomplete"
-          ? `${system.replace("_", " ")} content on ${sheets.slice(0, 8).join(", ")}${sheets.length > 8 ? "…" : ""} was not counted by any reader — this system is incomplete`
-          : status === "not_found"
-            ? `selected but no ${system.replace("_", " ")} content was found`
-            : status === "processed"
-              ? `counted (${sheets.length} sheet(s))`
-              : "not in the selected project scope",
+        status === "excluded"
+          ? `excluded from project scope: ${ex?.reason}`
+          : status === "incomplete"
+            ? `${system.replace("_", " ")} content on ${sheets.slice(0, 8).join(", ")}${sheets.length > 8 ? "…" : ""} was not counted by any reader — this system is incomplete`
+            : status === "not_found"
+              ? `selected but no ${system.replace("_", " ")} content was found`
+              : status === "processed"
+                ? `counted (${sheets.length} sheet(s))`
+                : "not in the selected project scope",
     };
   });
 }

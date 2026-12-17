@@ -568,7 +568,9 @@ export const advanceTakeoffRun = createServerFn({ method: "POST" })
       projectId: data.projectId > 0 ? data.projectId : null,
       idempotencyKey: `general:${run.id}`,
       createdBy: null,
-      resume: true,
+      // The run's own status (above) decides when to resume; a job that
+      // failed/blocked is resumed only via retryTakeoff.
+      resume: false,
     });
     wakeWorker();
     return {
@@ -724,6 +726,18 @@ export const retryTakeoff = createServerFn({ method: "POST" })
         updatedAt: new Date(),
       })
       .where(eq(S.takeoffRuns.id, run.id));
+    // Explicit resume of the background job from its checkpoints.
+    const { enqueueJob } = await import("@/server/jobs/dbStore");
+    const { wakeWorker } = await import("@/server/jobs/worker");
+    await enqueueJob({
+      kind: "general",
+      targetId: run.id,
+      projectId: data.projectId > 0 ? data.projectId : null,
+      idempotencyKey: `general:${run.id}`,
+      createdBy: null,
+      resume: true,
+    });
+    wakeWorker();
     return { resetSheets: n };
   });
 
@@ -1696,6 +1710,44 @@ export const updateFeeder = createServerFn({ method: "POST" })
       kind: "feeder",
       sourceScaleNone: prev.sourceScaleNone,
     };
+    // A drawn route is measured HERE, under the source sheet's own scale
+    // notes (per view); NTS / unknown scale leaves the length unresolved.
+    if (calc.route?.vertices?.length) {
+      const { measureFeederRoute } = await import(
+        "@/lib/takeoff/evidence/feeders"
+      );
+      const { db: d0, S: S0, and: and0, eq: eq0 } = await deps();
+      const [sheet] = await d0
+        .select({
+          scaleText: S0.takeoffSheets.scaleText,
+          scaleNone: S0.takeoffSheets.scaleNone,
+        })
+        .from(S0.takeoffSheets)
+        .where(
+          and0(
+            eq0(S0.takeoffSheets.runId, run.id),
+            eq0(S0.takeoffSheets.sheetLabel, calc.route.sheetLabel),
+          ),
+        );
+      if (!sheet)
+        throw new Error(
+          `Sheet ${calc.route.sheetLabel} is not part of this takeoff.`,
+        );
+      if (
+        calc.route.vertices.some(
+          (v) => !Number.isFinite(v.x) || !Number.isFinite(v.y),
+        )
+      )
+        throw new Error("Route vertices must be numbers (PDF points).");
+      const m = measureFeederRoute({
+        route: calc.route,
+        sheetScaleText: sheet.scaleText,
+        sheetScaleNone: sheet.scaleNone,
+      });
+      calc.route = { ...calc.route, feet: m.feet, why: m.why };
+      calc.routeLengthFt = m.feet;
+      calc.lengthBasis = m.basis;
+    }
     const { feederQuantities, feederBasis } = await import(
       "@/lib/takeoff/quantities"
     );
@@ -1738,8 +1790,9 @@ export const updateFeeder = createServerFn({ method: "POST" })
           qty,
           qtyBasis: basis,
           calcText: text,
-          assumptions:
-            calc.lengthBasis === "assumed"
+          assumptions: calc.route?.why
+            ? `Measured route: ${calc.route.why}`
+            : calc.lengthBasis === "assumed"
               ? `Route length ${calc.routeLengthFt} ft is an ASSUMPTION (routing not shown).${calc.allowanceFt ? ` Allowance ${calc.allowanceFt} ft: ${calc.allowanceNote ?? "no note"}.` : ""}`
               : calc.allowanceFt
                 ? `Allowance ${calc.allowanceFt} ft: ${calc.allowanceNote ?? "no note"}.`

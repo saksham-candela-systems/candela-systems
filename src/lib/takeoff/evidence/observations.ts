@@ -216,17 +216,82 @@ export function reconcileTextPicture(
 }
 
 /**
- * Enlarged-view reconciliation for one sheet. `link(region)` returns the
- * main-plan region an enlarged view depicts, or null when unlinked.
+ * Explicit link from an enlarged view to the main-plan area it depicts: the
+ * enlarged rectangle (on the enlarged page) maps onto the main rectangle
+ * (on the main page). Normalised view coordinates. Without such a link the
+ * correspondence of individual instances is unproven.
+ */
+export type ViewLink = {
+  enlargedSheet: string;
+  mainSheet: string;
+  enlargedRect: Rect;
+  mainRect: Rect;
+};
+
+export function mapThroughLink(link: ViewLink, p: { x: number; y: number }) {
+  const u = (p.x - link.enlargedRect.x) / link.enlargedRect.w;
+  const v = (p.y - link.enlargedRect.y) / link.enlargedRect.h;
+  return {
+    x: link.mainRect.x + u * link.mainRect.w,
+    y: link.mainRect.y + v * link.mainRect.h,
+  };
+}
+
+/**
+ * One-to-one nearest matching of enlarged instances (already mapped into main
+ * coordinates) to main instances within `tol`. Unmatched enlarged instances
+ * are additional physical devices; matched ones are repeat views.
+ */
+export function matchInstances(
+  main: { x: number; y: number }[],
+  enlarged: { x: number; y: number }[],
+  tol: number,
+): { matched: number; extraEnlarged: number[]; extraMain: number[] } {
+  const pairs: { i: number; j: number; d: number }[] = [];
+  enlarged.forEach((e, i) => {
+    main.forEach((m, j) => {
+      const d = Math.hypot(e.x - m.x, e.y - m.y);
+      if (d <= tol) pairs.push({ i, j, d });
+    });
+  });
+  pairs.sort((a, b) => a.d - b.d);
+  const ui = new Set<number>();
+  const uj = new Set<number>();
+  for (const pr of pairs) {
+    if (ui.has(pr.i) || uj.has(pr.j)) continue;
+    ui.add(pr.i);
+    uj.add(pr.j);
+  }
+  return {
+    matched: ui.size,
+    extraEnlarged: enlarged.map((_, i) => i).filter((i) => !ui.has(i)),
+    extraMain: main.map((_, j) => j).filter((j) => !uj.has(j)),
+  };
+}
+
+/**
+ * Enlarged-view reconciliation for one sheet (picture-reader output). Region
+ * and type alone never prove that every enlarged instance repeats: with
+ * boxed instances and a same-sheet link they are matched one by one;
+ * otherwise an overlapping type is AMBIGUOUS (between max and sum), not a
+ * duplicate. Enlarged-only types count once.
  */
 export function reconcileEnlarged<T extends Boxed & { region: string | null }>(
   list: T[],
-): { counted: T[]; duplicates: { obs: T; why: string }[]; unlinked: T[] } {
+  link?: { enlargedRect: Rect; mainRect: Rect } | null,
+): {
+  counted: T[];
+  duplicates: { obs: T; why: string }[];
+  unlinked: T[];
+  ambiguous: { obs: T; why: string }[];
+} {
   const main = list.filter((v) => (v.view ?? "plan") === "plan");
   const enlarged = list.filter((v) => v.view === "enlarged");
   const counted: T[] = [...main];
   const duplicates: { obs: T; why: string }[] = [];
   const unlinked: T[] = [];
+  const ambiguous: { obs: T; why: string }[] = [];
+  const centre = (b: Rect) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
   for (const e of enlarged) {
     if (!e.region) {
       unlinked.push(e);
@@ -236,14 +301,35 @@ export function reconcileEnlarged<T extends Boxed & { region: string | null }>(
       (m) =>
         m.region === e.region && m.tag === e.tag && m.condition === e.condition,
     );
-    if (same.length) {
-      duplicates.push({
-        obs: e,
-        why: `enlarged view of ${e.region} repeats ${e.tag} already counted on the main plan`,
-      });
+    if (!same.length) {
+      counted.push(e);
       continue;
     }
-    counted.push(e);
+    if (
+      link &&
+      e.box &&
+      e.qty === 1 &&
+      same.every((m) => m.box && m.qty === 1)
+    ) {
+      const lk = { enlargedSheet: "", mainSheet: "", ...link };
+      const r = matchInstances(
+        same.map((m) => centre(m.box as Rect)),
+        [mapThroughLink(lk, centre(e.box))],
+        0.01,
+      );
+      if (r.matched)
+        duplicates.push({
+          obs: e,
+          why: `enlarged instance of ${e.tag} matches a main-plan instance at the same linked position`,
+        });
+      else counted.push(e);
+      continue;
+    }
+    const m = same.reduce((n, x) => n + (x.qty ?? 0), 0);
+    ambiguous.push({
+      obs: e,
+      why: `enlarged view of ${e.region} shows ${e.qty ?? "?"} ${e.tag}; main plan shows ${m}. Which instances repeat is unproven — physical count between ${Math.max(m, e.qty ?? 0)} and ${m + (e.qty ?? 0)}`,
+    });
   }
-  return { counted, duplicates, unlinked };
+  return { counted, duplicates, unlinked, ambiguous };
 }

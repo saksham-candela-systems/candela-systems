@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { BidResult } from "@/lib/takeoff/bid/types";
+import { SaveCompanyRateButton } from "./save-company-rate";
 
 const TRADE_LABEL: Record<string, string> = {
   electrical: "Electrical",
@@ -72,6 +73,7 @@ export function BidReport({ bid }: { bid: BidResult }) {
                 <TableHead>Description</TableHead>
                 <TableHead className="text-right">Qty</TableHead>
                 <TableHead>Definition / rate</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -103,6 +105,14 @@ export function BidReport({ bid }: { bid: BidResult }) {
                     ]
                       .filter(Boolean)
                       .join(" · ") || "—"}
+                    {l.awaitingQuote && (
+                      <Badge variant="outline" className="ml-1">
+                        Awaiting quote
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <SaveCompanyRateButton line={l} />
                   </TableCell>
                 </TableRow>
               ))}

@@ -43,9 +43,19 @@ export function viewsOn(items: Item[]): View[] {
   return items
     .filter((i) => {
       const t = i.str.trim();
-      return t.length >= 4 && t.length <= 90 && VIEW_RE.test(t) && t === t.toUpperCase();
+      return (
+        t.length >= 4 &&
+        t.length <= 90 &&
+        VIEW_RE.test(t) &&
+        t === t.toUpperCase()
+      );
     })
-    .map((i) => ({ title: i.str.trim(), box: i.box, alts: altIdsIn(i.str), base: BASE_RE.test(i.str) }));
+    .map((i) => ({
+      title: i.str.trim(),
+      box: i.box,
+      alts: altIdsIn(i.str),
+      base: BASE_RE.test(i.str),
+    }));
 }
 
 /**
@@ -80,7 +90,11 @@ export function pageScopes(items: Item[]): {
       markers.push({ id, box: i.box, inTitle });
       if (!inTitle) {
         const v = nearestView(views, i.box);
-        if (v && !v.alts.includes(id) && Math.hypot(cx(v.box) - cx(i.box), cy(v.box) - cy(i.box)) < 0.25)
+        if (
+          v &&
+          !v.alts.includes(id) &&
+          Math.hypot(cx(v.box) - cx(i.box), cy(v.box) - cy(i.box)) < 0.25
+        )
           v.alts.push(id);
       }
     }
@@ -97,17 +111,32 @@ export function scopeForBox(
   box: Rect | null,
 ): ViewScope {
   const pageAlts = [...new Set(page.markers.map((m) => m.id))];
-  if (!pageAlts.length) return { kind: "base", why: "no alternate named on the page" };
+  if (!pageAlts.length)
+    return { kind: "base", why: "no alternate named on the page" };
   const v = box ? nearestView(page.views, box) : null;
   if (v) {
     if (v.alts.length === 1)
-      return { kind: "alternate", id: v.alts[0], why: `view "${v.title}" is marked ${v.alts[0]}` };
+      return {
+        kind: "alternate",
+        id: v.alts[0],
+        why: `view "${v.title}" is marked ${v.alts[0]}`,
+      };
     if (v.alts.length > 1)
-      return { kind: "unresolved", candidates: v.alts, why: `view "${v.title}" names several alternates (${v.alts.join(", ")})` };
-    if (v.base) return { kind: "base", why: `view "${v.title}" is marked BASE BID` };
+      return {
+        kind: "unresolved",
+        candidates: v.alts,
+        why: `view "${v.title}" names several alternates (${v.alts.join(", ")})`,
+      };
+    if (v.base)
+      return { kind: "base", why: `view "${v.title}" is marked BASE BID` };
   }
   if (pageAlts.length === 1)
-    return { kind: "alternate", id: pageAlts[0], pageLevel: true, why: `page names only ${pageAlts[0]}; view not marked — confirm` };
+    return {
+      kind: "alternate",
+      id: pageAlts[0],
+      pageLevel: true,
+      why: `page names only ${pageAlts[0]}; view not marked — confirm`,
+    };
   return {
     kind: "unresolved",
     candidates: pageAlts,
@@ -116,7 +145,11 @@ export function scopeForBox(
 }
 
 export function scopeLabel(s: ViewScope): string {
-  return s.kind === "base" ? "BASE" : s.kind === "alternate" ? s.id : "UNRESOLVED";
+  return s.kind === "base"
+    ? "BASE"
+    : s.kind === "alternate"
+      ? s.id
+      : "UNRESOLVED";
 }
 
 // ─── systems ────────────────────────────────────────────────────────────
@@ -132,14 +165,29 @@ export type SystemKey =
   | "rigging";
 
 const SYSTEM_EVIDENCE: [SystemKey, RegExp][] = [
-  ["fire_alarm", /\bFIRE ALARM\b|\bFACP\b|\bSMOKE DETECTOR\b|\bHORN[/ ]STROBE\b|\bPULL STATION\b|\bNAC PANEL\b|\bANNUNCIATOR\b/i],
-  ["security", /\bCARD READER\b|\bDOOR CONTACT\b|\bCAMERA\b|\bACCESS CONTROL\b|\bINTRUSION\b/i],
-  ["communications", /\bCAT ?6\b|\bWIRELESS ACCESS POINT\b|\bWAP\b|\bTEL\/DATA\b|\bDATA OUTLET\b|\bIDF\b|\bMDF\b/i],
-  ["av", /\bPROJECTOR\b|\bINTERACTIVE DISPLAY\b|\bSPEAKER\b|\bAUDIO ?VISUAL\b|\bPA SYSTEM\b|\bCLOCK\b/i],
+  [
+    "fire_alarm",
+    /\bFIRE ALARM\b|\bFACP\b|\bSMOKE DETECTOR\b|\bHORN[/ ]STROBE\b|\bPULL STATION\b|\bNAC PANEL\b|\bANNUNCIATOR\b/i,
+  ],
+  [
+    "security",
+    /\bCARD READER\b|\bDOOR CONTACT\b|\bCAMERA\b|\bACCESS CONTROL\b|\bINTRUSION\b/i,
+  ],
+  [
+    "communications",
+    /\bCAT ?6\b|\bWIRELESS ACCESS POINT\b|\bWAP\b|\bTEL\/DATA\b|\bDATA OUTLET\b|\bIDF\b|\bMDF\b/i,
+  ],
+  [
+    "av",
+    /\bPROJECTOR\b|\bINTERACTIVE DISPLAY\b|\bSPEAKER\b|\bAUDIO ?VISUAL\b|\bPA SYSTEM\b|\bCLOCK\b/i,
+  ],
   ["theatrical", /\bTHEATRICAL\b|\bDIMMER RACK\b|\bDMX\b|\bSTAGE LIGHTING\b/i],
   ["rigging", /\bRIGGING\b|\bFLY SYSTEM\b|\bCURTAIN TRACK\b|\bBATTEN\b/i],
   ["lighting", /\bLIGHTING PLAN\b|\bFIXTURE SCHEDULE\b|\bLUMINAIRE\b/i],
-  ["electrical", /\bPANELBOARD\b|\bRECEPTACLE\b|\bPOWER PLAN\b|\bONE[- ]LINE\b|\bFEEDER\b/i],
+  [
+    "electrical",
+    /\bPANELBOARD\b|\bRECEPTACLE\b|\bPOWER PLAN\b|\bONE[- ]LINE\b|\bFEEDER\b/i,
+  ],
 ];
 
 /** Systems evidenced by a page's own text, regardless of drawing prefix. */
@@ -167,7 +215,8 @@ export function systemCoverage(input: {
 }): SystemCoverage[] {
   const found = new Map<SystemKey, string[]>();
   for (const p of input.pages)
-    for (const s of systemsOnPage(p.text)) found.set(s, [...(found.get(s) ?? []), p.sheet]);
+    for (const s of systemsOnPage(p.text))
+      found.set(s, [...(found.get(s) ?? []), p.sheet]);
   const all = new Set<SystemKey>([...found.keys(), ...input.selected]);
   return [...all].sort().map((system) => {
     const sheets = [...new Set(found.get(system) ?? [])];

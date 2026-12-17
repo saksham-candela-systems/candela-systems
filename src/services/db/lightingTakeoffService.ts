@@ -219,9 +219,8 @@ async function acceptLightingJob(
  * reports its latest step.
  */
 export const advanceLightingTakeoffFn = createServerFn({ method: "POST" })
-  .inputValidator(
-    (input: number | { projectId: number; takeoffId: number }) =>
-      typeof input === "number" ? { projectId: null, takeoffId: input } : input,
+  .inputValidator((input: number | { projectId: number; takeoffId: number }) =>
+    typeof input === "number" ? { projectId: null, takeoffId: input } : input,
   )
   .handler(async ({ data }) => {
     await (await import("@/server/viewer")).requireViewer("run a takeoff");

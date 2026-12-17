@@ -137,7 +137,11 @@ export type AuditResult = {
    * range or PDF page range), so partial coverage is never presented as a
    * complete read.
    */
-  coverage?: { part: string; status: "read" | "failed"; detail: string | null }[];
+  coverage?: {
+    part: string;
+    status: "read" | "failed";
+    detail: string | null;
+  }[];
 };
 
 export type ClarifyingAnswer = {
@@ -378,7 +382,10 @@ export async function parseAuditFileCore(
         } else {
           const XLSX = await import("xlsx");
           const buffer = Buffer.from(data.base64, "base64");
-          const workbook = XLSX.read(buffer, { type: "buffer", cellFormula: true });
+          const workbook = XLSX.read(buffer, {
+            type: "buffer",
+            cellFormula: true,
+          });
           if (workbook.SheetNames.length === 0) {
             throw new Error("Spreadsheet has no sheets.");
           }
@@ -743,9 +750,14 @@ function mergeResults(
     detail: x.r.isDemo ? x.r.notes : null,
   }));
   if (!ok.length)
-    return { ...first, coverage, notes: `No part of the file could be read. ${first.notes ?? ""}`.trim() };
+    return {
+      ...first,
+      coverage,
+      notes: `No part of the file could be read. ${first.notes ?? ""}`.trim(),
+    };
   const pick = <K extends keyof AuditResult>(k: K) =>
-    ok.map((x) => x.r[k]).find((v) => v !== null && v !== undefined) ?? first[k];
+    ok.map((x) => x.r[k]).find((v) => v !== null && v !== undefined) ??
+    first[k];
   const fixtures = ok.flatMap((x) => x.r.fixtures);
   const failed = coverage.filter((c) => c.status === "failed");
   return {
@@ -764,7 +776,9 @@ function mergeResults(
     isQuoteSource: ok.some((x) => x.r.isQuoteSource),
     notes: [
       `Read in ${results.length} parts (${results.map((x) => x.part).join("; ")}).`,
-      failed.length ? `NOT READ: ${failed.map((f) => f.part).join("; ")} — the extraction is incomplete.` : null,
+      failed.length
+        ? `NOT READ: ${failed.map((f) => f.part).join("; ")} — the extraction is incomplete.`
+        : null,
       ...ok.map((x) => x.r.notes).filter(Boolean),
     ]
       .filter(Boolean)
@@ -782,7 +796,10 @@ async function readInParts(
 ): Promise<AuditResult> {
   const results: { part: string; r: AuditResult }[] = [];
   for (const p of parts)
-    results.push({ part: p.label, r: await parseAuditFileCore({ ...data, sheetPart: p }) });
+    results.push({
+      part: p.label,
+      r: await parseAuditFileCore({ ...data, sheetPart: p }),
+    });
   return mergeResults(results);
 }
 

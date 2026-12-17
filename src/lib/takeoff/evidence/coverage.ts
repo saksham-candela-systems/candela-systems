@@ -81,18 +81,31 @@ export function packageCoverage(
       continue;
     }
     if (f.kind === "admin" || f.kind === "unsupported") {
-      const status: PageDisposition = f.kind === "admin" ? "excluded" : "unsupported";
-      const reason = f.reason ?? (f.kind === "admin" ? "administrative document" : "unsupported file");
+      const status: PageDisposition =
+        f.kind === "admin" ? "excluded" : "unsupported";
+      const reason =
+        f.reason ??
+        (f.kind === "admin" ? "administrative document" : "unsupported file");
       if (f.pageCount === null) {
         fc.fileStatus = status;
         fc.fileReason = reason;
       } else
         for (let p = 1; p <= f.pageCount; p++)
-          fc.pages.push({ page: p, status, reason: p === 1 && f.kind === "admin" ? `${reason}; page 1 read for project facts` : reason });
+          fc.pages.push({
+            page: p,
+            status,
+            reason:
+              p === 1 && f.kind === "admin"
+                ? `${reason}; page 1 read for project facts`
+                : reason,
+          });
       continue;
     }
     if (f.pageCount === null) {
-      fc.fileStatus = f.kind === "specs" || f.kind === "drawings" || f.kind === "addendum" ? "failed" : "excluded";
+      fc.fileStatus =
+        f.kind === "specs" || f.kind === "drawings" || f.kind === "addendum"
+          ? "failed"
+          : "excluded";
       fc.fileReason = f.reason ?? "page count unknown (could not be opened)";
       continue;
     }
@@ -106,37 +119,77 @@ export function packageCoverage(
         fc.pages.push({
           page: p,
           status: "processed",
-          reason: rec?.title ? `section heading: ${rec.title}` : "scanned for specification sections",
+          reason: rec?.title
+            ? `section heading: ${rec.title}`
+            : "scanned for specification sections",
         });
         continue;
       }
       const rec = byPage.get(`${f.sha256}:${p}`);
       if (!rec) {
-        fc.pages.push({ page: p, status: "failed", reason: "page marked read but no page record was stored" });
+        fc.pages.push({
+          page: p,
+          status: "failed",
+          reason: "page marked read but no page record was stored",
+        });
         continue;
       }
       if (rec.drawingList) {
-        fc.pages.push({ page: p, status: "processed", reason: "addendum drawing list (not a sheet)" });
+        fc.pages.push({
+          page: p,
+          status: "processed",
+          reason: "addendum drawing list (not a sheet)",
+        });
         continue;
       }
       if (!rec.sheet) {
         fc.pages.push(
           rec.visionError
-            ? { page: p, status: "failed", reason: `no sheet number; picture reader: ${rec.visionError}` }
+            ? {
+                page: p,
+                status: "failed",
+                reason: `no sheet number; picture reader: ${rec.visionError}`,
+              }
             : !rec.hasText
-              ? { page: p, status: "pending", reason: "no text layer; awaiting picture reading" }
-              : { page: p, status: "processed", reason: "no sheet number (cover / index / narrative)" },
+              ? {
+                  page: p,
+                  status: "pending",
+                  reason: "no text layer; awaiting picture reading",
+                }
+              : {
+                  page: p,
+                  status: "processed",
+                  reason: "no sheet number (cover / index / narrative)",
+                },
         );
         continue;
       }
       const s = issueOf.get(`${f.sha256}:${p}`);
       const label = `${rec.building ? `${rec.building}-` : ""}${rec.sheet}`;
-      if (!s) fc.pages.push({ page: p, status: "processed", reason: `${label} (${rec.kind})` });
+      if (!s)
+        fc.pages.push({
+          page: p,
+          status: "processed",
+          reason: `${label} (${rec.kind})`,
+        });
       else if (s.status === "superseded")
-        fc.pages.push({ page: p, status: "superseded", reason: `${label}: ${s.revisionReason ?? "replaced by a later issue"}` });
+        fc.pages.push({
+          page: p,
+          status: "superseded",
+          reason: `${label}: ${s.revisionReason ?? "replaced by a later issue"}`,
+        });
       else if (s.status === "unresolved")
-        fc.pages.push({ page: p, status: "unresolved", reason: `${label}: ${s.revisionReason ?? "duplicate issue awaiting choice"}` });
-      else fc.pages.push({ page: p, status: "processed", reason: `${label} (${rec.kind})` });
+        fc.pages.push({
+          page: p,
+          status: "unresolved",
+          reason: `${label}: ${s.revisionReason ?? "duplicate issue awaiting choice"}`,
+        });
+      else
+        fc.pages.push({
+          page: p,
+          status: "processed",
+          reason: `${label} (${rec.kind})`,
+        });
     }
   }
   const totals = { ...EMPTY };
@@ -152,20 +205,29 @@ export function packageCoverage(
     }
     const seen = new Set<number>();
     for (const p of fc.pages) {
-      if (seen.has(p.page)) problems.push(`${fc.name} p.${p.page} accounted twice`);
+      if (seen.has(p.page))
+        problems.push(`${fc.name} p.${p.page} accounted twice`);
       seen.add(p.page);
       totals[p.status]++;
       totalPages++;
     }
-    const bad = fc.pages.filter((p) => p.status === "pending" || p.status === "failed" || p.status === "unresolved");
+    const bad = fc.pages.filter(
+      (p) =>
+        p.status === "pending" ||
+        p.status === "failed" ||
+        p.status === "unresolved",
+    );
     if (bad.length)
-      problems.push(`${fc.name}: ${bad.length} page(s) ${[...new Set(bad.map((b) => b.status))].join("/")}`);
+      problems.push(
+        `${fc.name}: ${bad.length} page(s) ${[...new Set(bad.map((b) => b.status))].join("/")}`,
+      );
   }
   return {
     files: out,
     totals,
     totalPages,
-    complete: totals.pending === 0 && totals.failed === 0 && totals.unresolved === 0,
+    complete:
+      totals.pending === 0 && totals.failed === 0 && totals.unresolved === 0,
     problems,
   };
 }
@@ -180,11 +242,15 @@ export function batchesOf(
   maxPages: number,
 ): { pages: number[]; map: Record<number, number> }[] {
   if (maxPages < 1) throw new Error("maxPages must be ≥ 1");
-  if (new Set(pages).size !== pages.length) throw new Error("Duplicate page numbers in the request");
+  if (new Set(pages).size !== pages.length)
+    throw new Error("Duplicate page numbers in the request");
   const out: { pages: number[]; map: Record<number, number> }[] = [];
   for (let i = 0; i < pages.length; i += maxPages) {
     const chunk = pages.slice(i, i + maxPages);
-    out.push({ pages: chunk, map: Object.fromEntries(chunk.map((p, j) => [j + 1, p])) });
+    out.push({
+      pages: chunk,
+      map: Object.fromEntries(chunk.map((p, j) => [j + 1, p])),
+    });
   }
   return out;
 }

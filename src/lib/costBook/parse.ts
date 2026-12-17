@@ -127,7 +127,8 @@ export function parseCsv(text: string): { cells: string[]; line: number }[] {
       rowLine = line;
     } else cell += c;
   }
-  if (q) throw new Error(`Unterminated quoted field starting on line ${rowLine}.`);
+  if (q)
+    throw new Error(`Unterminated quoted field starting on line ${rowLine}.`);
   if (cell !== "" || row.length) {
     row.push(cell);
     out.push({ cells: row, line: rowLine });
@@ -147,7 +148,11 @@ export function parseAmount(v: string, field: string): number | null {
 /** Circular-mil area (kcmil) of a copper size label: "14", "1/0", "250". */
 export function wireKcmil(label: string): number | null {
   const ought = /^([1-4])\/0$/.exec(label);
-  const awg = ought ? 1 - Number(ought[1]) : /^\d+$/.test(label) ? Number(label) : null;
+  const awg = ought
+    ? 1 - Number(ought[1])
+    : /^\d+$/.test(label)
+      ? Number(label)
+      : null;
   if (awg === null) return null;
   // AWG sizes run 4/0 (= -3) … 40; larger plain numbers are kcmil.
   if (!ought && awg >= 250) return awg;
@@ -183,7 +188,10 @@ export const BRACKET_FAMILIES = new Set([
 /** Implicit sizes for un-suffixed keys, read from their own description. */
 const IMPLICIT_SIZE: Record<string, string> = { equipment_connection: "30" };
 
-export function sizeFromKey(key: string): { family: string; size: SizeInfo | null } {
+export function sizeFromKey(key: string): {
+  family: string;
+  size: SizeInfo | null;
+} {
   const at = key.indexOf("@");
   const family = at < 0 ? key : key.slice(0, at);
   const label = at < 0 ? IMPLICIT_SIZE[key] : key.slice(at + 1);
@@ -242,10 +250,15 @@ export function normalizeUnit(u: string): "EA" | "FT" | "LS" {
   throw new Error(`Unit "${u}" is not EA, LF/FT or LS.`);
 }
 
-export type HeaderMapping = Partial<Record<(typeof COST_BOOK_HEADERS)[number], number>>;
+export type HeaderMapping = Partial<
+  Record<(typeof COST_BOOK_HEADERS)[number], number>
+>;
 
 /** Map header names (case/space-insensitive) to columns; all 11 required. */
-export function mapHeaders(header: string[]): { mapping: HeaderMapping; missing: string[] } {
+export function mapHeaders(header: string[]): {
+  mapping: HeaderMapping;
+  missing: string[];
+} {
   const norm = header.map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
   const mapping: HeaderMapping = {};
   const missing: string[] = [];
@@ -269,14 +282,29 @@ export function parseCostBookRows(
   explicitMapping?: HeaderMapping,
 ): ParseResult {
   const [head, ...body] = grid;
-  if (!head) return { entries: [], errors: [{ line: 1, message: "Empty file." }], duplicates: [] };
+  if (!head)
+    return {
+      entries: [],
+      errors: [{ line: 1, message: "Empty file." }],
+      duplicates: [],
+    };
   const { mapping, missing } = explicitMapping
-    ? { mapping: explicitMapping, missing: COST_BOOK_HEADERS.filter((h) => explicitMapping[h] === undefined) }
+    ? {
+        mapping: explicitMapping,
+        missing: COST_BOOK_HEADERS.filter(
+          (h) => explicitMapping[h] === undefined,
+        ),
+      }
     : mapHeaders(head.cells);
   if (missing.length)
     return {
       entries: [],
-      errors: [{ line: head.line, message: `Missing column(s): ${missing.join(", ")}.` }],
+      errors: [
+        {
+          line: head.line,
+          message: `Missing column(s): ${missing.join(", ")}.`,
+        },
+      ],
       duplicates: [],
     };
   const entries: CostBookEntryInput[] = [];
@@ -314,14 +342,22 @@ export function parseCostBookRows(
         raw,
       });
     } catch (e) {
-      errors.push({ line: r.line, message: e instanceof Error ? e.message : String(e) });
+      errors.push({
+        line: r.line,
+        message: e instanceof Error ? e.message : String(e),
+      });
     }
   }
-  const duplicates = [...seen].filter(([, l]) => l.length > 1).map(([key, lines]) => ({ key, lines }));
+  const duplicates = [...seen]
+    .filter(([, l]) => l.length > 1)
+    .map(([key, lines]) => ({ key, lines }));
   return { entries, errors, duplicates };
 }
 
-export function parseCostBookCsv(text: string, mapping?: HeaderMapping): ParseResult {
+export function parseCostBookCsv(
+  text: string,
+  mapping?: HeaderMapping,
+): ParseResult {
   return parseCostBookRows(parseCsv(text), mapping);
 }
 
@@ -330,6 +366,7 @@ export const LUMEN_SET = {
   title: "Lumen historical starter book (v1)",
   label: "Historical starter data — requires review",
   sourceFileName: "costbook.csv (Lumen starter book)",
-  sourceSha256: "e1672633515b54d358517645c45f5a2bb2d0b9d52862435e74b89f28fbc2d21d",
+  sourceSha256:
+    "e1672633515b54d358517645c45f5a2bb2d0b9d52862435e74b89f28fbc2d21d",
   expectedRows: 156,
 } as const;

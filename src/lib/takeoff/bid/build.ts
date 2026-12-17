@@ -1117,12 +1117,16 @@ export function statedLines(
         .filter((o) => o.quantity !== null && o.quantity > 1)
         .map((o) => ({ ...o, box }));
     });
-    const obs = [...quantityTableFromItems(items, ctx), ...noteObs].map((o, i) => ({
-      ...o,
-      id: `${s.sheet}:p${s.page}:stated:${i}`,
-      viewScope: scopeForBox(ps, o.box ?? null),
-    }));
-    const unresolvedScope = obs.filter((o) => o.viewScope.kind === "unresolved");
+    const obs = [...quantityTableFromItems(items, ctx), ...noteObs].map(
+      (o, i) => ({
+        ...o,
+        id: `${s.sheet}:p${s.page}:stated:${i}`,
+        viewScope: scopeForBox(ps, o.box ?? null),
+      }),
+    );
+    const unresolvedScope = obs.filter(
+      (o) => o.viewScope.kind === "unresolved",
+    );
     if (unresolvedScope.length)
       openItems.push(
         `${s.sheet}: ${unresolvedScope.length} stated quantit${unresolvedScope.length === 1 ? "y" : "ies"} could not be assigned to BASE or one alternate (${[...new Set(unresolvedScope.flatMap((o) => (o.viewScope.kind === "unresolved" ? o.viewScope.candidates : [])))].join(", ")}) — kept out of BASE until assigned.`,
@@ -1215,10 +1219,21 @@ export function buildBid(input: {
   for (const st of stated.lines) {
     const sheet = st.dwg;
     const type = normalizeType(st.description);
-    const scopeOfLine = (l: BidLine) => (/SCOPE UNRESOLVED/.test(l.details) ? "UNRESOLVED" : (/\bALT\s+(\S+)/.exec(l.details)?.[1] ?? "BASE"));
+    const scopeOfLine = (l: BidLine) =>
+      /SCOPE UNRESOLVED/.test(l.details)
+        ? "UNRESOLVED"
+        : (/\bALT\s+(\S+)/.exec(l.details)?.[1] ?? "BASE");
     for (const d of lines) {
       if (d.scope !== st.scope || !(sheet in d.perSheet)) continue;
-      if (normalizeType(d.description.replace(/^(Furnish & Install|Remove Existing|Relocate Existing)\s*/i, "")) !== type) continue;
+      if (
+        normalizeType(
+          d.description.replace(
+            /^(Furnish & Install|Remove Existing|Relocate Existing)\s*/i,
+            "",
+          ),
+        ) !== type
+      )
+        continue;
       if (scopeOfLine(d) !== scopeOfLine(st)) continue;
       const counted = d.perSheet[sheet];
       delete d.perSheet[sheet];
@@ -1234,10 +1249,17 @@ export function buildBid(input: {
   // Selected systems vs systems an active reader counted. FA on E sheets and
   // security/AV on E-SEC sheets are detected from content, not prefix.
   const sysPages = current
-    .map((s) => ({ sheet: s.sheet, text: (expandItems(pageOf(pages, s)?.textItems) ?? []).map((i) => i.str).join(" ") }))
+    .map((s) => ({
+      sheet: s.sheet,
+      text: (expandItems(pageOf(pages, s)?.textItems) ?? [])
+        .map((i) => i.str)
+        .join(" "),
+    }))
     .filter((p) => p.text);
   const processedBy: SystemKey[] = ["lighting", "electrical"];
-  for (const t of TRADES) if (t.key !== "electrical" && lines.some((l) => l.trade === t.key)) processedBy.push(t.key as SystemKey);
+  for (const t of TRADES)
+    if (t.key !== "electrical" && lines.some((l) => l.trade === t.key))
+      processedBy.push(t.key as SystemKey);
   for (const l of stated.lines) {
     const sys = systemOfStated(l.description);
     if (sys && !processedBy.includes(sys)) processedBy.push(sys);
@@ -1255,11 +1277,21 @@ export function buildBid(input: {
   // item per building + tag across views (a panel's lighting-load mention is
   // not a panel takeoff). Existing gear is reported, not priced.
   const equipObs = current
-    .filter((s) => /ONE[- ]?LINE|RISER|PANEL|SCHEDULE|DIAGRAM|POWER DISTRIBUTION/i.test(s.title ?? "") && sheetPrefix(s.sheet) === "E")
+    .filter(
+      (s) =>
+        /ONE[- ]?LINE|RISER|PANEL|SCHEDULE|DIAGRAM|POWER DISTRIBUTION/i.test(
+          s.title ?? "",
+        ) && sheetPrefix(s.sheet) === "E",
+    )
     .flatMap((s) => {
       const p = pageOf(pages, s);
       if (!p?.textItems?.length) return [];
-      return equipmentOn(toLines(expandItems(p.textItems)).map((l) => l.map((i) => i.str).join(" ")), { building: s.building ?? null, sheet: s.sheet });
+      return equipmentOn(
+        toLines(expandItems(p.textItems)).map((l) =>
+          l.map((i) => i.str).join(" "),
+        ),
+        { building: s.building ?? null, sheet: s.sheet },
+      );
     });
   const equipment = mergeEquipment(equipObs);
   const KIND_LABEL: Record<string, string> = {
@@ -1285,7 +1317,9 @@ export function buildBid(input: {
       code: e.tag,
       description: `${KIND_LABEL[e.kind]} ${e.tag}${e.amps ? ` ${e.amps}A` : ""}${e.kva ? ` ${e.kva} KVA` : ""}`,
       unit: "EA",
-      perSheet: Object.fromEntries(e.sheets.map((sh, i) => [sh, i === 0 ? 1 : 0])),
+      perSheet: Object.fromEntries(
+        e.sheets.map((sh, i) => [sh, i === 0 ? 1 : 0]),
+      ),
       qty: 1,
       dwg: e.sheets.join(", "),
       details: "",
@@ -1352,7 +1386,12 @@ export function buildBid(input: {
 
 function systemOfStated(description: string): SystemKey | null {
   const d = description.toUpperCase();
-  if (/CARD READER|DOOR CONTACT|CAMERA|PIR|MOTION|PIM|ACCESS NODE|INTERCOM/.test(d)) return "security";
+  if (
+    /CARD READER|DOOR CONTACT|CAMERA|PIR|MOTION|PIM|ACCESS NODE|INTERCOM/.test(
+      d,
+    )
+  )
+    return "security";
   if (/DISPLAY|PROJECTOR|TELEVISION|SCREEN|SPEAKER/.test(d)) return "av";
   if (/CAT ?6|DATA|TEL|WIRELESS|WAP/.test(d)) return "communications";
   return null;

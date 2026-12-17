@@ -152,7 +152,11 @@ function sizeOf(r: {
   sizeOrder: number | null;
 }): SizeInfo | null {
   return r.sizeKind && r.sizeLabel !== null && r.sizeOrder !== null
-    ? { label: r.sizeLabel, kind: r.sizeKind as SizeInfo["kind"], order: r.sizeOrder }
+    ? {
+        label: r.sizeLabel,
+        kind: r.sizeKind as SizeInfo["kind"],
+        order: r.sizeOrder,
+      }
     : null;
 }
 
@@ -241,7 +245,10 @@ export async function ensureLumenStarter(actor: string | null) {
     .default;
   const parsed = parseCostBookCsv(text);
   const check = validateLumen(parsed, sha256Hex(text));
-  if (!check.ok) throw new Error(`Lumen starter book failed validation: ${check.problems.join("; ")}`);
+  if (!check.ok)
+    throw new Error(
+      `Lumen starter book failed validation: ${check.problems.join("; ")}`,
+    );
   return importCostBookSet({
     code: LUMEN_SET.code,
     title: LUMEN_SET.title,

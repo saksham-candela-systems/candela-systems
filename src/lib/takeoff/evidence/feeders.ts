@@ -53,7 +53,9 @@ export function conductorComposition(text: string | null): {
   let neutral: number | null = null;
   let ground: number | null = null;
   let untagged = 0;
-  for (const m of t.matchAll(/(\d+)\s*-?\s*#\s*(\d+\/0|\d+)\s*(?:AWG|KCMIL|MCM)?\s*(N(?:EUT(?:RAL)?)?|G(?:ND|ROUND)?|EGC|PH(?:ASE)?)?\b/g)) {
+  for (const m of t.matchAll(
+    /(\d+)\s*-?\s*#\s*(\d+\/0|\d+)\s*(?:AWG|KCMIL|MCM)?\s*(N(?:EUT(?:RAL)?)?|G(?:ND|ROUND)?|EGC|PH(?:ASE)?)?\b/g,
+  )) {
     const n = Number(m[1]);
     const tag = m[3] ?? "";
     if (/^N/.test(tag)) neutral = (neutral ?? 0) + n;
@@ -85,7 +87,9 @@ const SCALE_RE =
   /SCALE\s*:?\s*(N\.?T\.?S\.?|NONE|NOT TO SCALE|(\d+)(?:\s*\/\s*(\d+))?\s*"\s*=\s*1'\s*-?\s*0?"?)/i;
 
 /** Scale notes on a page (each applies to its nearest view). */
-export function viewScales(items: { str: string; box: ViewScale["box"] }[]): ViewScale[] {
+export function viewScales(
+  items: { str: string; box: ViewScale["box"] }[],
+): ViewScale[] {
   const out: ViewScale[] = [];
   for (const i of items) {
     const m = SCALE_RE.exec(i.str.toUpperCase());
@@ -96,7 +100,11 @@ export function viewScales(items: { str: string; box: ViewScale["box"] }[]): Vie
     }
     const inches = m[3] ? Number(m[2]) / Number(m[3]) : Number(m[2]);
     // `inches` of paper = 1 foot; 72 points per inch.
-    out.push({ label: m[0], box: i.box, feetPerPoint: inches > 0 ? 1 / (inches * 72) : null });
+    out.push({
+      label: m[0],
+      box: i.box,
+      feetPerPoint: inches > 0 ? 1 / (inches * 72) : null,
+    });
   }
   return out;
 }
@@ -109,16 +117,43 @@ export function routeLength(input: {
   statedFeet?: number | null;
   vertices?: { x: number; y: number }[];
   scale?: ViewScale | null;
-}): { feet: number | null; basis: "stated" | "measured" | "unknown"; why: string } {
+}): {
+  feet: number | null;
+  basis: "stated" | "measured" | "unknown";
+  why: string;
+} {
   if (input.statedFeet !== undefined && input.statedFeet !== null)
-    return { feet: input.statedFeet, basis: "stated", why: `dimension stated on the drawing (${input.statedFeet} ft)` };
+    return {
+      feet: input.statedFeet,
+      basis: "stated",
+      why: `dimension stated on the drawing (${input.statedFeet} ft)`,
+    };
   const v = input.vertices ?? [];
-  if (v.length < 2) return { feet: null, basis: "unknown", why: "no stated length and no route drawn" };
-  if (!input.scale) return { feet: null, basis: "unknown", why: "view has no scale; geometric length refused" };
+  if (v.length < 2)
+    return {
+      feet: null,
+      basis: "unknown",
+      why: "no stated length and no route drawn",
+    };
+  if (!input.scale)
+    return {
+      feet: null,
+      basis: "unknown",
+      why: "view has no scale; geometric length refused",
+    };
   if (input.scale.feetPerPoint === null)
-    return { feet: null, basis: "unknown", why: `view is ${input.scale.label} (not to scale); geometric length refused` };
+    return {
+      feet: null,
+      basis: "unknown",
+      why: `view is ${input.scale.label} (not to scale); geometric length refused`,
+    };
   let pts = 0;
-  for (let i = 1; i < v.length; i++) pts += Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y);
+  for (let i = 1; i < v.length; i++)
+    pts += Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y);
   const feet = Math.round(pts * input.scale.feetPerPoint * 100) / 100;
-  return { feet, basis: "measured", why: `${v.length} vertices, ${Math.round(pts)} pt at ${input.scale.label}` };
+  return {
+    feet,
+    basis: "measured",
+    why: `${v.length} vertices, ${Math.round(pts)} pt at ${input.scale.label}`,
+  };
 }

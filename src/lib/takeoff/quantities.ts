@@ -582,10 +582,15 @@ export function feederQuantities(f: FeederCalc): FeederQuantities {
       : round4(xs.reduce<number>((a, b) => a * (b as number), 1));
 
   const split =
-    f.phasePerSet !== undefined && f.phasePerSet !== null && f.neutralPerSet !== undefined && f.neutralPerSet !== null;
+    f.phasePerSet !== undefined &&
+    f.phasePerSet !== null &&
+    f.neutralPerSet !== undefined &&
+    f.neutralPerSet !== null;
   const conductorLf = mul(
     f.sets,
-    split ? (f.phasePerSet as number) + (f.neutralPerSet as number) : f.conductorsPerSet,
+    split
+      ? (f.phasePerSet as number) + (f.neutralPerSet as number)
+      : f.conductorsPerSet,
     run,
   );
   const phaseLf = split ? mul(f.sets, f.phasePerSet ?? null, run) : null;

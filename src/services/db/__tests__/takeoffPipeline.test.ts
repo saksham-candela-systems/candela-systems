@@ -295,6 +295,7 @@ beforeEach(async () => {
     projects: schema.projects,
     files: schema.files,
     takeoffRuns: schema.takeoffRuns,
+    projectCostBooks: schema.projectCostBooks,
     takeoffSheets: schema.takeoffSheets,
     takeoffSymbols: schema.takeoffSymbols,
     takeoffDetections: schema.takeoffDetections,

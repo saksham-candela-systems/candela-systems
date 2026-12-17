@@ -151,7 +151,8 @@ async function cached<T>(
   );
   // Bound to workspace + project + owner: never an unscoped hit.
   const full = {
-    workspaceId: process.env.WORKSPACE_ID ?? process.env.VITE_WORKSPACE_ID ?? "default",
+    workspaceId:
+      process.env.WORKSPACE_ID ?? process.env.VITE_WORKSPACE_ID ?? "default",
     ...scope,
   };
   const key = sha256(scopedCacheParts(full, [baseKey]).join("|"));
@@ -1296,13 +1297,17 @@ export async function buildRows(run: Run): Promise<void> {
       return {
         materialRate: ok ? r.material : null,
         laborHours: ok ? r.laborHours : null,
-        rateSource: ok ? `${r.ref} (historical starter data, requires review)` : null,
+        rateSource: ok
+          ? `${r.ref} (historical starter data, requires review)`
+          : null,
         rateStatus: ok
           ? ("matched" as const)
           : r?.status === "ambiguous"
             ? ("ambiguous" as const)
             : ("unmatched" as const),
-        rateCandidates: JSON.stringify(r ? [{ costBook: r.ref, reasons: r.reasons }] : []),
+        rateCandidates: JSON.stringify(
+          r ? [{ costBook: r.ref, reasons: r.reasons }] : [],
+        ),
         csi: ok ? (r.entry?.csi ?? null) : null,
         referenceQty: null,
         reasons: (ok && r.material !== null && r.laborHours !== null

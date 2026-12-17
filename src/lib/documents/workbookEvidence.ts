@@ -23,18 +23,28 @@ export type SheetEvidence = {
 
 type XlsxLike = {
   utils: {
-    decode_range: (r: string) => { s: { r: number; c: number }; e: { r: number; c: number } };
+    decode_range: (r: string) => {
+      s: { r: number; c: number };
+      e: { r: number; c: number };
+    };
     encode_cell: (c: { r: number; c: number }) => string;
   };
 };
 type WorkBookLike = {
   SheetNames: string[];
-  Sheets: Record<string, Record<string, { v?: unknown; w?: string; f?: string } | unknown>>;
+  Sheets: Record<
+    string,
+    Record<string, { v?: unknown; w?: string; f?: string } | unknown>
+  >;
 };
 
-const quote = (s: string) => (/^-?\d+(\.\d+)?$/.test(s) ? s : JSON.stringify(s));
+const quote = (s: string) =>
+  /^-?\d+(\.\d+)?$/.test(s) ? s : JSON.stringify(s);
 
-export function workbookEvidence(XLSX: XlsxLike, wb: WorkBookLike): SheetEvidence[] {
+export function workbookEvidence(
+  XLSX: XlsxLike,
+  wb: WorkBookLike,
+): SheetEvidence[] {
   const out: SheetEvidence[] = [];
   for (const name of wb.SheetNames) {
     const ws = wb.Sheets[name] as Record<string, unknown> & { "!ref"?: string };
@@ -46,11 +56,22 @@ export function workbookEvidence(XLSX: XlsxLike, wb: WorkBookLike): SheetEvidenc
       const cells: CellEvidence[] = [];
       for (let c = range.s.c; c <= range.e.c; c++) {
         const ref = XLSX.utils.encode_cell({ r, c });
-        const cell = ws[ref] as { v?: unknown; w?: string; f?: string } | undefined;
+        const cell = ws[ref] as
+          | { v?: unknown; w?: string; f?: string }
+          | undefined;
         if (!cell || (cell.v === undefined && !cell.f)) continue;
-        const value = typeof cell.v === "number" ? String(cell.v) : String(cell.w ?? cell.v ?? "");
+        const value =
+          typeof cell.v === "number"
+            ? String(cell.v)
+            : String(cell.w ?? cell.v ?? "");
         if (value === "" && !cell.f) continue;
-        cells.push({ sheet: name, ref, row: r + 1, value, formula: cell.f ? `=${cell.f}` : null });
+        cells.push({
+          sheet: name,
+          ref,
+          row: r + 1,
+          value,
+          formula: cell.f ? `=${cell.f}` : null,
+        });
       }
       if (!cells.length) continue;
       sheet.rows.push({
@@ -63,10 +84,19 @@ export function workbookEvidence(XLSX: XlsxLike, wb: WorkBookLike): SheetEvidenc
   return out;
 }
 
-export type EvidencePart = { label: string; text: string; sheet: string; fromRow: number; toRow: number };
+export type EvidencePart = {
+  label: string;
+  text: string;
+  sheet: string;
+  fromRow: number;
+  toRow: number;
+};
 
 /** Bounded parts; a sheet larger than `maxChars` is split by rows with its header repeated. */
-export function chunkEvidence(sheets: SheetEvidence[], maxChars: number): EvidencePart[] {
+export function chunkEvidence(
+  sheets: SheetEvidence[],
+  maxChars: number,
+): EvidencePart[] {
   const parts: EvidencePart[] = [];
   for (const s of sheets) {
     if (!s.rows.length) continue;
@@ -94,7 +124,11 @@ export function chunkEvidence(sheets: SheetEvidence[], maxChars: number): Eviden
         flush(last);
         from = r.row;
       }
-      buf.push(r.text.length > budget ? `${r.text.slice(0, budget - 40)} …[row too long, cut]` : r.text);
+      buf.push(
+        r.text.length > budget
+          ? `${r.text.slice(0, budget - 40)} …[row too long, cut]`
+          : r.text,
+      );
       size += r.text.length + 1;
       last = r.row;
     }

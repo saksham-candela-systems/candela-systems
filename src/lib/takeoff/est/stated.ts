@@ -327,7 +327,11 @@ export function quantityTableFromItems(
   const out: Observation[] = [];
   lines.forEach((l, i) => {
     for (const o of parseQuantityTable([l], ctx))
-      out.push({ ...o, id: `${ctx.sheetKey}:p${ctx.page}:tbl:${out.length}`, box: boxes[i] });
+      out.push({
+        ...o,
+        id: `${ctx.sheetKey}:p${ctx.page}:tbl:${out.length}`,
+        box: boxes[i],
+      });
   });
   return out;
 }

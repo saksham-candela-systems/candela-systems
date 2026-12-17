@@ -81,9 +81,17 @@ export const dbJobStore: JobStore = {
     return (res as unknown as { rows: Raw[] }).rows.length > 0;
   },
 
-  async fail(jobId, owner, e: { kind: ErrorKind; message: string; retryAt: Date | null }) {
+  async fail(
+    jobId,
+    owner,
+    e: { kind: ErrorKind; message: string; retryAt: Date | null },
+  ) {
     const { db, sql } = await deps();
-    const status = e.retryAt ? "queued" : e.kind === "configuration" ? "blocked" : "failed";
+    const status = e.retryAt
+      ? "queued"
+      : e.kind === "configuration"
+        ? "blocked"
+        : "failed";
     await db.execute(sql`
       UPDATE background_jobs SET
         status = ${status},
@@ -128,10 +136,23 @@ export async function enqueueJob(input: {
     .select()
     .from(S.backgroundJobs)
     .where(eq(S.backgroundJobs.idempotencyKey, input.idempotencyKey));
-  if (input.resume && existing && (existing.status === "failed" || existing.status === "blocked" || existing.status === "done")) {
+  if (
+    input.resume &&
+    existing &&
+    (existing.status === "failed" ||
+      existing.status === "blocked" ||
+      existing.status === "done")
+  ) {
     const [resumed] = await db
       .update(S.backgroundJobs)
-      .set({ status: "queued", attempts: 0, nextRunAt: new Date(), lastError: null, errorKind: null, updatedAt: new Date() })
+      .set({
+        status: "queued",
+        attempts: 0,
+        nextRunAt: new Date(),
+        lastError: null,
+        errorKind: null,
+        updatedAt: new Date(),
+      })
       .where(eq(S.backgroundJobs.id, existing.id))
       .returning();
     return resumed;
@@ -144,7 +165,12 @@ export async function jobFor(kind: JobKind, targetId: number) {
   const [row] = await db
     .select()
     .from(S.backgroundJobs)
-    .where(and(eq(S.backgroundJobs.kind, kind), eq(S.backgroundJobs.targetId, targetId)))
+    .where(
+      and(
+        eq(S.backgroundJobs.kind, kind),
+        eq(S.backgroundJobs.targetId, targetId),
+      ),
+    )
     .orderBy(desc(S.backgroundJobs.id))
     .limit(1);
   return row ?? null;

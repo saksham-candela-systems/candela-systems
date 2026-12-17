@@ -61,9 +61,17 @@ export function classifyError(err: unknown): ErrorKind {
   if (info?.scope === "configuration") return "configuration";
   if (info?.retryable === true) return "transient";
   const msg = err instanceof Error ? err.message : String(err);
-  if (/api key|not configured|billing|credit balance|model .*(not found|unavailable)|unauthori[sz]ed|forbidden|\b401\b|\b403\b/i.test(msg))
+  if (
+    /api key|not configured|billing|credit balance|model .*(not found|unavailable)|unauthori[sz]ed|forbidden|\b401\b|\b403\b/i.test(
+      msg,
+    )
+  )
     return "configuration";
-  if (/timeout|timed out|ECONNRESET|ETIMEDOUT|fetch failed|socket|overloaded|rate limit|\b429\b|\b5\d\d\b|temporar/i.test(msg))
+  if (
+    /timeout|timed out|ECONNRESET|ETIMEDOUT|fetch failed|socket|overloaded|rate limit|\b429\b|\b5\d\d\b|temporar/i.test(
+      msg,
+    )
+  )
     return "transient";
   return "fatal";
 }
@@ -137,7 +145,9 @@ export async function drain(opts: {
     }
   };
   await Promise.all(
-    Array.from({ length: Math.max(1, opts.concurrency ?? 2) }, (_, i) => lane(i)),
+    Array.from({ length: Math.max(1, opts.concurrency ?? 2) }, (_, i) =>
+      lane(i),
+    ),
   );
   return steps;
 }

@@ -8,7 +8,8 @@ export async function gridFromUpload(
   fileName: string,
   bytes: Uint8Array,
 ): Promise<{ cells: string[]; line: number }[]> {
-  if (/\.csv$/i.test(fileName)) return parseCsv(new TextDecoder().decode(bytes));
+  if (/\.csv$/i.test(fileName))
+    return parseCsv(new TextDecoder().decode(bytes));
   if (/\.xlsx?$/i.test(fileName)) {
     const XLSX = await import("xlsx");
     const wb = XLSX.read(bytes, { type: "array" });
@@ -22,7 +23,9 @@ export async function gridFromUpload(
         const cell = ws[XLSX.utils.encode_cell({ r, c })];
         cells.push(
           cell
-            ? String(typeof cell.v === "number" ? cell.v : (cell.w ?? cell.v ?? ""))
+            ? String(
+                typeof cell.v === "number" ? cell.v : (cell.w ?? cell.v ?? ""),
+              )
             : "",
         );
       }

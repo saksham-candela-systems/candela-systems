@@ -135,7 +135,10 @@ export type PageRecord = {
     reasons: string[];
   } | null;
   /** Page geometry (coordinate contract): CropBox in PDF points + /Rotate. */
-  geometry?: { crop: [number, number, number, number]; rotate: 0 | 90 | 180 | 270 } | null;
+  geometry?: {
+    crop: [number, number, number, number];
+    rotate: 0 | 90 | 180 | 270;
+  } | null;
   /** Responsibility statements read from this page (spec / manual / notes). */
   responsibilities?: import("../evidence/responsibility").Responsibility[];
   /** Per-view scale notes (NTS kept as null feet-per-point). */

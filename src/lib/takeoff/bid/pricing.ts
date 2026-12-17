@@ -148,13 +148,22 @@ export function applyCostBookRates(
       notes.push(
         `NO RATE — ${book.setCode}: ${(r?.reasons ?? ["no work action"]).slice(-1)[0]}.`,
       );
-      return { ...l, materialRate: null, laborHours: null, rateSource: null, costRef, notes };
+      return {
+        ...l,
+        materialRate: null,
+        laborHours: null,
+        rateSource: null,
+        costRef,
+        notes,
+      };
     }
     notes.push(
       `Rate: ${r.ref} (historical starter data, requires review) — ${r.reasons.slice(3).join("; ")}.`,
     );
-    if (r.material === null) notes.push("NO RATE — material blank in the cost book.");
-    if (r.laborHours === null) notes.push("NO RATE — labour hours blank in the cost book.");
+    if (r.material === null)
+      notes.push("NO RATE — material blank in the cost book.");
+    if (r.laborHours === null)
+      notes.push("NO RATE — labour hours blank in the cost book.");
     return {
       ...l,
       materialRate: r.material,

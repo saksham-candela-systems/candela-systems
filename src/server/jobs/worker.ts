@@ -11,7 +11,12 @@ import { randomUUID } from "node:crypto";
 import { drain, type JobKind, type StepHandler } from "./core";
 
 const KEY = Symbol.for("candela.backgroundWorker");
-type State = { owner: string; timer: ReturnType<typeof setTimeout> | null; running: boolean; startedAt: number };
+type State = {
+  owner: string;
+  timer: ReturnType<typeof setTimeout> | null;
+  running: boolean;
+  startedAt: number;
+};
 const g = globalThis as unknown as Record<symbol, State | undefined>;
 
 export const POLL_MS = 3_000;
@@ -20,8 +25,12 @@ export const CONCURRENCY = 2;
 export async function jobHandlers(): Promise<Record<JobKind, StepHandler>> {
   return {
     lighting: async (job) => {
-      const { advanceLightingTakeoff } = await import("@/server/takeoff/lightingPackage");
-      const r = await advanceLightingTakeoff(job.targetId, { throwOnError: true });
+      const { advanceLightingTakeoff } = await import(
+        "@/server/takeoff/lightingPackage"
+      );
+      const r = await advanceLightingTakeoff(job.targetId, {
+        throwOnError: true,
+      });
       return { done: r.done, message: r.message };
     },
     general: async (job) => {
@@ -54,12 +63,19 @@ async function tick(state: State) {
 
 /** Idempotent: starts the polling loop once per process. */
 export function ensureWorker(): { owner: string; startedAt: number } {
-  if (!process.env.DATABASE_URL) return { owner: "disabled (no database)", startedAt: 0 };
+  if (!process.env.DATABASE_URL)
+    return { owner: "disabled (no database)", startedAt: 0 };
   let s = g[KEY];
   if (!s) {
-    s = { owner: `worker-${process.pid}-${randomUUID().slice(0, 8)}`, timer: null, running: false, startedAt: Date.now() };
+    s = {
+      owner: `worker-${process.pid}-${randomUUID().slice(0, 8)}`,
+      timer: null,
+      running: false,
+      startedAt: Date.now(),
+    };
     g[KEY] = s;
     s.timer = setTimeout(() => void tick(s as State), 250);
+    console.info(`[background-worker] started ${s.owner}`);
   }
   return { owner: s.owner, startedAt: s.startedAt };
 }

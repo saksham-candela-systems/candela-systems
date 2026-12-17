@@ -838,7 +838,9 @@ export function summarizeEstimate(
     unpricedLines: lines.filter((l) => l.status !== "priced").length,
     awaitingQuotes: [
       ...new Set(
-        lines.flatMap((l) => (l.awaitingQuote ? [l.awaitingQuote.package] : [])),
+        lines.flatMap((l) =>
+          l.awaitingQuote ? [l.awaitingQuote.package] : [],
+        ),
       ),
     ].sort(),
   };

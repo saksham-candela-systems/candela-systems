@@ -15,11 +15,6 @@ async function deps() {
   return { db: await getDb(), S, ...o };
 }
 
-async function viewer(action: string) {
-  const { requireViewer } = await import("@/server/viewer");
-  return requireViewer(action);
-}
-
 async function requireProject(projectId: number) {
   const { db, S, eq } = await deps();
   const [p] = await db
@@ -47,9 +42,12 @@ export type CostBookSetSummary = {
 
 export const listCostBookSets = createServerFn({ method: "GET" }).handler(
   async (): Promise<CostBookSetSummary[]> => {
-    await viewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view cost books");
     const { db, S, asc } = await deps();
-    const rows = await db.select().from(S.costBookSets).orderBy(asc(S.costBookSets.id));
+    const rows = await db
+      .select()
+      .from(S.costBookSets)
+      .orderBy(asc(S.costBookSets.id));
     return rows.map((r) => ({
       id: r.id,
       code: r.code,
@@ -67,7 +65,9 @@ export const listCostBookSets = createServerFn({ method: "GET" }).handler(
 /** Imports the bundled Lumen starter book (idempotent; never auto-selected). */
 export const importLumenStarter = createServerFn({ method: "POST" }).handler(
   async () => {
-    const v = await viewer("import a cost book");
+    const v = await (await import("@/server/viewer")).requireViewer(
+      "import a cost book",
+    );
     const { ensureLumenStarter } = await import("@/server/costBook/store");
     return ensureLumenStarter(who(v));
   },
@@ -105,10 +105,11 @@ export type CostBookEntryView = {
 
 export const listCostBookEntries = createServerFn({ method: "GET" })
   .inputValidator(
-    (input: { setId: number; q?: string; trade?: string; unit?: string }) => input,
+    (input: { setId: number; q?: string; trade?: string; unit?: string }) =>
+      input,
   )
   .handler(async ({ data }): Promise<CostBookEntryView[]> => {
-    await viewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view cost books");
     const { loadCostBook } = await import("@/server/costBook/store");
     const { entries, company } = await loadCostBook(data.setId);
     const q = (data.q ?? "").trim().toLowerCase();
@@ -168,7 +169,7 @@ export type ProjectCostBookView = {
 export const getProjectCostBook = createServerFn({ method: "GET" })
   .inputValidator((projectId: number) => projectId)
   .handler(async ({ data: projectId }): Promise<ProjectCostBookView> => {
-    await viewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view cost books");
     await requireProject(projectId);
     const { db, S, eq } = await deps();
     const [row] = await db
@@ -182,7 +183,10 @@ export const getProjectCostBook = createServerFn({ method: "GET" })
         label: S.costBookSets.label,
       })
       .from(S.projectCostBooks)
-      .innerJoin(S.costBookSets, eq(S.costBookSets.id, S.projectCostBooks.setId))
+      .innerJoin(
+        S.costBookSets,
+        eq(S.costBookSets.id, S.projectCostBooks.setId),
+      )
       .where(eq(S.projectCostBooks.projectId, projectId));
     return row ? { ...row, selectedAt: row.selectedAt.toISOString() } : null;
   });
@@ -190,21 +194,36 @@ export const getProjectCostBook = createServerFn({ method: "GET" })
 /** Explicit per-project selection; setId null returns to the catalogue. */
 export const selectProjectCostBook = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { projectId: number; setId: number | null; wagePerHour?: number | null }) => {
-      if (input.wagePerHour !== undefined && input.wagePerHour !== null && !(input.wagePerHour >= 0))
+    (input: {
+      projectId: number;
+      setId: number | null;
+      wagePerHour?: number | null;
+    }) => {
+      if (
+        input.wagePerHour !== undefined &&
+        input.wagePerHour !== null &&
+        !(input.wagePerHour >= 0)
+      )
         throw new Error("Wage must be zero or more.");
       return input;
     },
   )
   .handler(async ({ data }) => {
-    const v = await viewer("select a cost book");
+    const v = await (await import("@/server/viewer")).requireViewer(
+      "select a cost book",
+    );
     await requireProject(data.projectId);
     const { db, S, eq } = await deps();
     if (data.setId === null) {
-      await db.delete(S.projectCostBooks).where(eq(S.projectCostBooks.projectId, data.projectId));
+      await db
+        .delete(S.projectCostBooks)
+        .where(eq(S.projectCostBooks.projectId, data.projectId));
       return { ok: true };
     }
-    const [set] = await db.select().from(S.costBookSets).where(eq(S.costBookSets.id, data.setId));
+    const [set] = await db
+      .select()
+      .from(S.costBookSets)
+      .where(eq(S.costBookSets.id, data.setId));
     if (!set) throw new Error("That cost book does not exist.");
     await db
       .insert(S.projectCostBooks)
@@ -239,14 +258,22 @@ export const previewCostBookMatch = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data }): Promise<RateResolution> => {
-    await viewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view cost books");
     const { loadCostBook } = await import("@/server/costBook/store");
     const R = await import("@/lib/costBook/resolve");
     const { entries, company } = await loadCostBook(data.setId);
     const system = data.system as Parameters<typeof R.resolveRate>[0]["system"];
     const action = data.action as Parameters<typeof R.resolveRate>[0]["action"];
-    const installFamily = R.familyFor({ description: data.description, unit: data.unit });
-    const family = R.actionFamilyFor({ action, system, installFamily, unit: data.unit });
+    const installFamily = R.familyFor({
+      description: data.description,
+      unit: data.unit,
+    });
+    const family = R.actionFamilyFor({
+      action,
+      system,
+      installFamily,
+      unit: data.unit,
+    });
     return R.resolveRate(
       {
         unit: data.unit,
@@ -289,8 +316,19 @@ function validateCompany(input: CompanyRateInput) {
   ] as const)
     if (v !== null && !(Number.isFinite(v) && v >= 0))
       throw new Error(`${k} must be blank, zero or a positive number.`);
-  if (!input.seedKey && !(input.customKey && input.description && input.unit && input.system && input.action))
-    throw new Error("A custom entry needs a key, description, unit, system and action.");
+  if (
+    !input.seedKey &&
+    !(
+      input.customKey &&
+      input.description &&
+      input.unit &&
+      input.system &&
+      input.action
+    )
+  )
+    throw new Error(
+      "A custom entry needs a key, description, unit, system and action.",
+    );
   return input;
 }
 
@@ -298,7 +336,9 @@ function validateCompany(input: CompanyRateInput) {
 export const saveCompanyRate = createServerFn({ method: "POST" })
   .inputValidator(validateCompany)
   .handler(async ({ data }) => {
-    const v = await viewer("edit company rates");
+    const v = await (await import("@/server/viewer")).requireViewer(
+      "edit company rates",
+    );
     if (data.projectId) await requireProject(data.projectId);
     const { db, S, and, eq, isNull, desc } = await deps();
     let base: {
@@ -318,7 +358,12 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
       const [seed] = await db
         .select()
         .from(S.costBookEntries)
-        .where(and(eq(S.costBookEntries.setId, data.setId), eq(S.costBookEntries.key, data.seedKey)));
+        .where(
+          and(
+            eq(S.costBookEntries.setId, data.setId),
+            eq(S.costBookEntries.key, data.seedKey),
+          ),
+        );
       if (!seed) throw new Error(`No entry ${data.seedKey} in that cost book.`);
       base = {
         seedEntryId: seed.id,
@@ -354,7 +399,12 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
     const [prev] = await db
       .select()
       .from(S.costBookCompanyRates)
-      .where(and(eq(S.costBookCompanyRates.setId, data.setId), eq(S.costBookCompanyRates.rateKey, rateKey)))
+      .where(
+        and(
+          eq(S.costBookCompanyRates.setId, data.setId),
+          eq(S.costBookCompanyRates.rateKey, rateKey),
+        ),
+      )
       .orderBy(desc(S.costBookCompanyRates.version))
       .limit(1);
     const version = (prev?.version ?? 0) + 1;
@@ -382,7 +432,10 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
           eq(S.costBookCompanyRates.setId, data.setId),
           eq(S.costBookCompanyRates.rateKey, rateKey),
           isNull(S.costBookCompanyRates.supersededAt),
-          (await import("drizzle-orm")).lt(S.costBookCompanyRates.version, version),
+          (await import("drizzle-orm")).lt(
+            S.costBookCompanyRates.version,
+            version,
+          ),
         ),
       );
     return { rateKey, version, id: row.id };
@@ -391,14 +444,17 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
 export const listCompanyRateHistory = createServerFn({ method: "GET" })
   .inputValidator((input: { setId: number; rateKey?: string }) => input)
   .handler(async ({ data }) => {
-    await viewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view cost books");
     const { db, S, and, eq, desc } = await deps();
     const rows = await db
       .select()
       .from(S.costBookCompanyRates)
       .where(
         data.rateKey
-          ? and(eq(S.costBookCompanyRates.setId, data.setId), eq(S.costBookCompanyRates.rateKey, data.rateKey))
+          ? and(
+              eq(S.costBookCompanyRates.setId, data.setId),
+              eq(S.costBookCompanyRates.rateKey, data.rateKey),
+            )
           : eq(S.costBookCompanyRates.setId, data.setId),
       )
       .orderBy(desc(S.costBookCompanyRates.createdAt));
@@ -412,7 +468,9 @@ export const listCompanyRateHistory = createServerFn({ method: "GET" })
 // ─── file import / export ───────────────────────────────────────────────
 
 function gridFromFile(fileName: string, bytes: Buffer) {
-  return import("@/lib/costBook/grid").then((m) => m.gridFromUpload(fileName, bytes));
+  return import("@/lib/costBook/grid").then((m) =>
+    m.gridFromUpload(fileName, bytes),
+  );
 }
 
 export type CostBookImportPreview = {
@@ -420,7 +478,14 @@ export type CostBookImportPreview = {
   errors: { line: number; message: string }[];
   duplicates: { key: string; lines: number[] }[];
   header: string[];
-  sample: { key: string; description: string; unit: string; material: number | null; laborHours: number | null; sourceRow: number }[];
+  sample: {
+    key: string;
+    description: string;
+    unit: string;
+    material: number | null;
+    laborHours: number | null;
+    sourceRow: number;
+  }[];
   /** Existing set with this code: which keys are new / unchanged / differ. */
   versus: { created: number; unchanged: number; conflicts: number } | null;
   sha256: string;
@@ -428,13 +493,19 @@ export type CostBookImportPreview = {
 
 export const previewCostBookImport = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { fileName: string; base64: string; code?: string; mapping?: HeaderMapping }) => {
-      if (input.base64.length > 14_000_000) throw new Error("File is too large (max ~10 MB).");
+    (input: {
+      fileName: string;
+      base64: string;
+      code?: string;
+      mapping?: HeaderMapping;
+    }) => {
+      if (input.base64.length > 14_000_000)
+        throw new Error("File is too large (max ~10 MB).");
       return input;
     },
   )
   .handler(async ({ data }): Promise<CostBookImportPreview> => {
-    await viewer("import a cost book");
+    await (await import("@/server/viewer")).requireViewer("import a cost book");
     const bytes = Buffer.from(data.base64, "base64");
     const grid = await gridFromFile(data.fileName, bytes);
     const { parseCostBookRows } = await import("@/lib/costBook/parse");
@@ -443,7 +514,10 @@ export const previewCostBookImport = createServerFn({ method: "POST" })
     let versus: CostBookImportPreview["versus"] = null;
     if (data.code) {
       const { db, S, eq } = await deps();
-      const [set] = await db.select().from(S.costBookSets).where(eq(S.costBookSets.code, data.code));
+      const [set] = await db
+        .select()
+        .from(S.costBookSets)
+        .where(eq(S.costBookSets.code, data.code));
       if (set) {
         const { loadCostBook } = await import("@/server/costBook/store");
         const { entries } = await loadCostBook(set.id);
@@ -454,7 +528,13 @@ export const previewCostBookImport = createServerFn({ method: "POST" })
         for (const e of parsed.entries) {
           const o = have.get(e.key);
           if (!o) created++;
-          else if (o.material === e.material && o.laborHours === e.laborHours && o.description === e.description && o.unit === e.unit) unchanged++;
+          else if (
+            o.material === e.material &&
+            o.laborHours === e.laborHours &&
+            o.description === e.description &&
+            o.unit === e.unit
+          )
+            unchanged++;
           else conflicts++;
         }
         versus = { created, unchanged, conflicts };
@@ -481,15 +561,25 @@ export const previewCostBookImport = createServerFn({ method: "POST" })
 /** Imports a reviewed file as a NEW named set (or adds missing keys to it). */
 export const commitCostBookImport = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { fileName: string; base64: string; code: string; title: string; mapping?: HeaderMapping }) => {
+    (input: {
+      fileName: string;
+      base64: string;
+      code: string;
+      title: string;
+      mapping?: HeaderMapping;
+    }) => {
       if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(input.code))
-        throw new Error("Set code must be 3-60 lowercase letters, digits or dashes.");
+        throw new Error(
+          "Set code must be 3-60 lowercase letters, digits or dashes.",
+        );
       if (!input.title.trim()) throw new Error("A title is required.");
       return input;
     },
   )
   .handler(async ({ data }) => {
-    const v = await viewer("import a cost book");
+    const v = await (await import("@/server/viewer")).requireViewer(
+      "import a cost book",
+    );
     const bytes = Buffer.from(data.base64, "base64");
     const grid = await gridFromFile(data.fileName, bytes);
     const { parseCostBookRows } = await import("@/lib/costBook/parse");
@@ -498,7 +588,9 @@ export const commitCostBookImport = createServerFn({ method: "POST" })
       throw new Error(
         `Fix ${parsed.errors.length} error(s) and ${parsed.duplicates.length} duplicate key(s) before importing.`,
       );
-    const { importCostBookSet, sha256Hex } = await import("@/server/costBook/store");
+    const { importCostBookSet, sha256Hex } = await import(
+      "@/server/costBook/store"
+    );
     return importCostBookSet({
       code: data.code,
       title: data.title.trim(),
@@ -514,7 +606,7 @@ export const commitCostBookImport = createServerFn({ method: "POST" })
 export const exportCostBookCsv = createServerFn({ method: "GET" })
   .inputValidator((setId: number) => setId)
   .handler(async ({ data: setId }) => {
-    await viewer("export a cost book");
+    await (await import("@/server/viewer")).requireViewer("export a cost book");
     const { loadCostBook } = await import("@/server/costBook/store");
     const { set, entries, company } = await loadCostBook(setId);
     const q = (v: unknown) => {
@@ -523,20 +615,42 @@ export const exportCostBookCsv = createServerFn({ method: "GET" })
       return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const head = [
-      "key", "trade", "csi", "description", "unit", "material", "labor_hours",
-      "package", "budget_equipment", "source", "notes",
-      "company_rate_key", "company_version", "company_material", "company_labor_hours",
-      "company_author", "company_effective_date", "company_reason",
+      "key",
+      "trade",
+      "csi",
+      "description",
+      "unit",
+      "material",
+      "labor_hours",
+      "package",
+      "budget_equipment",
+      "source",
+      "notes",
+      "company_rate_key",
+      "company_version",
+      "company_material",
+      "company_labor_hours",
+      "company_author",
+      "company_effective_date",
+      "company_reason",
     ];
     const lines = [head.join(",")];
     for (const e of [...entries].sort((a, b) => a.sourceRow - b.sourceRow)) {
       const c = company
-        .filter((x) => x.seedKey === e.key && !x.supersededAt && x.projectId === null)
+        .filter(
+          (x) => x.seedKey === e.key && !x.supersededAt && x.projectId === null,
+        )
         .sort((a, b) => b.version - a.version)[0];
       lines.push(
         [
           ...Object.values(e.raw),
-          c?.rateKey, c?.version, c?.material, c?.laborHours, c?.author, c?.effectiveDate, c?.reason,
+          c?.rateKey,
+          c?.version,
+          c?.material,
+          c?.laborHours,
+          c?.author,
+          c?.effectiveDate,
+          c?.reason,
         ]
           .map(q)
           .join(","),
@@ -545,9 +659,24 @@ export const exportCostBookCsv = createServerFn({ method: "GET" })
     for (const c of company.filter((x) => !x.seedKey && !x.supersededAt))
       lines.push(
         [
-          c.rateKey.replace(/^custom:/, ""), "", "", c.description, c.unitNormalized, "", "", "", "",
-          "company custom entry", "", c.rateKey, c.version, c.material, c.laborHours, c.author,
-          c.effectiveDate, c.reason,
+          c.rateKey.replace(/^custom:/, ""),
+          "",
+          "",
+          c.description,
+          c.unitNormalized,
+          "",
+          "",
+          "",
+          "",
+          "company custom entry",
+          "",
+          c.rateKey,
+          c.version,
+          c.material,
+          c.laborHours,
+          c.author,
+          c.effectiveDate,
+          c.reason,
         ]
           .map(q)
           .join(","),

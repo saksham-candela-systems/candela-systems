@@ -12,7 +12,14 @@
  *    representing the same tag is a duplicate representation; enlarged-only
  *    devices count once.
  */
-import { contains, iou, type PageGeometry, type Rect, tileToPdf, pdfToNorm } from "./geometry";
+import {
+  contains,
+  iou,
+  type PageGeometry,
+  type Rect,
+  tileToPdf,
+  pdfToNorm,
+} from "./geometry";
 
 type Boxed = {
   tag: string;
@@ -38,7 +45,10 @@ export function mergeOverlapDuplicates<T extends Boxed>(list: T[]): T[] {
           (k.view ?? "plan") === (v.view ?? "plan") &&
           (iou(k.box, vb) >= 0.5 ||
             (contains(k.box, { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 }) &&
-              contains(vb, { x: k.box.x + k.box.w / 2, y: k.box.y + k.box.h / 2 }))),
+              contains(vb, {
+                x: k.box.x + k.box.w / 2,
+                y: k.box.y + k.box.h / 2,
+              }))),
       );
       if (hit) {
         hit.mergedFrom = (hit.mergedFrom ?? 1) + 1;
@@ -75,10 +85,25 @@ export function dedupeTileDetections(
     Object.entries(tiles).map(([id, t]) => {
       const a = pdfToNorm(g, tileToPdf(g, t, { u: 0, v: 0 }));
       const b = pdfToNorm(g, tileToPdf(g, t, { u: 1, v: 1 }));
-      return [id, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }];
+      return [
+        id,
+        {
+          x: Math.min(a.x, b.x),
+          y: Math.min(a.y, b.y),
+          w: Math.abs(b.x - a.x),
+          h: Math.abs(b.y - a.y),
+        },
+      ];
     }),
   );
-  const kept: { type: string; view: string; x: number; y: number; seenIn: string[]; tile: string }[] = [];
+  const kept: {
+    type: string;
+    view: string;
+    x: number;
+    y: number;
+    seenIn: string[];
+    tile: string;
+  }[] = [];
   for (const d of dets) {
     const t = tiles[d.tileId];
     if (!t) throw new Error(`Unknown tile ${d.tileId}`);
@@ -97,7 +122,14 @@ export function dedupeTileDetections(
       hit.seenIn.push(d.tileId);
       continue;
     }
-    kept.push({ type: d.type, view: d.view, x: p.x, y: p.y, seenIn: [d.tileId], tile: d.tileId });
+    kept.push({
+      type: d.type,
+      view: d.view,
+      x: p.x,
+      y: p.y,
+      seenIn: [d.tileId],
+      tile: d.tileId,
+    });
   }
   return kept.map(({ tile: _t, ...k }) => k);
 }
@@ -129,15 +161,55 @@ export function reconcileTextPicture(
     const has = picture.has(tag);
     const p = has ? (picture.get(tag) as number | null) : null;
     if (!has) {
-      out.push({ tag, text: t, picture: null, status: "text_only", use: t, basis: "text", why: "text layer only" });
+      out.push({
+        tag,
+        text: t,
+        picture: null,
+        status: "text_only",
+        use: t,
+        basis: "text",
+        why: "text layer only",
+      });
     } else if (p === null) {
-      out.push({ tag, text: t, picture: null, status: t ? "disagree" : "picture_only", use: null, basis: "unresolved", why: `picture reader could not count ${tag}${t ? ` (text found ${t})` : ""}` });
+      out.push({
+        tag,
+        text: t,
+        picture: null,
+        status: t ? "disagree" : "picture_only",
+        use: null,
+        basis: "unresolved",
+        why: `picture reader could not count ${tag}${t ? ` (text found ${t})` : ""}`,
+      });
     } else if (t === 0) {
-      out.push({ tag, text: 0, picture: p, status: "picture_only", use: p, basis: "vision", why: `no searchable ${tag} text; picture reader counted ${p}` });
+      out.push({
+        tag,
+        text: 0,
+        picture: p,
+        status: "picture_only",
+        use: p,
+        basis: "vision",
+        why: `no searchable ${tag} text; picture reader counted ${p}`,
+      });
     } else if (t === p) {
-      out.push({ tag, text: t, picture: p, status: "agree", use: t, basis: "text", why: `text and picture agree (${t})` });
+      out.push({
+        tag,
+        text: t,
+        picture: p,
+        status: "agree",
+        use: t,
+        basis: "text",
+        why: `text and picture agree (${t})`,
+      });
     } else {
-      out.push({ tag, text: t, picture: p, status: "disagree", use: null, basis: "unresolved", why: `text found ${t}, picture reader found ${p} — check the drawing` });
+      out.push({
+        tag,
+        text: t,
+        picture: p,
+        status: "disagree",
+        use: null,
+        basis: "unresolved",
+        why: `text found ${t}, picture reader found ${p} — check the drawing`,
+      });
     }
   }
   return out.sort((a, b) => a.tag.localeCompare(b.tag));
@@ -161,7 +233,8 @@ export function reconcileEnlarged<T extends Boxed & { region: string | null }>(
       continue;
     }
     const same = main.filter(
-      (m) => m.region === e.region && m.tag === e.tag && m.condition === e.condition,
+      (m) =>
+        m.region === e.region && m.tag === e.tag && m.condition === e.condition,
     );
     if (same.length) {
       duplicates.push({

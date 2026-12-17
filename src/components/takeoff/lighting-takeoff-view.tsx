@@ -277,6 +277,7 @@ export function LightingTakeoffView({
           {r ? <ReviewTab view={v} /> : <NotYet />}
         </TabsContent>
         <TabsContent value="files">
+          <CoverageCard view={v} />
           <FilesTab view={v} />
         </TabsContent>
         <TabsContent value="sheets">
@@ -690,6 +691,98 @@ function FilesTab({ view }: { view: View }) {
   );
 }
 
+const DISPOSITION_ORDER = [
+  "processed",
+  "pending",
+  "failed",
+  "unresolved",
+  "superseded",
+  "duplicate",
+  "excluded",
+  "unsupported",
+] as const;
+
+function CoverageCard({ view }: { view: View }) {
+  const cov = view.result?.coverage;
+  const systems = view.result?.bid?.systems ?? [];
+  const obs = view.result?.observations ?? [];
+  if (!cov) return null;
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle className="text-base font-medium">
+          Package coverage {cov.complete ? "" : "— incomplete"}
+        </CardTitle>
+        <CardDescription>
+          Every file and physical page with its disposition ({cov.totalPages}{" "}
+          pages).
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <div className="flex flex-wrap gap-2">
+          {DISPOSITION_ORDER.filter((k) => cov.totals[k] > 0).map((k) => (
+            <Badge
+              key={k}
+              variant={
+                k === "failed" || k === "pending" || k === "unresolved"
+                  ? "destructive"
+                  : k === "processed"
+                    ? "default"
+                    : "secondary"
+              }
+            >
+              {k} {cov.totals[k]}
+            </Badge>
+          ))}
+        </div>
+        {cov.problems.length > 0 && (
+          <ul className="list-disc pl-5 text-xs text-muted-foreground">
+            {cov.problems.slice(0, 12).map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        )}
+        {systems.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">Systems</p>
+            <div className="flex flex-wrap gap-2">
+              {systems.map((sc) => (
+                <Badge
+                  key={sc.system}
+                  title={sc.why}
+                  variant={
+                    sc.status === "incomplete"
+                      ? "destructive"
+                      : sc.status === "processed"
+                        ? "default"
+                        : "outline"
+                  }
+                >
+                  {sc.system.replace("_", " ")}: {sc.status.replace("_", " ")}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+        {obs.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">
+              Unresolved / reconciled observations ({obs.length})
+            </p>
+            <ul className="list-disc pl-5 text-xs text-muted-foreground">
+              {obs.slice(0, 20).map((o) => (
+                <li key={`${o.sheet}-${o.tag}-${o.kind}-${o.why}`}>
+                  {o.sheet} · {o.tag}: {o.why}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function BidEstimateCard({ view }: { view: View }) {
   const e = view.estimate;
   const conflicts = view.settings.conflicts;
@@ -738,6 +831,22 @@ function BidEstimateCard({ view }: { view: View }) {
             ? ` · missing inputs: ${e.missingInputs.join(", ")}`
             : ""}
         </p>
+        {view.result?.bid?.costBook && (
+          <p className="text-xs text-muted-foreground">
+            Rates from cost book "{view.result.bid.costBook.title}" —{" "}
+            {view.result.bid.costBook.label}.
+          </p>
+        )}
+        {(e.awaitingQuotes?.length ?? 0) > 0 && (
+          <Alert>
+            <AlertTitle>Awaiting quote — totals incomplete</AlertTitle>
+            <AlertDescription>
+              Supply for {e.awaitingQuotes?.join(", ")} is priced by a package
+              with no accepted vendor quote. Historical package budgets are
+              provisional and are not included as quotes.
+            </AlertDescription>
+          </Alert>
+        )}
       </CardContent>
     </Card>
   );

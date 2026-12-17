@@ -97,7 +97,10 @@ type PdfDoc = {
     cleanup: () => void;
     view?: number[];
     rotate?: number;
-    getOperatorList?: () => Promise<{ fnArray: number[]; argsArray: unknown[] }>;
+    getOperatorList?: () => Promise<{
+      fnArray: number[];
+      argsArray: unknown[];
+    }>;
   }>;
   destroy: () => Promise<void>;
 };
@@ -461,7 +464,9 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
           });
         continue;
       }
-      const { COVERAGE_GRID } = await import("@/lib/takeoff/lighting/pageAnalysis");
+      const { COVERAGE_GRID } = await import(
+        "@/lib/takeoff/lighting/pageAnalysis"
+      );
       let graphics: number[] | null = null;
       try {
         graphics = await pageGraphicsGrid(doc, p, COVERAGE_GRID);
@@ -597,7 +602,11 @@ export async function buildPricedBid(
       label: book.set.label,
     };
     const waiting = [
-      ...new Set(bid.lines.flatMap((l) => (l.awaitingQuote ? [l.awaitingQuote.package] : []))),
+      ...new Set(
+        bid.lines.flatMap((l) =>
+          l.awaitingQuote ? [l.awaitingQuote.package] : [],
+        ),
+      ),
     ];
     if (waiting.length)
       bid.openItems.push(
@@ -726,7 +735,8 @@ async function tradesStep(
       const resp = responsibilitiesIn(text, `${spec.name} p.${n}`);
       if (!sec || !specSectionWanted(sec.number)) {
         const base = resp.length ? specBase(n) : null;
-        if (base) await savePage(takeoffId, { ...base, responsibilities: resp });
+        if (base)
+          await savePage(takeoffId, { ...base, responsibilities: resp });
         continue;
       }
       const base = specBase(n);
@@ -1063,34 +1073,37 @@ async function readPlanByPicture(
     const { mergeOverlapDuplicates } = await import(
       "@/lib/takeoff/evidence/observations"
     );
-    page.vision = mergeOverlapDuplicates(data.counts
-      .filter((c) => c.context === "plan" || c.context === "enlarged_detail")
-      .map((c): VisionCount => {
-        const raw = c.tag.toUpperCase().replace(/\s+/g, " ").trim();
-        const known = tags.includes(raw.replace(/\s/g, ""));
-        const untaggedExisting =
-          removal && /^(EXISTING|UNTAGGED|NONE|\(UNTAGGED\))$/.test(raw);
-        const tag = known
-          ? raw.replace(/\s/g, "")
-          : /TRACK/.test(raw)
-            ? TRACK_HEAD
-            : untaggedExisting || (removal && !raw)
-              ? UNTAGGED
-              : raw;
-        return {
-          tag,
-          rawTag: c.tag,
-          // Unknown tags and uncountable groups stay as unresolved
-          // observations with their evidence — never silently dropped.
-          unresolved: (!known && tag !== TRACK_HEAD && tag !== UNTAGGED) || c.ambiguous,
-          view: c.context === "enlarged_detail" ? "enlarged" : "plan",
-          condition: map[c.condition] ?? (removal ? "remove" : "new"),
-          qty: c.ambiguous ? null : c.qty,
-          region: c.region,
-          box: c.box,
-          note: c.note,
-        };
-      }));
+    page.vision = mergeOverlapDuplicates(
+      data.counts
+        .filter((c) => c.context === "plan" || c.context === "enlarged_detail")
+        .map((c): VisionCount => {
+          const raw = c.tag.toUpperCase().replace(/\s+/g, " ").trim();
+          const known = tags.includes(raw.replace(/\s/g, ""));
+          const untaggedExisting =
+            removal && /^(EXISTING|UNTAGGED|NONE|\(UNTAGGED\))$/.test(raw);
+          const tag = known
+            ? raw.replace(/\s/g, "")
+            : /TRACK/.test(raw)
+              ? TRACK_HEAD
+              : untaggedExisting || (removal && !raw)
+                ? UNTAGGED
+                : raw;
+          return {
+            tag,
+            rawTag: c.tag,
+            // Unknown tags and uncountable groups stay as unresolved
+            // observations with their evidence — never silently dropped.
+            unresolved:
+              (!known && tag !== TRACK_HEAD && tag !== UNTAGGED) || c.ambiguous,
+            view: c.context === "enlarged_detail" ? "enlarged" : "plan",
+            condition: map[c.condition] ?? (removal ? "remove" : "new"),
+            qty: c.ambiguous ? null : c.qty,
+            region: c.region,
+            box: c.box,
+            note: c.note,
+          };
+        }),
+    );
   } catch (err) {
     page.visionError = err instanceof Error ? err.message : String(err);
   }

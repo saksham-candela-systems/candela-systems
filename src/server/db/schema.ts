@@ -2364,7 +2364,9 @@ export const costBookEntries = pgTable(
     csi: text("csi"),
     description: text("description").notNull(),
     unit: text("unit").notNull(),
-    unitNormalized: text("unit_normalized").$type<"EA" | "FT" | "LS">().notNull(),
+    unitNormalized: text("unit_normalized")
+      .$type<"EA" | "FT" | "LS">()
+      .notNull(),
     material: numeric("material", { mode: "number" }),
     laborHours: numeric("labor_hours", { mode: "number" }),
     package: text("package"),
@@ -2398,7 +2400,9 @@ export const costBookCompanyRates = pgTable(
     seedEntryId: integer("seed_entry_id").references(() => costBookEntries.id),
     seedKey: text("seed_key"),
     description: text("description").notNull(),
-    unitNormalized: text("unit_normalized").$type<"EA" | "FT" | "LS">().notNull(),
+    unitNormalized: text("unit_normalized")
+      .$type<"EA" | "FT" | "LS">()
+      .notNull(),
     system: text("system").notNull(),
     action: text("action").notNull(),
     family: text("family").notNull(),
@@ -2486,7 +2490,9 @@ export const backgroundJobs = pgTable(
     nextRunAt: timestamp("next_run_at").notNull().defaultNow(),
     lastMessage: text("last_message"),
     lastError: text("last_error"),
-    errorKind: text("error_kind").$type<"transient" | "configuration" | "fatal">(),
+    errorKind: text("error_kind").$type<
+      "transient" | "configuration" | "fatal"
+    >(),
     createdBy: text("created_by"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

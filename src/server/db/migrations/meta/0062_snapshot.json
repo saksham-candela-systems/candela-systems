@@ -103,12 +103,8 @@
           "name": "ai_suggestions_project_id_projects_id_fk",
           "tableFrom": "ai_suggestions",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -268,12 +264,8 @@
           "name": "analysis_jobs_project_id_projects_id_fk",
           "tableFrom": "analysis_jobs",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -281,12 +273,8 @@
           "name": "analysis_jobs_file_id_files_id_fk",
           "tableFrom": "analysis_jobs",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -385,12 +373,8 @@
           "name": "approvals_quote_id_quotes_id_fk",
           "tableFrom": "approvals",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -560,9 +544,7 @@
         "background_jobs_idempotency_key_unique": {
           "name": "background_jobs_idempotency_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "idempotency_key"
-          ]
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -836,12 +818,8 @@
           "name": "catalogue_import_lines_import_id_catalogue_imports_id_fk",
           "tableFrom": "catalogue_import_lines",
           "tableTo": "catalogue_imports",
-          "columnsFrom": [
-            "import_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["import_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -849,12 +827,8 @@
           "name": "catalogue_import_lines_match_item_id_catalogue_items_id_fk",
           "tableFrom": "catalogue_import_lines",
           "tableTo": "catalogue_items",
-          "columnsFrom": [
-            "match_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["match_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -938,12 +912,8 @@
           "name": "catalogue_imports_file_id_files_id_fk",
           "tableFrom": "catalogue_imports",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1211,12 +1181,8 @@
           "name": "catalogue_labor_item_id_catalogue_items_id_fk",
           "tableFrom": "catalogue_labor",
           "tableTo": "catalogue_items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1337,12 +1303,8 @@
           "name": "catalogue_prices_item_id_catalogue_items_id_fk",
           "tableFrom": "catalogue_prices",
           "tableTo": "catalogue_items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1542,12 +1504,8 @@
           "name": "cost_book_company_rates_set_id_cost_book_sets_id_fk",
           "tableFrom": "cost_book_company_rates",
           "tableTo": "cost_book_sets",
-          "columnsFrom": [
-            "set_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["set_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1555,12 +1513,8 @@
           "name": "cost_book_company_rates_seed_entry_id_cost_book_entries_id_fk",
           "tableFrom": "cost_book_company_rates",
           "tableTo": "cost_book_entries",
-          "columnsFrom": [
-            "seed_entry_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["seed_entry_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1568,12 +1522,8 @@
           "name": "cost_book_company_rates_project_id_projects_id_fk",
           "tableFrom": "cost_book_company_rates",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1760,12 +1710,8 @@
           "name": "cost_book_entries_set_id_cost_book_sets_id_fk",
           "tableFrom": "cost_book_entries",
           "tableTo": "cost_book_sets",
-          "columnsFrom": [
-            "set_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["set_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1862,9 +1808,7 @@
         "cost_book_sets_code_unique": {
           "name": "cost_book_sets_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -2000,12 +1944,8 @@
           "name": "files_project_id_projects_id_fk",
           "tableFrom": "files",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2013,12 +1953,8 @@
           "name": "files_draft_id_project_drafts_id_fk",
           "tableFrom": "files",
           "tableTo": "project_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2306,12 +2242,8 @@
           "name": "labor_rates_project_id_projects_id_fk",
           "tableFrom": "labor_rates",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2414,12 +2346,8 @@
           "name": "lighting_takeoff_pages_takeoff_id_lighting_takeoffs_id_fk",
           "tableFrom": "lighting_takeoff_pages",
           "tableTo": "lighting_takeoffs",
-          "columnsFrom": [
-            "takeoff_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["takeoff_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2537,12 +2465,8 @@
           "name": "lighting_takeoffs_project_id_projects_id_fk",
           "tableFrom": "lighting_takeoffs",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2796,12 +2720,8 @@
           "name": "line_items_quote_id_quotes_id_fk",
           "tableFrom": "line_items",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3028,12 +2948,8 @@
           "name": "lumen_draft_attachments_intake_id_quick_quote_drafts_id_fk",
           "tableFrom": "lumen_draft_attachments",
           "tableTo": "quick_quote_drafts",
-          "columnsFrom": [
-            "intake_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["intake_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3041,12 +2957,8 @@
           "name": "lumen_draft_attachments_project_id_projects_id_fk",
           "tableFrom": "lumen_draft_attachments",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3054,12 +2966,8 @@
           "name": "lumen_draft_attachments_draft_id_project_drafts_id_fk",
           "tableFrom": "lumen_draft_attachments",
           "tableTo": "project_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3142,12 +3050,8 @@
           "name": "lumen_messages_quote_id_quotes_id_fk",
           "tableFrom": "lumen_messages",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3155,12 +3059,8 @@
           "name": "lumen_messages_project_id_projects_id_fk",
           "tableFrom": "lumen_messages",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3424,12 +3324,8 @@
           "name": "project_cost_books_project_id_projects_id_fk",
           "tableFrom": "project_cost_books",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3437,12 +3333,8 @@
           "name": "project_cost_books_set_id_cost_book_sets_id_fk",
           "tableFrom": "project_cost_books",
           "tableTo": "cost_book_sets",
-          "columnsFrom": [
-            "set_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["set_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3547,9 +3439,7 @@
         "project_drafts_lumen_request_key_unique": {
           "name": "project_drafts_lumen_request_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "lumen_request_key"
-          ]
+          "columns": ["lumen_request_key"]
         }
       },
       "policies": {},
@@ -3975,9 +3865,7 @@
         "prompt_configs_key_unique": {
           "name": "prompt_configs_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -4176,12 +4064,8 @@
           "name": "quick_quote_drafts_project_id_projects_id_fk",
           "tableFrom": "quick_quote_drafts",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -4189,12 +4073,8 @@
           "name": "quick_quote_drafts_quote_id_quotes_id_fk",
           "tableFrom": "quick_quote_drafts",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4344,12 +4224,8 @@
           "name": "quote_audit_log_quote_id_quotes_id_fk",
           "tableFrom": "quote_audit_log",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4559,12 +4435,8 @@
           "name": "quote_draft_states_draft_id_project_drafts_id_fk",
           "tableFrom": "quote_draft_states",
           "tableTo": "project_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4572,12 +4444,8 @@
           "name": "quote_draft_states_project_id_projects_id_fk",
           "tableFrom": "quote_draft_states",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4585,12 +4453,8 @@
           "name": "quote_draft_states_quote_id_quotes_id_fk",
           "tableFrom": "quote_draft_states",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4598,12 +4462,8 @@
           "name": "quote_draft_states_intake_id_quick_quote_drafts_id_fk",
           "tableFrom": "quote_draft_states",
           "tableTo": "quick_quote_drafts",
-          "columnsFrom": [
-            "intake_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["intake_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4691,12 +4551,8 @@
           "name": "quote_pending_changes_quote_id_quotes_id_fk",
           "tableFrom": "quote_pending_changes",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4816,12 +4672,8 @@
           "name": "quote_snapshots_quote_id_quotes_id_fk",
           "tableFrom": "quote_snapshots",
           "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quote_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5056,12 +4908,8 @@
           "name": "quotes_project_id_projects_id_fk",
           "tableFrom": "quotes",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5268,12 +5116,8 @@
           "name": "rate_catalogue_source_id_rate_sources_id_fk",
           "tableFrom": "rate_catalogue",
           "tableTo": "rate_sources",
-          "columnsFrom": [
-            "source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5283,9 +5127,7 @@
         "rate_catalogue_item_code_unique": {
           "name": "rate_catalogue_item_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "item_code"
-          ]
+          "columns": ["item_code"]
         }
       },
       "policies": {},
@@ -5369,12 +5211,8 @@
           "name": "rate_crosswalk_project_id_projects_id_fk",
           "tableFrom": "rate_crosswalk",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -5382,12 +5220,8 @@
           "name": "rate_crosswalk_catalogue_item_id_rate_catalogue_id_fk",
           "tableFrom": "rate_crosswalk",
           "tableTo": "rate_catalogue",
-          "columnsFrom": [
-            "catalogue_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["catalogue_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5464,9 +5298,7 @@
         "rate_sources_code_unique": {
           "name": "rate_sources_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -5539,12 +5371,8 @@
           "name": "research_conversations_project_id_projects_id_fk",
           "tableFrom": "research_conversations",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -5634,12 +5462,8 @@
           "name": "research_messages_conversation_id_research_conversations_id_fk",
           "tableFrom": "research_messages",
           "tableTo": "research_conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5647,12 +5471,8 @@
           "name": "research_messages_project_id_projects_id_fk",
           "tableFrom": "research_messages",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -5817,12 +5637,8 @@
           "name": "takeoff_corrections_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_corrections",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5935,12 +5751,8 @@
           "name": "takeoff_detections_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_detections",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5948,12 +5760,8 @@
           "name": "takeoff_detections_sheet_id_takeoff_sheets_id_fk",
           "tableFrom": "takeoff_detections",
           "tableTo": "takeoff_sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6042,12 +5850,8 @@
           "name": "takeoff_exports_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_exports",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6189,12 +5993,8 @@
           "name": "takeoff_groups_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_groups",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6276,12 +6076,8 @@
           "name": "takeoff_issues_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_issues",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6400,12 +6196,8 @@
           "name": "takeoff_rates_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_rates",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6701,12 +6493,8 @@
           "name": "takeoff_rows_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_rows",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6911,12 +6699,8 @@
           "name": "takeoff_runs_project_id_projects_id_fk",
           "tableFrom": "takeoff_runs",
           "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -6924,12 +6708,8 @@
           "name": "takeoff_runs_draft_id_project_drafts_id_fk",
           "tableFrom": "takeoff_runs",
           "tableTo": "project_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draft_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6937,12 +6717,8 @@
           "name": "takeoff_runs_template_file_id_files_id_fk",
           "tableFrom": "takeoff_runs",
           "tableTo": "files",
-          "columnsFrom": [
-            "template_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["template_file_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -6952,9 +6728,7 @@
         "takeoff_runs_document_read_key_unique": {
           "name": "takeoff_runs_document_read_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "document_read_key"
-          ]
+          "columns": ["document_read_key"]
         }
       },
       "policies": {},
@@ -7230,12 +7004,8 @@
           "name": "takeoff_sheets_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_sheets",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7243,12 +7013,8 @@
           "name": "takeoff_sheets_file_id_files_id_fk",
           "tableFrom": "takeoff_sheets",
           "tableTo": "files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -7378,12 +7144,8 @@
           "name": "takeoff_symbols_run_id_takeoff_runs_id_fk",
           "tableFrom": "takeoff_symbols",
           "tableTo": "takeoff_runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["run_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7391,12 +7153,8 @@
           "name": "takeoff_symbols_sheet_id_takeoff_sheets_id_fk",
           "tableFrom": "takeoff_symbols",
           "tableTo": "takeoff_sheets",
-          "columnsFrom": [
-            "sheet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheet_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

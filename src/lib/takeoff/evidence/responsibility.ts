@@ -29,19 +29,34 @@ const TOPICS: [ResponsibilityTopic, RegExp][] = [
   ["furnish", /\bFURNISH(ED)?\b|\bSUPPLIED BY\b|\bPROVIDED BY\b/],
   ["install", /\bINSTALL(ED|ATION)? BY\b|\bINSTALLED\b/],
   ["connect", /\bCONNECT(ED|ION|IONS)?\b|\bFINAL CONNECTION/],
-  ["program_test", /\bPROGRAMM(ING|ED)\b|\bTEST(ING|ED)?\b|\bCOMMISSION(ING|ED)?\b|\bSTART-?UP\b/],
+  [
+    "program_test",
+    /\bPROGRAMM(ING|ED)\b|\bTEST(ING|ED)?\b|\bCOMMISSION(ING|ED)?\b|\bSTART-?UP\b/,
+  ],
   ["temporary", /\bTEMPORARY (POWER|LIGHTING|SERVICE|WORK)\b/],
-  ["excavation_restoration", /\bEXCAVAT|\bTRENCH|\bBACKFILL|\bRESTOR(E|ATION)\b|\bPATCH(ING)?\b/],
+  [
+    "excavation_restoration",
+    /\bEXCAVAT|\bTRENCH|\bBACKFILL|\bRESTOR(E|ATION)\b|\bPATCH(ING)?\b/,
+  ],
   ["concrete_pad", /\b(CONCRETE|HOUSEKEEPING) PADS?\b/],
   ["allowance", /\bALLOWANCE\b/],
-  ["exclusion", /\bBY OTHERS\b|\bNOT IN CONTRACT\b|\bN\.?I\.?C\.?\b|\bEXCLUDED\b|\bOWNER FURNISHED\b|\bOFCI\b/],
+  [
+    "exclusion",
+    /\bBY OTHERS\b|\bNOT IN CONTRACT\b|\bN\.?I\.?C\.?\b|\bEXCLUDED\b|\bOWNER FURNISHED\b|\bOFCI\b/,
+  ],
 ];
 
 const PARTIES: [string, RegExp][] = [
   ["Owner", /\bOWNER\b/],
-  ["Electrical Contractor", /\bELECTRICAL CONTRACTOR\b|\bE\.C\.\b|\bDIVISION 26\b|\bTHIS CONTRACTOR\b/],
+  [
+    "Electrical Contractor",
+    /\bELECTRICAL CONTRACTOR\b|\bE\.C\.\b|\bDIVISION 26\b|\bTHIS CONTRACTOR\b/,
+  ],
   ["General Contractor", /\bGENERAL CONTRACTOR\b|\bG\.C\.\b|\bGC\b/],
-  ["Mechanical Contractor", /\bMECHANICAL CONTRACTOR\b|\bM\.C\.\b|\bDIVISION 23\b|\bHVAC CONTRACTOR\b/],
+  [
+    "Mechanical Contractor",
+    /\bMECHANICAL CONTRACTOR\b|\bM\.C\.\b|\bDIVISION 23\b|\bHVAC CONTRACTOR\b/,
+  ],
   ["Plumbing Contractor", /\bPLUMBING CONTRACTOR\b|\bDIVISION 22\b/],
   ["Fire Alarm Vendor", /\bFIRE ALARM (VENDOR|CONTRACTOR|SUPPLIER)\b/],
   ["Technology Contractor", /\bTECHNOLOGY CONTRACTOR\b|\bDIVISION 27\b/],
@@ -53,18 +68,30 @@ const SUBJECTS =
   /\b(FIRE ALARM|GENERATOR|TRANSFER SWITCH|ATS|LIGHTING CONTROLS?|LUMINAIRES?|FIXTURES?|MOTORS?|VFDS?|STARTERS?|DISCONNECTS?|PANELBOARDS?|SWITCHGEAR|TRANSFORMERS?|CONDUIT|RACEWAYS?|WIRING|CABLING|ACCESS CONTROL|CAMERAS?|SPEAKERS?|AV EQUIPMENT|THEATRICAL|RIGGING|DIMMERS?|HVAC EQUIPMENT|ROOFTOP UNITS?|PUMPS?|CONCRETE PADS?|UTILITY)\b/;
 
 /** Sentences (split on . ; and numbered list markers) with a topic match. */
-export function responsibilitiesIn(text: string, source: string): Responsibility[] {
+export function responsibilitiesIn(
+  text: string,
+  source: string,
+): Responsibility[] {
   const flat = text.replace(/\s+/g, " ").toUpperCase();
   const out: Responsibility[] = [];
   const seen = new Set<string>();
-  for (const raw of flat.split(/(?<=[.;])\s+|\s(?=\d{1,2}\.\s)|\s(?=[A-Z]\.\s)/)) {
+  for (const raw of flat.split(
+    /(?<=[.;])\s+|\s(?=\d{1,2}\.\s)|\s(?=[A-Z]\.\s)/,
+  )) {
     const sentence = raw.trim();
     if (sentence.length < 12 || sentence.length > 600) continue;
     const party = PARTIES.find(([, re]) => re.test(sentence))?.[0] ?? null;
     const subject = SUBJECTS.exec(sentence)?.[1] ?? null;
     for (const [topic, re] of TOPICS) {
       if (!re.test(sentence)) continue;
-      if ((topic === "install" || topic === "connect" || topic === "program_test" || topic === "furnish") && !party) continue;
+      if (
+        (topic === "install" ||
+          topic === "connect" ||
+          topic === "program_test" ||
+          topic === "furnish") &&
+        !party
+      )
+        continue;
       const key = `${topic}|${party}|${subject}|${sentence.slice(0, 80)}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -82,7 +109,9 @@ export type ResponsibilityConflict = {
 };
 
 /** Same topic + subject assigned to different parties in different places. */
-export function responsibilityConflicts(list: Responsibility[]): ResponsibilityConflict[] {
+export function responsibilityConflicts(
+  list: Responsibility[],
+): ResponsibilityConflict[] {
   const by = new Map<string, Responsibility[]>();
   for (const r of list) {
     if (!r.subject || !r.party) continue;

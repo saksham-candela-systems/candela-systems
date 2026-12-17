@@ -93,14 +93,45 @@ describe("G. Lumen starter book import", () => {
 
   it("size metadata: wire ordering by area, conduit inches, amps, kVA", () => {
     const order = [
-      "14", "12", "10", "8", "6", "4", "3", "2", "1",
-      "1/0", "2/0", "3/0", "4/0", "250", "300", "350", "400", "500", "600", "750",
+      "14",
+      "12",
+      "10",
+      "8",
+      "6",
+      "4",
+      "3",
+      "2",
+      "1",
+      "1/0",
+      "2/0",
+      "3/0",
+      "4/0",
+      "250",
+      "300",
+      "350",
+      "400",
+      "500",
+      "600",
+      "750",
     ].map((s) => wireKcmil(s) as number);
-    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]);
-    expect(byKey.get("conduit_emt@0.75")?.size).toMatchObject({ kind: "conduit", order: 0.75 });
-    expect(byKey.get("panelboard@225")?.size).toMatchObject({ kind: "amps", order: 225 });
-    expect(byKey.get("transformer@150")?.size).toMatchObject({ kind: "kva", order: 150 });
-    expect(byKey.get("equipment_connection")?.size).toMatchObject({ kind: "amps", order: 30 });
+    for (let i = 1; i < order.length; i++)
+      expect(order[i]).toBeGreaterThan(order[i - 1]);
+    expect(byKey.get("conduit_emt@0.75")?.size).toMatchObject({
+      kind: "conduit",
+      order: 0.75,
+    });
+    expect(byKey.get("panelboard@225")?.size).toMatchObject({
+      kind: "amps",
+      order: 225,
+    });
+    expect(byKey.get("transformer@150")?.size).toMatchObject({
+      kind: "kva",
+      order: 150,
+    });
+    expect(byKey.get("equipment_connection")?.size).toMatchObject({
+      kind: "amps",
+      order: 30,
+    });
   });
 
   it("rejects a malformed amount instead of guessing", () => {
@@ -115,7 +146,11 @@ describe("G. Lumen starter book import", () => {
     const r = parseCostBookCsv(
       "Description,Key,Unit,Trade,CSI,Material,Labor Hours,Package,Budget Equipment,Source,Notes\nThing,thing,EA,Electrical,260500,2,0.5,,,me,\n",
     );
-    expect(r.entries[0]).toMatchObject({ key: "thing", material: 2, laborHours: 0.5 });
+    expect(r.entries[0]).toMatchObject({
+      key: "thing",
+      material: 2,
+      laborHours: 0.5,
+    });
   });
 });
 
@@ -133,12 +168,19 @@ describe("H. rate resolution and extension", () => {
     const fam = actionFamilyFor({
       action: "remove",
       system: "electrical",
-      installFamily: familyFor({ description: "LED troffer", unit: "EA", isLightingFixture: true }),
+      installFamily: familyFor({
+        description: "LED troffer",
+        unit: "EA",
+        isLightingFixture: true,
+      }),
       isLightingFixture: true,
       unit: "EA",
     });
     expect(fam).toBe("demo_light_fixture");
-    const r = resolveRate(req({ action: "remove", family: fam, description: "Remove fixture" }), entries);
+    const r = resolveRate(
+      req({ action: "remove", family: fam, description: "Remove fixture" }),
+      entries,
+    );
     expect(r.status).toBe("matched");
     expect(r.entry?.key).toBe("demo_light_fixture");
     expect(r.material).toBe(1);
@@ -169,16 +211,34 @@ describe("H. rate resolution and extension", () => {
       supersededAt: null,
       projectId: null,
     };
-    const r = resolveRate(req({ action: "remove", family: "demo_light_fixture" }), entries, [co]);
+    const r = resolveRate(
+      req({ action: "remove", family: "demo_light_fixture" }),
+      entries,
+      [co],
+    );
     expect(r.override?.rateKey).toBe("co:demo_light_fixture");
     expect(r.material).toBe(0); // explicit zero preserved
     expect(r.laborHours).toBe(0.5);
-    expect(r.ref).toBe("lumen-historical-v1:demo_light_fixture+co:demo_light_fixture@v2");
+    expect(r.ref).toBe(
+      "lumen-historical-v1:demo_light_fixture+co:demo_light_fixture@v2",
+    );
     // Not yet effective → seed applies.
-    const early = resolveRate(req({ action: "remove", family: "demo_light_fixture", asOf: "2026-11-01" }), entries, [co]);
+    const early = resolveRate(
+      req({
+        action: "remove",
+        family: "demo_light_fixture",
+        asOf: "2026-11-01",
+      }),
+      entries,
+      [co],
+    );
     expect(early.override).toBeNull();
     // Scoped to another project → seed applies.
-    const other = resolveRate(req({ action: "remove", family: "demo_light_fixture", projectId: 5 }), entries, [{ ...co, projectId: 9 }]);
+    const other = resolveRate(
+      req({ action: "remove", family: "demo_light_fixture", projectId: 5 }),
+      entries,
+      [{ ...co, projectId: 9 }],
+    );
     expect(other.override).toBeNull();
     // Original seed row untouched.
     expect(seed.material).toBe(1);
@@ -188,51 +248,101 @@ describe("H. rate resolution and extension", () => {
 describe("I. missing, sizes and packages", () => {
   it("larger-than-largest size is missing, never clamped", () => {
     const r = resolveRate(
-      req({ family: "panelboard", size: { label: "5000", kind: "amps", order: 5000 } }),
+      req({
+        family: "panelboard",
+        size: { label: "5000", kind: "amps", order: 5000 },
+      }),
       entries,
     );
     expect(r.status).toBe("missing");
     expect(r.reasons.join(" ")).toMatch(/not clamped/);
-    const t = resolveRate(req({ family: "transformer", size: { label: "1500", kind: "kva", order: 1500 } }), entries);
+    const t = resolveRate(
+      req({
+        family: "transformer",
+        size: { label: "1500", kind: "kva", order: 1500 },
+      }),
+      entries,
+    );
     expect(t.status).toBe("missing");
   });
 
   it("bracket families take the bracket at or above; discrete sizes must be exact", () => {
-    const p = resolveRate(req({ family: "panelboard", size: sizeFor("panelboard", "PANEL 200A") }), entries);
+    const p = resolveRate(
+      req({ family: "panelboard", size: sizeFor("panelboard", "PANEL 200A") }),
+      entries,
+    );
     expect(p.entry?.key).toBe("panelboard@225");
     const c = resolveRate(
-      req({ unit: "FT", family: "conduit_emt", size: { label: "0.6", kind: "conduit", order: 0.6 } }),
+      req({
+        unit: "FT",
+        family: "conduit_emt",
+        size: { label: "0.6", kind: "conduit", order: 0.6 },
+      }),
       entries,
     );
     expect(c.status).toBe("missing");
-    const w = resolveRate(req({ unit: "LF", family: "wire_cu", size: sizeFor("wire_cu", "#1/0 AWG") }), entries);
+    const w = resolveRate(
+      req({
+        unit: "LF",
+        family: "wire_cu",
+        size: sizeFor("wire_cu", "#1/0 AWG"),
+      }),
+      entries,
+    );
     expect(w.entry?.key).toBe("wire_cu@1/0");
   });
 
   it("sized family without a read size stays missing", () => {
-    expect(resolveRate(req({ family: "disconnect" }), entries).status).toBe("missing");
+    expect(resolveRate(req({ family: "disconnect" }), entries).status).toBe(
+      "missing",
+    );
   });
 
   it("unit/system/action incompatibility is missing", () => {
-    expect(resolveRate(req({ unit: "FT", family: "receptacle_duplex" }), entries).status).toBe("missing");
-    expect(resolveRate(req({ system: "av", family: "receptacle_duplex" }), entries).status).toBe("missing");
-    expect(resolveRate(req({ action: "allowance", description: "Testing" }), entries).status).toBe("missing");
+    expect(
+      resolveRate(req({ unit: "FT", family: "receptacle_duplex" }), entries)
+        .status,
+    ).toBe("missing");
+    expect(
+      resolveRate(req({ system: "av", family: "receptacle_duplex" }), entries)
+        .status,
+    ).toBe("missing");
+    expect(
+      resolveRate(req({ action: "allowance", description: "Testing" }), entries)
+        .status,
+    ).toBe("missing");
   });
 
   it("package budgets are provisional, awaiting quote, and not material", () => {
-    const r = resolveRate(req({ system: "fire_alarm", family: "fa_device" }), entries);
+    const r = resolveRate(
+      req({ system: "fire_alarm", family: "fa_device" }),
+      entries,
+    );
     expect(r.material).toBe(20);
     expect(r.budgetEquipment).toBe(950);
     expect(r.awaitingQuote).toBe(true);
-    expect(r.reasons.join(" ")).toMatch(/provisional, not an accepted vendor price/);
+    expect(r.reasons.join(" ")).toMatch(
+      /provisional, not an accepted vendor price/,
+    );
   });
 
   it("blank rate stays null through extension", () => {
-    expect(extend(3, { material: null, laborHours: 1 }, 100)).toEqual({ material: null, hours: 3, labor: 300 });
-    expect(extend(null, { material: 1, laborHours: 1 }, 100)).toEqual({ material: null, hours: null, labor: null });
+    expect(extend(3, { material: null, laborHours: 1 }, 100)).toEqual({
+      material: null,
+      hours: 3,
+      labor: 300,
+    });
+    expect(extend(null, { material: 1, laborHours: 1 }, 100)).toEqual({
+      material: null,
+      hours: null,
+      labor: null,
+    });
   });
 
   it("'other' placeholder is never matched by description", () => {
-    expect(resolveRate(req({ description: "Other unclassified item" }), entries).entry?.key).not.toBe("other");
+    expect(
+      resolveRate(req({ description: "Other unclassified item" }), entries)
+        .entry?.key,
+    ).not.toBe("other");
   });
 });

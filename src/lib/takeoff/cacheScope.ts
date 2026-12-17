@@ -13,7 +13,10 @@ export type CacheScope = {
 /** Bumped when an AI response schema changes shape (invalidates extraction only). */
 export const EXTRACTION_SCHEMA_VERSION = 2;
 
-export function scopedCacheParts(scope: CacheScope, parts: (string | number | null)[]) {
+export function scopedCacheParts(
+  scope: CacheScope,
+  parts: (string | number | null)[],
+) {
   return [
     `ws:${scope.workspaceId}`,
     `project:${scope.projectId ?? "none"}`,
@@ -27,5 +30,8 @@ export function cacheRowAllowed(
   row: { projectId: number | null; ownerKey: string | null },
   scope: CacheScope,
 ): boolean {
-  return (row.projectId ?? null) === scope.projectId && (row.ownerKey ?? null) === scope.ownerKey;
+  return (
+    (row.projectId ?? null) === scope.projectId &&
+    (row.ownerKey ?? null) === scope.ownerKey
+  );
 }

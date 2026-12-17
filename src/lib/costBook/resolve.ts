@@ -16,7 +16,10 @@ import {
   wireKcmil,
 } from "./parse";
 
-export type CostBookEntry = CostBookEntryInput & { id: number; setCode: string };
+export type CostBookEntry = CostBookEntryInput & {
+  id: number;
+  setCode: string;
+};
 
 /** A company override (seedKey set) or custom entry (seedKey null), one version. */
 export type CompanyRate = {
@@ -92,7 +95,17 @@ function words(s: string): Set<string> {
       .filter((w) => w.length > 1 && !STOP.has(w)),
   );
 }
-const STOP = new Set(["install", "the", "and", "with", "by", "of", "existing", "per", "furnish"]);
+const STOP = new Set([
+  "install",
+  "the",
+  "and",
+  "with",
+  "by",
+  "of",
+  "existing",
+  "per",
+  "furnish",
+]);
 
 export function similarity(a: string, b: string): number {
   const A = words(a);
@@ -161,7 +174,9 @@ export function applicableOverride(
       c.system === entry.system &&
       c.action === entry.action &&
       (entry.size === null ||
-        (c.size !== null && c.size.kind === entry.size.kind && c.size.order === entry.size.order)),
+        (c.size !== null &&
+          c.size.kind === entry.size.kind &&
+          c.size.order === entry.size.order)),
   );
   // Project-specific beats company-wide; then latest effective, then version.
   hits.sort(
@@ -184,8 +199,10 @@ function finish(
     reasons.push(
       `company rate ${override.rateKey} v${override.version} by ${override.author} effective ${override.effectiveDate} overrides seed ${entry.key}`,
     );
-  if (material === null) reasons.push("material rate is blank — missing, not zero");
-  if (laborHours === null) reasons.push("labour hours are blank — missing, not zero");
+  if (material === null)
+    reasons.push("material rate is blank — missing, not zero");
+  if (laborHours === null)
+    reasons.push("labour hours are blank — missing, not zero");
   if (entry.package)
     reasons.push(
       `supply by "${entry.package}" package — awaiting vendor pricing${entry.budgetEquipment !== null ? `; historical budget $${entry.budgetEquipment}/${entry.unit} is provisional, not an accepted vendor price` : ""}`,
@@ -216,15 +233,28 @@ export function resolveRate(
   } catch {
     return MISSING([`unit "${req.unit}" has no cost-book equivalent`]);
   }
-  const reasons = [`unit ${unit}`, `system ${req.system}`, `action ${req.action}`];
+  const reasons = [
+    `unit ${unit}`,
+    `system ${req.system}`,
+    `action ${req.action}`,
+  ];
   // Allowance/LS items are never auto-applied: they need an explicit setting.
   if (req.action === "allowance")
-    return MISSING([...reasons, "lump-sum allowances are not applied automatically"]);
+    return MISSING([
+      ...reasons,
+      "lump-sum allowances are not applied automatically",
+    ]);
   const compatible = entries.filter(
-    (e) => e.unitNormalized === unit && e.system === req.system && e.action === req.action,
+    (e) =>
+      e.unitNormalized === unit &&
+      e.system === req.system &&
+      e.action === req.action,
   );
   if (!compatible.length)
-    return MISSING([...reasons, "no entry with a compatible unit, system and action"]);
+    return MISSING([
+      ...reasons,
+      "no entry with a compatible unit, system and action",
+    ]);
 
   if (req.family) {
     const fam = compatible.filter((e) => e.family === req.family);
@@ -233,16 +263,23 @@ export function resolveRate(
     const sizedFamily = fam.some((e) => e.size);
     if (sizedFamily) {
       if (!req.size)
-        return MISSING([...reasons, `${req.family} needs a size/rating; none was read`]);
+        return MISSING([
+          ...reasons,
+          `${req.family} needs a size/rating; none was read`,
+        ]);
       const { entry, why } = pickSized(req.family, fam, req.size);
       if (!entry) return MISSING([...reasons, why]);
-      return finish(entry, applicableOverride(entry.key, req, company, entry), [...reasons, why]);
+      return finish(entry, applicableOverride(entry.key, req, company, entry), [
+        ...reasons,
+        why,
+      ]);
     }
     if (fam.length === 1)
-      return finish(fam[0], applicableOverride(fam[0].key, req, company, fam[0]), [
-        ...reasons,
-        `family ${req.family}`,
-      ]);
+      return finish(
+        fam[0],
+        applicableOverride(fam[0].key, req, company, fam[0]),
+        [...reasons, `family ${req.family}`],
+      );
   }
 
   // Description similarity only among unsized, non-placeholder candidates.
@@ -252,7 +289,10 @@ export function resolveRate(
     .filter((x) => x.s >= 0.6)
     .sort((a, b) => b.s - a.s);
   if (!scored.length)
-    return MISSING([...reasons, `no description match for "${req.description}"`]);
+    return MISSING([
+      ...reasons,
+      `no description match for "${req.description}"`,
+    ]);
   if (scored[1] && scored[1].s >= scored[0].s - 0.1)
     return {
       ...MISSING([
@@ -278,9 +318,12 @@ export function extend(
   wagePerHour: number | null,
 ): { material: number | null; hours: number | null; labor: number | null } {
   const round = (n: number) => Math.round(n * 1e6) / 1e6;
-  const material = qty === null || r.material === null ? null : round(qty * r.material);
-  const hours = qty === null || r.laborHours === null ? null : round(qty * r.laborHours);
-  const labor = hours === null || wagePerHour === null ? null : round(hours * wagePerHour);
+  const material =
+    qty === null || r.material === null ? null : round(qty * r.material);
+  const hours =
+    qty === null || r.laborHours === null ? null : round(qty * r.laborHours);
+  const labor =
+    hours === null || wagePerHour === null ? null : round(hours * wagePerHour);
   return { material, hours, labor };
 }
 
@@ -300,7 +343,10 @@ const FAMILY_RULES: [RegExp, string][] = [
   [/\bsingle[- ]pole\b.*switch/i, "switch_single_pole"],
   [/\bexit sign\b/i, "exit_sign"],
   [/\bemergency (lighting unit|light|battery unit)\b/i, "emergency_light"],
-  [/\bceiling\b.*\boccupancy\b|\boccupancy\b.*\bceiling\b/i, "occupancy_sensor_ceiling"],
+  [
+    /\bceiling\b.*\boccupancy\b|\boccupancy\b.*\bceiling\b/i,
+    "occupancy_sensor_ceiling",
+  ],
   [/\bwall\b.*\boccupancy\b|\boccupancy\b.*\bwall\b/i, "occupancy_sensor_wall"],
   [/\bdaylight|photo ?sensor\b/i, "daylight_sensor"],
   [/\bphotocell\b/i, "photocell"],
@@ -349,19 +395,31 @@ export function actionFamilyFor(input: {
 }): string | null {
   const { action, system, installFamily: f } = input;
   const fixture =
-    input.isLightingFixture || f === "light_fixture" || f === "exit_sign" || f === "emergency_light";
+    input.isLightingFixture ||
+    f === "light_fixture" ||
+    f === "exit_sign" ||
+    f === "emergency_light";
   if (action === "install") return f;
-  if (action === "reinstall") return fixture ? "remove_reinstall_fixture" : f ? "remove_reinstall_device" : null;
+  if (action === "reinstall")
+    return fixture
+      ? "remove_reinstall_fixture"
+      : f
+        ? "remove_reinstall_device"
+        : null;
   if (action === "relocate") return f || fixture ? "relocate_device" : null;
   if (action !== "remove") return null;
-  if (fixture) return /^(FT|LF)$/i.test(input.unit) ? "demo_linear_fixture_lf" : "demo_light_fixture";
+  if (fixture)
+    return /^(FT|LF)$/i.test(input.unit)
+      ? "demo_linear_fixture_lf"
+      : "demo_light_fixture";
   if (system === "fire_alarm") return "demo_fa_device";
   if (system === "communications") return "demo_comm_device";
   if (system === "av") return "demo_av_device";
   if (system === "security") return "demo_security_device";
   if (!f) return null;
   if (/^(receptacle|switch)_/.test(f)) return "demo_wiring_device";
-  if (/^(occupancy|daylight|photocell|lighting_control)/.test(f)) return "demo_lighting_control";
+  if (/^(occupancy|daylight|photocell|lighting_control)/.test(f))
+    return "demo_lighting_control";
   if (f === "disconnect") return "demo_disconnect";
   if (f === "panelboard") return "demo_panel";
   if (f === "transformer") return "demo_transformer";
@@ -370,9 +428,16 @@ export function actionFamilyFor(input: {
 }
 
 /** Amps / kVA read explicitly from the line text; never guessed. */
-export function sizeFor(family: string | null, description: string): SizeInfo | null {
+export function sizeFor(
+  family: string | null,
+  description: string,
+): SizeInfo | null {
   if (!family) return null;
-  if (["panelboard", "disconnect", "breaker", "equipment_connection"].includes(family)) {
+  if (
+    ["panelboard", "disconnect", "breaker", "equipment_connection"].includes(
+      family,
+    )
+  ) {
     const m = /\b(\d{2,4})\s*A(?:MP)?S?\b/i.exec(description);
     return m ? { label: m[1], kind: "amps", order: Number(m[1]) } : null;
   }
@@ -395,7 +460,8 @@ export function systemForTrade(trade: string): CostBookSystem {
   if (t.includes("theatrical")) return "theatrical";
   if (t.includes("fire")) return "fire_alarm";
   if (t.includes("security")) return "security";
-  if (t.includes("comm") || t.includes("data") || t.includes("tele")) return "communications";
+  if (t.includes("comm") || t.includes("data") || t.includes("tele"))
+    return "communications";
   return "electrical";
 }
 

@@ -23,19 +23,26 @@ export function validateLumen(parsed: ParseResult, sha256?: string) {
   if (parsed.errors.length)
     problems.push(...parsed.errors.map((e) => `line ${e.line}: ${e.message}`));
   if (parsed.duplicates.length)
-    problems.push(`duplicate keys: ${parsed.duplicates.map((d) => d.key).join(", ")}`);
+    problems.push(
+      `duplicate keys: ${parsed.duplicates.map((d) => d.key).join(", ")}`,
+    );
   if (parsed.entries.length !== LUMEN_PROFILE.rows)
-    problems.push(`expected ${LUMEN_PROFILE.rows} rows, got ${parsed.entries.length}`);
+    problems.push(
+      `expected ${LUMEN_PROFILE.rows} rows, got ${parsed.entries.length}`,
+    );
   const trades = countBy(parsed.entries, (e) => e.trade);
   const units = countBy(parsed.entries, (e) => e.unit);
   for (const [k, v] of Object.entries(LUMEN_PROFILE.trades))
-    if (trades[k] !== v) problems.push(`trade ${k}: expected ${v}, got ${trades[k] ?? 0}`);
+    if (trades[k] !== v)
+      problems.push(`trade ${k}: expected ${v}, got ${trades[k] ?? 0}`);
   for (const [k, v] of Object.entries(LUMEN_PROFILE.units))
-    if (units[k] !== v) problems.push(`unit ${k}: expected ${v}, got ${units[k] ?? 0}`);
+    if (units[k] !== v)
+      problems.push(`unit ${k}: expected ${v}, got ${units[k] ?? 0}`);
   return {
     ok: problems.length === 0,
     problems,
-    hashMatches: sha256 === undefined ? null : sha256 === LUMEN_SET.sourceSha256,
+    hashMatches:
+      sha256 === undefined ? null : sha256 === LUMEN_SET.sourceSha256,
     trades,
     units,
   };

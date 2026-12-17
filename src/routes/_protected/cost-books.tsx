@@ -4,11 +4,7 @@
  * add company rates, import/export files and select a book for a project.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconDownload, IconSearch, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -67,14 +63,20 @@ export const Route = createFileRoute("/_protected/cost-books")({
 });
 
 const money = (n: number | null) =>
-  n === null ? "—" : `$${n.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+  n === null
+    ? "—"
+    : `$${n.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
 const num = (n: number | null) => (n === null ? "—" : String(n));
 
 function CostBooksPage() {
   const qc = useQueryClient();
   const { data: caps, isLoading: capsLoading } = useCapabilities();
   const enabled = caps?.databaseEnabled === true;
-  const sets = useQuery({ queryKey: ["cost-book-sets"], queryFn: () => listCostBookSets(), enabled });
+  const sets = useQuery({
+    queryKey: ["cost-book-sets"],
+    queryFn: () => listCostBookSets(),
+    enabled,
+  });
   const [setId, setSetId] = useState<number | null>(null);
   const activeId = setId ?? sets.data?.[0]?.id ?? null;
   const active = sets.data?.find((s) => s.id === activeId) ?? null;
@@ -83,7 +85,10 @@ function CostBooksPage() {
   const [unit, setUnit] = useState("");
   const entries = useQuery({
     queryKey: ["cost-book-entries", activeId, q, trade, unit],
-    queryFn: () => listCostBookEntries({ data: { setId: activeId as number, q, trade, unit } }),
+    queryFn: () =>
+      listCostBookEntries({
+        data: { setId: activeId as number, q, trade, unit },
+      }),
     enabled: enabled && activeId !== null,
   });
   const [open, setOpen] = useState<CostBookEntryView | null>(null);
@@ -97,7 +102,8 @@ function CostBooksPage() {
       qc.invalidateQueries({ queryKey: ["cost-book-sets"] });
       qc.invalidateQueries({ queryKey: ["cost-book-entries"] });
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Import failed."),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Import failed."),
   });
 
   const download = async () => {
@@ -112,7 +118,10 @@ function CostBooksPage() {
   };
 
   if (capsLoading) return <Skeleton className="h-64 w-full" />;
-  if (!enabled) return <p className="text-sm text-muted-foreground">Database not configured.</p>;
+  if (!enabled)
+    return (
+      <p className="text-sm text-muted-foreground">Database not configured.</p>
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -120,12 +129,17 @@ function CostBooksPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Cost Books</h1>
           <p className="text-sm text-muted-foreground">
-            Named rate sets with material $/unit, labour hours per unit and package budgets. A book
-            prices a project only after you select it for that project.
+            Named rate sets with material $/unit, labour hours per unit and
+            package budgets. A book prices a project only after you select it
+            for that project.
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => seed.mutate()} disabled={seed.isPending}>
+          <Button
+            variant="outline"
+            onClick={() => seed.mutate()}
+            disabled={seed.isPending}
+          >
             <IconUpload className="size-4" />
             {seed.isPending ? "Importing…" : "Import Lumen starter book"}
           </Button>
@@ -165,11 +179,12 @@ function CostBooksPage() {
             {active.title} <Badge variant="secondary">{active.label}</Badge>
           </AlertTitle>
           <AlertDescription className="text-xs">
-            Code {active.code} · {active.rowCount} entries · source {active.sourceFileName ?? "—"} ·
-            SHA-256 {active.sourceSha256?.slice(0, 16) ?? "—"}… · imported{" "}
-            {active.importedAt.slice(0, 10)} by {active.importedBy ?? "—"}. These are historical
-            inputs, not verified current prices. Package budgets are provisional, never vendor
-            quotes.
+            Code {active.code} · {active.rowCount} entries · source{" "}
+            {active.sourceFileName ?? "—"} · SHA-256{" "}
+            {active.sourceSha256?.slice(0, 16) ?? "—"}… · imported{" "}
+            {active.importedAt.slice(0, 10)} by {active.importedBy ?? "—"}.
+            These are historical inputs, not verified current prices. Package
+            budgets are provisional, never vendor quotes.
           </AlertDescription>
         </Alert>
       )}
@@ -180,24 +195,43 @@ function CostBooksPage() {
         <Card>
           <CardHeader>
             <CardTitle>Entries</CardTitle>
-            <CardDescription>Click a row to see its source, company versions and history.</CardDescription>
+            <CardDescription>
+              Click a row to see its source, company versions and history.
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2">
               <div className="relative min-w-64 flex-1">
                 <IconSearch className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-                <Input className="pl-8" placeholder="Search key or description" value={q} onChange={(e) => setQ(e.target.value)} />
+                <Input
+                  className="pl-8"
+                  placeholder="Search key or description"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
               </div>
-              <NativeSelect value={trade} onChange={(e) => setTrade(e.target.value)}>
+              <NativeSelect
+                value={trade}
+                onChange={(e) => setTrade(e.target.value)}
+              >
                 <NativeSelectOption value="">All trades</NativeSelectOption>
-                {["Electrical", "AV", "Theatrical Lighting", "Rigging"].map((t) => (
-                  <NativeSelectOption key={t} value={t}>{t}</NativeSelectOption>
-                ))}
+                {["Electrical", "AV", "Theatrical Lighting", "Rigging"].map(
+                  (t) => (
+                    <NativeSelectOption key={t} value={t}>
+                      {t}
+                    </NativeSelectOption>
+                  ),
+                )}
               </NativeSelect>
-              <NativeSelect value={unit} onChange={(e) => setUnit(e.target.value)}>
+              <NativeSelect
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+              >
                 <NativeSelectOption value="">All units</NativeSelectOption>
                 {["EA", "LF", "LS"].map((u) => (
-                  <NativeSelectOption key={u} value={u}>{u}</NativeSelectOption>
+                  <NativeSelectOption key={u} value={u}>
+                    {u}
+                  </NativeSelectOption>
                 ))}
               </NativeSelect>
             </div>
@@ -219,20 +253,38 @@ function CostBooksPage() {
                 </TableHeader>
                 <TableBody>
                   {entries.data?.map((e) => (
-                    <TableRow key={e.id} className="cursor-pointer transition-colors" onClick={() => setOpen(e)}>
+                    <TableRow
+                      key={e.id}
+                      className="cursor-pointer transition-colors"
+                      onClick={() => setOpen(e)}
+                    >
                       <TableCell className="font-medium">
                         {e.key}
-                        {e.company.length > 0 && <Badge variant="outline" className="ml-2">company</Badge>}
+                        {e.company.length > 0 && (
+                          <Badge variant="outline" className="ml-2">
+                            company
+                          </Badge>
+                        )}
                       </TableCell>
-                      <TableCell className="max-w-80 truncate">{e.description}</TableCell>
+                      <TableCell className="max-w-80 truncate">
+                        {e.description}
+                      </TableCell>
                       <TableCell>{e.trade}</TableCell>
                       <TableCell>{e.unit}</TableCell>
-                      <TableCell className="text-right">{money(e.material)}</TableCell>
-                      <TableCell className="text-right">{num(e.laborHours)}</TableCell>
+                      <TableCell className="text-right">
+                        {money(e.material)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {num(e.laborHours)}
+                      </TableCell>
                       <TableCell>{e.package ?? "—"}</TableCell>
                       <TableCell className="text-right">
-                        {e.budgetEquipment === null ? "—" : (
-                          <span title="Historical / provisional — not a vendor quote">{money(e.budgetEquipment)}*</span>
+                        {e.budgetEquipment === null ? (
+                          "—"
+                        ) : (
+                          <span title="Historical / provisional — not a vendor quote">
+                            {money(e.budgetEquipment)}*
+                          </span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -240,7 +292,10 @@ function CostBooksPage() {
                 </TableBody>
               </Table>
             )}
-            <p className="text-xs text-muted-foreground">* Package budget: historical and provisional, awaiting a vendor quote.</p>
+            <p className="text-xs text-muted-foreground">
+              * Package budget: historical and provisional, awaiting a vendor
+              quote.
+            </p>
           </CardContent>
         </Card>
       )}
@@ -259,7 +314,10 @@ function CostBooksPage() {
 
 function ProjectSelection({ setId }: { setId: number }) {
   const qc = useQueryClient();
-  const projects = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
+  const projects = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => listProjects(),
+  });
   const [projectId, setProjectId] = useState<number | null>(null);
   const current = useQuery({
     queryKey: ["project-cost-book", projectId],
@@ -270,40 +328,65 @@ function ProjectSelection({ setId }: { setId: number }) {
   const save = useMutation({
     mutationFn: (sel: number | null) =>
       selectProjectCostBook({
-        data: { projectId: projectId as number, setId: sel, wagePerHour: wage === "" ? null : Number(wage) },
+        data: {
+          projectId: projectId as number,
+          setId: sel,
+          wagePerHour: wage === "" ? null : Number(wage),
+        },
       }),
     onSuccess: () => {
       toast.success("Saved. Rebuild the project's takeoff to reprice it.");
       qc.invalidateQueries({ queryKey: ["project-cost-book", projectId] });
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save."),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not save."),
   });
   return (
     <Card>
       <CardHeader>
         <CardTitle>Use for a project</CardTitle>
         <CardDescription>
-          Selecting is explicit and per project. Existing projects keep their current rates until you choose.
+          Selecting is explicit and per project. Existing projects keep their
+          current rates until you choose.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-3">
         <Field className="min-w-64">
           <FieldLabel>Project</FieldLabel>
-          <NativeSelect value={projectId ?? ""} onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : null)}>
+          <NativeSelect
+            value={projectId ?? ""}
+            onChange={(e) =>
+              setProjectId(e.target.value ? Number(e.target.value) : null)
+            }
+          >
             <NativeSelectOption value="">Choose a project…</NativeSelectOption>
             {projects.data?.map((p) => (
-              <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>
+              <NativeSelectOption key={p.id} value={p.id}>
+                {p.name}
+              </NativeSelectOption>
             ))}
           </NativeSelect>
         </Field>
         <Field className="w-40">
           <FieldLabel>Wage $/h (optional)</FieldLabel>
-          <Input inputMode="decimal" value={wage} onChange={(e) => setWage(e.target.value)} placeholder="not set" />
+          <Input
+            inputMode="decimal"
+            value={wage}
+            onChange={(e) => setWage(e.target.value)}
+            placeholder="not set"
+          />
         </Field>
-        <Button disabled={projectId === null || save.isPending} onClick={() => save.mutate(setId)}>
+        <Button
+          disabled={projectId === null || save.isPending}
+          onClick={() => save.mutate(setId)}
+        >
           Use this book
         </Button>
-        <Button variant="outline" disabled={projectId === null || save.isPending || !current.data} onClick={() => save.mutate(null)}>
+        <Button
+          variant="outline"
+          disabled={projectId === null || save.isPending || !current.data}
+          onClick={() => save.mutate(null)}
+        >
           Stop using a book
         </Button>
         {projectId !== null && (
@@ -320,11 +403,18 @@ function ProjectSelection({ setId }: { setId: number }) {
   );
 }
 
-function EntryDetail({ entry, setId }: { entry: CostBookEntryView; setId: number }) {
+function EntryDetail({
+  entry,
+  setId,
+}: {
+  entry: CostBookEntryView;
+  setId: number;
+}) {
   const qc = useQueryClient();
   const history = useQuery({
     queryKey: ["company-rate-history", setId, entry.key],
-    queryFn: () => listCompanyRateHistory({ data: { setId, rateKey: `co:${entry.key}` } }),
+    queryFn: () =>
+      listCompanyRateHistory({ data: { setId, rateKey: `co:${entry.key}` } }),
   });
   const [material, setMaterial] = useState("");
   const [hours, setHours] = useState("");
@@ -343,12 +433,17 @@ function EntryDetail({ entry, setId }: { entry: CostBookEntryView; setId: number
         },
       }),
     onSuccess: (r) => {
-      toast.success(`Saved company rate v${r.version}. The starter row is unchanged.`);
-      qc.invalidateQueries({ queryKey: ["company-rate-history", setId, entry.key] });
+      toast.success(
+        `Saved company rate v${r.version}. The starter row is unchanged.`,
+      );
+      qc.invalidateQueries({
+        queryKey: ["company-rate-history", setId, entry.key],
+      });
       qc.invalidateQueries({ queryKey: ["cost-book-entries"] });
       setReason("");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save."),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not save."),
   });
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -367,7 +462,12 @@ function EntryDetail({ entry, setId }: { entry: CostBookEntryView; setId: number
               ["Material", `${money(entry.material)} per ${entry.unit}`],
               ["Labour", `${num(entry.laborHours)} h per ${entry.unit}`],
               ["Package", entry.package ?? "—"],
-              ["Budget equipment", entry.budgetEquipment === null ? "— (blank)" : `${money(entry.budgetEquipment)} — provisional`],
+              [
+                "Budget equipment",
+                entry.budgetEquipment === null
+                  ? "— (blank)"
+                  : `${money(entry.budgetEquipment)} — provisional`,
+              ],
               ["Source", entry.source ?? "—"],
               ["Notes", entry.notes ?? "—"],
               ["Source row", `line ${entry.sourceRow}`],
@@ -385,7 +485,9 @@ function EntryDetail({ entry, setId }: { entry: CostBookEntryView; setId: number
         {history.isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : !history.data?.length ? (
-          <p className="text-sm text-muted-foreground">No company rate. The starter values apply.</p>
+          <p className="text-sm text-muted-foreground">
+            No company rate. The starter values apply.
+          </p>
         ) : (
           <Table>
             <TableHeader>
@@ -401,12 +503,19 @@ function EntryDetail({ entry, setId }: { entry: CostBookEntryView; setId: number
               {history.data.map((h) => (
                 <TableRow key={h.id}>
                   <TableCell>
-                    v{h.version} {h.supersededAt ? <Badge variant="outline">old</Badge> : <Badge>active</Badge>}
+                    v{h.version}{" "}
+                    {h.supersededAt ? (
+                      <Badge variant="outline">old</Badge>
+                    ) : (
+                      <Badge>active</Badge>
+                    )}
                   </TableCell>
                   <TableCell>{money(h.material)}</TableCell>
                   <TableCell>{num(h.laborHours)}</TableCell>
                   <TableCell>{h.effectiveDate}</TableCell>
-                  <TableCell className="whitespace-normal text-xs">{h.author}: {h.reason}</TableCell>
+                  <TableCell className="whitespace-normal text-xs">
+                    {h.author}: {h.reason}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -418,26 +527,48 @@ function EntryDetail({ entry, setId }: { entry: CostBookEntryView; setId: number
         <div className="grid grid-cols-2 gap-3">
           <Field>
             <FieldLabel>Material $/{entry.unit}</FieldLabel>
-            <Input inputMode="decimal" value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="blank = missing" />
+            <Input
+              inputMode="decimal"
+              value={material}
+              onChange={(e) => setMaterial(e.target.value)}
+              placeholder="blank = missing"
+            />
           </Field>
           <Field>
             <FieldLabel>Hours/{entry.unit}</FieldLabel>
-            <Input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="blank = missing" />
+            <Input
+              inputMode="decimal"
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+              placeholder="blank = missing"
+            />
           </Field>
         </div>
         <Field>
           <FieldLabel>Effective date</FieldLabel>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </Field>
         <Field>
           <FieldLabel>Reason</FieldLabel>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this differs from the starter value" />
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why this differs from the starter value"
+          />
         </Field>
-        <Button disabled={!reason.trim() || save.isPending} onClick={() => save.mutate()}>
+        <Button
+          disabled={!reason.trim() || save.isPending}
+          onClick={() => save.mutate()}
+        >
           Save company version
         </Button>
         <p className="text-xs text-muted-foreground">
-          Applies only to the same unit, system, action and size. Issued estimates keep the rates they were priced with.
+          Applies only to the same unit, system, action and size. Issued
+          estimates keep the rates they were priced with.
         </p>
       </FieldGroup>
     </div>
@@ -450,45 +581,88 @@ function MatchPreview({ setId }: { setId: number }) {
   const [system, setSystem] = useState("electrical");
   const [action, setAction] = useState("install");
   const m = useMutation({
-    mutationFn: () => previewCostBookMatch({ data: { setId, description, unit, system, action } }),
+    mutationFn: () =>
+      previewCostBookMatch({
+        data: { setId, description, unit, system, action },
+      }),
   });
   return (
     <Card>
       <CardHeader>
         <CardTitle>Try a match</CardTitle>
         <CardDescription>
-          Shows how a takeoff line resolves: unit, system and action first, then size/rating, then description.
+          Shows how a takeoff line resolves: unit, system and action first, then
+          size/rating, then description.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <Field className="min-w-72 flex-1">
             <FieldLabel>Line description</FieldLabel>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Panelboard 200A" />
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Panelboard 200A"
+            />
           </Field>
           <NativeSelect value={unit} onChange={(e) => setUnit(e.target.value)}>
-            {["EA", "FT", "LS"].map((u) => <NativeSelectOption key={u} value={u}>{u}</NativeSelectOption>)}
-          </NativeSelect>
-          <NativeSelect value={system} onChange={(e) => setSystem(e.target.value)}>
-            {["electrical", "fire_alarm", "communications", "security", "av", "theatrical", "rigging"].map((u) => (
-              <NativeSelectOption key={u} value={u}>{u}</NativeSelectOption>
+            {["EA", "FT", "LS"].map((u) => (
+              <NativeSelectOption key={u} value={u}>
+                {u}
+              </NativeSelectOption>
             ))}
           </NativeSelect>
-          <NativeSelect value={action} onChange={(e) => setAction(e.target.value)}>
-            {["install", "remove", "reinstall", "relocate"].map((u) => <NativeSelectOption key={u} value={u}>{u}</NativeSelectOption>)}
+          <NativeSelect
+            value={system}
+            onChange={(e) => setSystem(e.target.value)}
+          >
+            {[
+              "electrical",
+              "fire_alarm",
+              "communications",
+              "security",
+              "av",
+              "theatrical",
+              "rigging",
+            ].map((u) => (
+              <NativeSelectOption key={u} value={u}>
+                {u}
+              </NativeSelectOption>
+            ))}
           </NativeSelect>
-          <Button disabled={!description.trim() || m.isPending} onClick={() => m.mutate()}>Resolve</Button>
+          <NativeSelect
+            value={action}
+            onChange={(e) => setAction(e.target.value)}
+          >
+            {["install", "remove", "reinstall", "relocate"].map((u) => (
+              <NativeSelectOption key={u} value={u}>
+                {u}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <Button
+            disabled={!description.trim() || m.isPending}
+            onClick={() => m.mutate()}
+          >
+            Resolve
+          </Button>
         </div>
         {m.data && (
-          <Alert variant={m.data.status === "matched" ? "default" : "destructive"}>
+          <Alert
+            variant={m.data.status === "matched" ? "default" : "destructive"}
+          >
             <AlertTitle>
               {m.data.status === "matched"
                 ? `${m.data.ref} — ${money(m.data.material)} + ${num(m.data.laborHours)} h per ${m.data.unit}`
-                : m.data.status === "ambiguous" ? "Ambiguous — no rate applied" : "Missing — no rate applied"}
+                : m.data.status === "ambiguous"
+                  ? "Ambiguous — no rate applied"
+                  : "Missing — no rate applied"}
             </AlertTitle>
             <AlertDescription>
               <ul className="list-disc pl-4 text-xs">
-                {m.data.reasons.map((r) => <li key={r}>{r}</li>)}
+                {m.data.reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
               </ul>
             </AlertDescription>
           </Alert>
@@ -500,58 +674,119 @@ function MatchPreview({ setId }: { setId: number }) {
 
 function FileImport() {
   const qc = useQueryClient();
-  const [file, setFile] = useState<{ name: string; base64: string } | null>(null);
+  const [file, setFile] = useState<{ name: string; base64: string } | null>(
+    null,
+  );
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [preview, setPreview] = useState<CostBookImportPreview | null>(null);
   const read = async (f: File) => {
     const buf = new Uint8Array(await f.arrayBuffer());
     let bin = "";
-    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    for (let i = 0; i < buf.length; i += 0x8000)
+      bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     setFile({ name: f.name, base64: btoa(bin) });
     setPreview(null);
   };
   const check = useMutation({
-    mutationFn: () => previewCostBookImport({ data: { fileName: file?.name ?? "", base64: file?.base64 ?? "", code: code || undefined } }),
+    mutationFn: () =>
+      previewCostBookImport({
+        data: {
+          fileName: file?.name ?? "",
+          base64: file?.base64 ?? "",
+          code: code || undefined,
+        },
+      }),
     onSuccess: setPreview,
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not read the file."),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not read the file."),
   });
   const commit = useMutation({
-    mutationFn: () => commitCostBookImport({ data: { fileName: file?.name ?? "", base64: file?.base64 ?? "", code, title } }),
+    mutationFn: () =>
+      commitCostBookImport({
+        data: {
+          fileName: file?.name ?? "",
+          base64: file?.base64 ?? "",
+          code,
+          title,
+        },
+      }),
     onSuccess: (r) => {
-      toast.success(`${r.setCode}: ${r.created} added, ${r.unchanged} unchanged, ${r.conflicts.length} differ (kept).`);
+      toast.success(
+        `${r.setCode}: ${r.created} added, ${r.unchanged} unchanged, ${r.conflicts.length} differ (kept).`,
+      );
       qc.invalidateQueries({ queryKey: ["cost-book-sets"] });
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Import failed."),
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Import failed."),
   });
   return (
     <Card>
       <CardHeader>
         <CardTitle>Import a cost book file</CardTitle>
         <CardDescription>
-          CSV or XLSX with columns key, trade, csi, description, unit, material, labor_hours, package,
-          budget_equipment, source, notes. Preview first; existing rows are never overwritten.
+          CSV or XLSX with columns key, trade, csi, description, unit, material,
+          labor_hours, package, budget_equipment, source, notes. Preview first;
+          existing rows are never overwritten.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-2">
-          <Input type="file" accept=".csv,.xlsx" className="max-w-xs" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
-          <Input className="max-w-xs" placeholder="set code, e.g. company-2026-v1" value={code} onChange={(e) => setCode(e.target.value)} />
-          <Input className="max-w-xs" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Button variant="outline" disabled={!file || check.isPending} onClick={() => check.mutate()}>Preview</Button>
-          <Button disabled={!preview || !code || !title || preview.errors.length > 0 || preview.duplicates.length > 0 || commit.isPending} onClick={() => commit.mutate()}>
+          <Input
+            type="file"
+            accept=".csv,.xlsx"
+            className="max-w-xs"
+            onChange={(e) => e.target.files?.[0] && read(e.target.files[0])}
+          />
+          <Input
+            className="max-w-xs"
+            placeholder="set code, e.g. company-2026-v1"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <Input
+            className="max-w-xs"
+            placeholder="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <Button
+            variant="outline"
+            disabled={!file || check.isPending}
+            onClick={() => check.mutate()}
+          >
+            Preview
+          </Button>
+          <Button
+            disabled={
+              !preview ||
+              !code ||
+              !title ||
+              preview.errors.length > 0 ||
+              preview.duplicates.length > 0 ||
+              commit.isPending
+            }
+            onClick={() => commit.mutate()}
+          >
             Import
           </Button>
         </div>
         {preview && (
           <div className="flex flex-col gap-2 text-sm">
             <p>
-              {preview.rows} valid rows · {preview.errors.length} errors · {preview.duplicates.length} duplicate keys
-              {preview.versus && ` · vs existing set: ${preview.versus.created} new, ${preview.versus.unchanged} unchanged, ${preview.versus.conflicts} differ`}
-              {" "}· SHA-256 {preview.sha256.slice(0, 16)}…
+              {preview.rows} valid rows · {preview.errors.length} errors ·{" "}
+              {preview.duplicates.length} duplicate keys
+              {preview.versus &&
+                ` · vs existing set: ${preview.versus.created} new, ${preview.versus.unchanged} unchanged, ${preview.versus.conflicts} differ`}{" "}
+              · SHA-256 {preview.sha256.slice(0, 16)}…
             </p>
             {preview.errors.slice(0, 10).map((e) => (
-              <p key={`${e.line}-${e.message}`} className="text-xs text-destructive">line {e.line}: {e.message}</p>
+              <p
+                key={`${e.line}-${e.message}`}
+                className="text-xs text-destructive"
+              >
+                line {e.line}: {e.message}
+              </p>
             ))}
           </div>
         )}

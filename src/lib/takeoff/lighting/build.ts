@@ -487,7 +487,9 @@ export function familyPattern(tag: string): RegExp | null {
   const head = tag.replace(/(X{1,3}|#{1,3})$/, "");
   const n = tag.length - head.length;
   if (!head || !/[-\d]$/.test(head)) return null;
-  return new RegExp(`^${head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[0-9A-Z]{${n}}$`);
+  return new RegExp(
+    `^${head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[0-9A-Z]{${n}}$`,
+  );
 }
 
 /** Exact schedule tag first; else exactly one matching family row (same building). */
@@ -509,7 +511,9 @@ export function makeDefinitionResolver(types: FixtureType[]) {
 /** Schedule tags plus family patterns, usable wherever a tag Set is expected. */
 export function scheduleTagSet(types: FixtureType[]): Set<string> {
   const exact = new Set(types.map((t) => t.tag));
-  const res = types.map((t) => familyPattern(t.tag)).filter((r): r is RegExp => !!r);
+  const res = types
+    .map((t) => familyPattern(t.tag))
+    .filter((r): r is RegExp => !!r);
   if (!res.length) return exact;
   const set = new Set(exact);
   const has = set.has.bind(set);
@@ -853,21 +857,37 @@ export function buildLightingResult(input: {
         (m.building ?? null) === (s.building ?? null) &&
         ((area !== "Plan" && regionOf(m.title) === area) ||
           (pageOf(pages, m)?.markers ?? []).some((mk) =>
-            mk.str.toUpperCase().replace(/\s+/g, "").includes(s.sheet.replace(/^.*-(?=E)/, "")),
+            mk.str
+              .toUpperCase()
+              .replace(/\s+/g, "")
+              .includes(s.sheet.replace(/^.*-(?=E)/, "")),
           )),
     );
     const hits = tagHits(p, scheduleTags).filter((h) => !h.excluded);
     const byTag = new Map<string, Box[]>();
-    for (const h of hits) if (h.tag !== UNTAGGED) byTag.set(h.tag, [...(byTag.get(h.tag) ?? []), h.box]);
+    for (const h of hits)
+      if (h.tag !== UNTAGGED)
+        byTag.set(h.tag, [...(byTag.get(h.tag) ?? []), h.box]);
     const building = s.building ?? null;
     for (const [tag, boxes] of byTag) {
       const onMain = linked.length
         ? groups
-            .filter((g) => linked.some((m) => m.sheet === g.sheet) && g.tag === tag && g.condition === "new")
+            .filter(
+              (g) =>
+                linked.some((m) => m.sheet === g.sheet) &&
+                g.tag === tag &&
+                g.condition === "new",
+            )
             .reduce((n, g) => n + (g.qty ?? 0), 0)
         : 0;
       if (linked.length && onMain > 0) {
-        observations.push({ sheet: s.sheet, tag, qty: boxes.length, kind: "duplicate_view", why: `enlarged plan repeats ${tag} shown on ${linked.map((m) => m.sheet).join(", ")} (${onMain} there) — counted once, on the main plan` });
+        observations.push({
+          sheet: s.sheet,
+          tag,
+          qty: boxes.length,
+          kind: "duplicate_view",
+          why: `enlarged plan repeats ${tag} shown on ${linked.map((m) => m.sheet).join(", ")} (${onMain} there) — counted once, on the main plan`,
+        });
         continue;
       }
       groups.push({
@@ -895,7 +915,8 @@ export function buildLightingResult(input: {
       flag({
         severity: "review",
         topic: "Enlarged plan",
-        message: "Enlarged plan could not be linked to a main-plan area of the same building. Its tags are kept as unresolved evidence, not added to the totals.",
+        message:
+          "Enlarged plan could not be linked to a main-plan area of the same building. Its tags are kept as unresolved evidence, not added to the totals.",
         sheet: s.sheet,
         fileName: s.fileName,
         page: s.page,
@@ -959,16 +980,30 @@ export function buildLightingResult(input: {
     if (issueStatus(s) !== "current") continue;
     const p = pageOf(pages, s);
     if (!p?.vision) continue;
-    const textHits = (hitsBySheet.get(s.sheet) ?? []).filter((h) => !h.excluded);
+    const textHits = (hitsBySheet.get(s.sheet) ?? []).filter(
+      (h) => !h.excluded,
+    );
     const hasTextHits = textHits.length > 0;
     const building = s.building ?? null;
     const enlarged = reconcileEnlarged(
       p.vision.map((v, i) => ({ ...v, region: v.region ?? null, _i: i })),
     );
     for (const d of enlarged.duplicates)
-      observations.push({ sheet: s.sheet, tag: d.obs.tag, qty: d.obs.qty, kind: "duplicate_view", why: d.why });
+      observations.push({
+        sheet: s.sheet,
+        tag: d.obs.tag,
+        qty: d.obs.qty,
+        kind: "duplicate_view",
+        why: d.why,
+      });
     for (const u of enlarged.unlinked) {
-      observations.push({ sheet: s.sheet, tag: u.tag, qty: u.qty, kind: "unlinked_enlarged", why: "enlarged view not linked to a main-plan area — not counted" });
+      observations.push({
+        sheet: s.sheet,
+        tag: u.tag,
+        qty: u.qty,
+        kind: "unlinked_enlarged",
+        why: "enlarged view not linked to a main-plan area — not counted",
+      });
       unknownSheets.add(s.sheet);
     }
     const usable = enlarged.counted.filter((v) => {
@@ -1001,23 +1036,34 @@ export function buildLightingResult(input: {
     // Which picture observations become count groups.
     let take = usable;
     if (hasTextHits) {
-      if (s.kind === "removal_plan") take = usable.filter((v) => v.condition === "remove");
+      if (s.kind === "removal_plan")
+        take = usable.filter((v) => v.condition === "remove");
       else {
         const textBy = new Map<string, number>();
-        for (const h of textHits) textBy.set(h.tag, (textBy.get(h.tag) ?? 0) + 1);
+        for (const h of textHits)
+          textBy.set(h.tag, (textBy.get(h.tag) ?? 0) + 1);
         const picBy = new Map<string, number | null>();
         for (const v of usable) {
           const prev = picBy.has(v.tag) ? picBy.get(v.tag) : 0;
-          picBy.set(v.tag, prev === null || v.qty === null ? null : (prev ?? 0) + v.qty);
+          picBy.set(
+            v.tag,
+            prev === null || v.qty === null ? null : (prev ?? 0) + v.qty,
+          );
         }
         const rec = reconcileTextPicture(textBy, picBy);
-        const pictureTags = new Set(rec.filter((r) => r.basis === "vision").map((r) => r.tag));
+        const pictureTags = new Set(
+          rec.filter((r) => r.basis === "vision").map((r) => r.tag),
+        );
         take = usable.filter((v) => pictureTags.has(v.tag));
         for (const r of rec.filter((x) => x.basis === "unresolved")) {
           // Replace the text count for this tag on this sheet with one
           // unresolved group carrying both observations.
           for (let gi = groups.length - 1; gi >= 0; gi--)
-            if (groups[gi].sheet === s.sheet && groups[gi].tag === r.tag && groups[gi].basis === "text")
+            if (
+              groups[gi].sheet === s.sheet &&
+              groups[gi].tag === r.tag &&
+              groups[gi].basis === "text"
+            )
               groups.splice(gi, 1);
           groups.push({
             id: `${s.sheet}|${regionOf(s.title)}|${r.tag}|new|disagree`,
@@ -1036,7 +1082,13 @@ export function buildLightingResult(input: {
             building,
             definitionKey: defKeyFor(building, r.tag),
           });
-          observations.push({ sheet: s.sheet, tag: r.tag, qty: null, kind: "text_picture_disagreement", why: r.why });
+          observations.push({
+            sheet: s.sheet,
+            tag: r.tag,
+            qty: null,
+            kind: "text_picture_disagreement",
+            why: r.why,
+          });
           unknownSheets.add(s.sheet);
         }
       }
@@ -1058,9 +1110,16 @@ export function buildLightingResult(input: {
         qty: v.qty,
         basis: "vision",
         boxes: v.box ? [v.box] : [],
-        note: [v.note, v.view === "enlarged" ? "enlarged view only" : null, v.mergedFrom ? `merged ${v.mergedFrom} overlapping reports of one item` : null]
-          .filter(Boolean)
-          .join(" · ") || null,
+        note:
+          [
+            v.note,
+            v.view === "enlarged" ? "enlarged view only" : null,
+            v.mergedFrom
+              ? `merged ${v.mergedFrom} overlapping reports of one item`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
         building,
         definitionKey: defKeyFor(building, v.tag),
       });

@@ -787,8 +787,15 @@ export function analyzePage(input: {
     geometry: input.geometry ?? null,
     scales: sn ? viewScales(items) : [],
     coverage:
-      (kind === "lighting_plan" || kind === "removal_plan" || kind === "enlarged_plan") 
-        ? coverageOf(items, counting ? excludedRegions(items, sn?.box ?? null) : [], input.graphics ?? null, !hasText)
+      kind === "lighting_plan" ||
+      kind === "removal_plan" ||
+      kind === "enlarged_plan"
+        ? coverageOf(
+            items,
+            counting ? excludedRegions(items, sn?.box ?? null) : [],
+            input.graphics ?? null,
+            !hasText,
+          )
         : null,
   };
 }
@@ -807,11 +814,17 @@ function coverageOf(
     excluded: excluded.map((e) => e.box),
     grid: n,
     graphicsAt: graphics
-      ? (cell) => graphics[Math.round(cell.y * n) * n + Math.round(cell.x * n)] ?? 0
+      ? (cell) =>
+          graphics[Math.round(cell.y * n) * n + Math.round(cell.x * n)] ?? 0
       : undefined,
     scanned,
   });
-  const code = { text: "t", graphic_only: "g", empty: "e", excluded: "x" } as const;
+  const code = {
+    text: "t",
+    graphic_only: "g",
+    empty: "e",
+    excluded: "x",
+  } as const;
   return {
     grid: n,
     cells: cov.cells.map((c) => code[c.state]).join(""),

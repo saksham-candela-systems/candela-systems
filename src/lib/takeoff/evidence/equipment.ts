@@ -93,8 +93,14 @@ export function mergeEquipment(obs: EquipmentObs[]): Equipment[] {
   const out: Equipment[] = [];
   for (const [key, list] of by) {
     const kinds = [...new Set(list.map((o) => o.kind))];
-    const amps = [...new Set(list.map((o) => o.amps).filter((a): a is number => a !== null))];
-    const kvas = [...new Set(list.map((o) => o.kva).filter((a): a is number => a !== null))];
+    const amps = [
+      ...new Set(
+        list.map((o) => o.amps).filter((a): a is number => a !== null),
+      ),
+    ];
+    const kvas = [
+      ...new Set(list.map((o) => o.kva).filter((a): a is number => a !== null)),
+    ];
     const conflict =
       kinds.length > 1
         ? `described as ${kinds.join(" and ")}`

@@ -81,7 +81,11 @@ export type ScannedDocument = {
   failed: boolean;
   failureReason: string | null;
   /** Parts of a large file and whether each was read (staged reading). */
-  coverage?: { part: string; status: "read" | "failed"; detail: string | null }[];
+  coverage?: {
+    part: string;
+    status: "read" | "failed";
+    detail: string | null;
+  }[];
 };
 
 export type SheetScanResult = {

@@ -139,6 +139,11 @@ export const EDITABLE_TABLES = {
       basis: txt("Markup basis", 40),
     },
   },
+  /** Estimating policy / adjustments / assemblies of a bid takeoff. */
+  estimating_config: {
+    label: "Estimating policy",
+    fields: {},
+  },
 } as const satisfies Record<
   string,
   { label: string; fields: Record<string, EditableFieldSpec> }

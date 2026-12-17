@@ -121,6 +121,8 @@ beforeEach(async () => {
     projects: schema.projects,
     lightingTakeoffs: schema.lightingTakeoffs,
     lightingTakeoffPages: schema.lightingTakeoffPages,
+    // No cost book selected (assembly constituents stay unresolved).
+    projectCostBooks: schema.projectCostBooks,
   });
   holder.db = db;
   db.seed(schema.projects, [

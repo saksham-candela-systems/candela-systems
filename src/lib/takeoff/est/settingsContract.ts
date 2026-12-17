@@ -104,6 +104,12 @@ export type TakeoffSettings = {
   rates: LightingSettings["rates"];
   ratesSource: SettingSource;
   conflicts: SettingConflict[];
+  /**
+   * Estimating policy / adjustments / assemblies (`EstimatingConfig`),
+   * carried through verbatim; read via `adaptEstimating`. Absent on
+   * estimates saved before pricing policies existed.
+   */
+  estimating?: import("../../estimating/config").EstimatingConfig;
 };
 
 const D = DEFAULT_LIGHTING_SETTINGS;
@@ -169,7 +175,12 @@ export function adaptSettings(raw: unknown): TakeoffSettings {
   const base = defaultTakeoffSettings();
   if (!raw || typeof raw !== "object") return base;
   const r = raw as Record<string, unknown>;
-  if (r.version === SETTINGS_VERSION) return normalizeV2(r, base);
+  if (r.version === SETTINGS_VERSION) {
+    const v2 = normalizeV2(r, base);
+    if (r.estimating !== undefined)
+      v2.estimating = r.estimating as TakeoffSettings["estimating"];
+    return v2;
+  }
 
   const est = (
     r.estimate && typeof r.estimate === "object" ? r.estimate : {}

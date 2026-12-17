@@ -10,7 +10,7 @@ import { APP_AUTH_COOKIE_NAME } from "@/server/authCookie";
 export const Route = createFileRoute("/api/lighting-export/$id")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         if (!getCookie(APP_AUTH_COOKIE_NAME))
           return new Response("Unauthorized", { status: 401 });
         const id = Number(params.id);
@@ -45,23 +45,49 @@ export const Route = createFileRoute("/api/lighting-export/$id")({
         const files = JSON.parse(run.files);
         let bytes: Uint8Array;
         let name: string;
+        const snapId = Number(
+          new URL(request.url).searchParams.get("snapshot"),
+        );
         if (result.bid) {
-          // Five-sheet estimate: recap, one detail tab and one material list
-          // per building. Rates come only from documents or saved settings.
-          const { estimateLinesFromBid, estimateSettingsFromBid } =
-            await import("@/lib/takeoff/est/fromBid");
-          const { writeEstimateWorkbook } = await import(
+          // Five-sheet estimate from the one estimate pipeline (selected
+          // pricing policy, adjustments, assemblies). An issued snapshot is
+          // rebuilt from its frozen lines/settings, never from current rates.
+          const { writeEstimateWorkbook, readinessOf } = await import(
             "@/lib/takeoff/est/workbook"
           );
-          const saved = JSON.parse(run.settings || "{}");
-          const lines = estimateLinesFromBid(result.bid);
-          const st = estimateSettingsFromBid(result.bid, saved, []);
-          const { readinessOf } = await import("@/lib/takeoff/est/workbook");
+          let lines: import("@/lib/takeoff/est/workbook").EstimateLine[];
+          let st: import("@/lib/takeoff/est/workbook").EstimateSettings;
+          let tag = "";
+          if (Number.isInteger(snapId) && snapId > 0) {
+            const { estimateSnapshots } = await import("@/server/db/schema");
+            const { and } = await import("drizzle-orm");
+            const [snap] = await db
+              .select()
+              .from(estimateSnapshots)
+              .where(
+                and(
+                  eq(estimateSnapshots.id, snapId),
+                  eq(estimateSnapshots.takeoffId, id),
+                ),
+              );
+            if (!snap)
+              return new Response("Snapshot not found", { status: 404 });
+            lines = JSON.parse(snap.lines);
+            st = JSON.parse(snap.settings);
+            tag = ` issued snapshot ${snap.id}`;
+          } else {
+            const prep = await (
+              await import("@/server/estimating")
+            ).preparedForRun(run);
+            if (!prep) return new Response("No estimate", { status: 404 });
+            lines = prep.lines;
+            st = prep.st;
+          }
           bytes = writeEstimateWorkbook(lines, st).bytes;
           // A file with open readiness blockers is a draft: its complete
           // BASE BID PRICE is blank and the Readiness sheet lists why.
           const draft = readinessOf(lines, st).length > 0;
-          name = `${draft ? "DRAFT - " : ""}${project?.ref ?? "project"} electrical estimate (takeoff ${id}).xlsx`;
+          name = `${draft ? "DRAFT - " : ""}${project?.ref ?? "project"} electrical estimate (takeoff ${id}${tag}).xlsx`;
         } else {
           const { buildLightingWorkbook } = await import(
             "@/lib/takeoff/lighting/workbook"

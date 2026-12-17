@@ -220,7 +220,12 @@ export const getTakeoffCellState = createServerFn({ method: "GET" })
 export const listTableHistory = createServerFn({ method: "GET" })
   .inputValidator(
     (input: {
-      table: "takeoff_rows" | "cost_book_company_rates" | "estimate_rows";
+      table:
+        | "takeoff_rows"
+        | "cost_book_company_rates"
+        | "estimate_rows"
+        | "estimating_config";
+      takeoffId?: number;
       projectId?: number;
       runId?: number;
       setId?: number;
@@ -243,6 +248,18 @@ export const listTableHistory = createServerFn({ method: "GET" })
       // Same access rule as the rows themselves.
       const run = await takeoffRun(data.projectId, data.runId);
       scopeKey = scopeOfRun(run.id);
+    } else if (data.table === "estimating_config") {
+      const { db, S, eq } = await deps();
+      const [run] = await db
+        .select({
+          id: S.lightingTakeoffs.id,
+          projectId: S.lightingTakeoffs.projectId,
+        })
+        .from(S.lightingTakeoffs)
+        .where(eq(S.lightingTakeoffs.id, Number(data.takeoffId)));
+      if (!run || run.projectId !== data.projectId)
+        throw new Error("That takeoff belongs to another project.");
+      scopeKey = `estimating:takeoff:${run.id}`;
     } else if (data.table === "estimate_rows") {
       if (!Number.isInteger(data.projectId) || (data.projectId ?? 0) <= 0)
         throw new Error("Choose a project.");

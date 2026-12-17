@@ -2628,3 +2628,35 @@ export const changeEvents = pgTable(
 );
 
 export type ChangeEvent = typeof changeEvents.$inferSelect;
+
+/**
+ * Issued estimate snapshots: the fully prepared lines, settings (with the
+ * selected pricing policy, rule/assembly versions and overrides) and trace,
+ * frozen at issue. Later company-default or rate edits never change them;
+ * the export of a snapshot rebuilds the workbook from these stored values.
+ */
+export const estimateSnapshots = pgTable(
+  "estimate_snapshots",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    takeoffId: integer("takeoff_id").notNull(),
+    label: text("label").notNull(),
+    lines: text("lines").notNull(),
+    settings: text("settings").notNull(),
+    config: text("config").notNull(),
+    trace: text("trace"),
+    calcVersion: text("calc_version").notNull(),
+    costBookRef: text("cost_book_ref"),
+    baseBid: numeric("base_bid", { mode: "number" }),
+    createdByKey: text("created_by_key"),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("estimate_snapshots_project_idx").on(t.projectId, t.createdAt)],
+);
+export type EstimateSnapshot = typeof estimateSnapshots.$inferSelect;

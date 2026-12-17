@@ -51,6 +51,9 @@ const GATES = [
   // Dashboard research: `requireViewer` plus the owner key that scopes the
   // caller's own conversations. Checked to call `requireViewer` below.
   "requireResearchOwner",
+  // `@/server/cellEdits` sessionActor: requireViewer underneath, returning
+  // the session identity used for change history.
+  "sessionActor",
 ];
 
 /**

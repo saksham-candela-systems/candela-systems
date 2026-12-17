@@ -1,7 +1,7 @@
 /**
  * Independent recalculation of the bid workbook's formulas, used by the
  * pre-delivery checks. Supports exactly the vocabulary the export writes:
- * IF, TRIM, COUNTA, SUM, N, + - * /, &, comparisons, parentheses, strings,
+ * IF, TRIM, COUNTA, SUM, N, ROUND, MAX, + - * /, &, comparisons, parentheses, strings,
  * cell refs, ranges and 'Sheet'!refs. Anything else is reported as an error.
  */
 import type { Cell, Sheet } from "../xlsxWriter";
@@ -273,6 +273,15 @@ class Parser {
         return typeof args[0] === "number" ? 1 : 0;
       case "AND":
         return flat(args).every((x) => num(x) !== 0) ? 1 : 0;
+      case "ROUND": {
+        const x = num(args[0]);
+        const d = 10 ** num(args[1] ?? 0);
+        return (Math.sign(x) * Math.round(Math.abs(x) * d + 1e-9)) / d;
+      }
+      case "MAX":
+        return Math.max(
+          ...flat(args).filter((x): x is number => typeof x === "number"),
+        );
       case "COUNT":
         return flat(args).filter((x) => typeof x === "number").length;
       default:

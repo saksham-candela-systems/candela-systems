@@ -46,6 +46,7 @@ export type HistoryTarget = {
   projectId?: number;
   runId?: number;
   setId?: number;
+  takeoffId?: number;
 };
 
 function fmtValue(v: TypedValue, unit: string | null): string {

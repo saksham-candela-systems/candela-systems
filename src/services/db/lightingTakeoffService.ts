@@ -318,18 +318,17 @@ export const getLightingTakeoff = createServerFn({ method: "GET" })
     };
   });
 
-async function estimateFor(run: { result: string | null; settings: string }) {
-  const result = run.result ? (JSON.parse(run.result) as LightingResult) : null;
-  if (!result?.bid) return null;
-  const { estimateLinesFromBid, estimateSettingsFromBid } = await import(
-    "@/lib/takeoff/est/fromBid"
-  );
+async function estimateFor(run: {
+  projectId: number;
+  result: string | null;
+  settings: string;
+}) {
+  // The one estimate pipeline (policy, adjustments, assemblies) — the same
+  // the export and issued snapshots use.
+  const prep = await (await import("@/server/estimating")).preparedForRun(run);
+  if (!prep) return null;
   const { summarizeEstimate } = await import("@/lib/takeoff/est/workbook");
-  const saved = JSON.parse(run.settings || "{}");
-  return summarizeEstimate(
-    estimateLinesFromBid(result.bid),
-    estimateSettingsFromBid(result.bid, saved, []),
-  );
+  return summarizeEstimate(prep.lines, prep.st);
 }
 
 export const updateLightingSettings = createServerFn({ method: "POST" })

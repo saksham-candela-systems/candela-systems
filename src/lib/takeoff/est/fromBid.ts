@@ -1,3 +1,4 @@
+import { categoryOf } from "../itemCategory";
 /**
  * Bid takeoff result → building-separated estimate lines and settings for
  * the five-sheet workbook. Lines are split by the building of each sheet in
@@ -236,6 +237,12 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
     const cls = classifyLine(l);
     for (const part of splitByBuilding(l)) {
       out.push({
+        id: `${l.id}@${part.building}`,
+        category:
+          l.category ??
+          (l.system === "lighting_fixture"
+            ? "lighting_fixture"
+            : categoryOf({ trade: l.trade, description: l.description })),
         definitionKey: l.definition?.key ?? null,
         manufacturer: l.definition?.manufacturer ?? null,
         model: l.definition?.model ?? null,

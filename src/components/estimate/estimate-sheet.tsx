@@ -60,6 +60,7 @@ import {
   type PastedLine,
   parseEstimatePaste,
 } from "@/lib/estimate/paste";
+import { PRESETS, type PresetId } from "@/lib/estimating/policy";
 import { evaluateCell } from "@/lib/numericExpression";
 import {
   ESTIMATE_SPECS,
@@ -880,6 +881,69 @@ export function EstimateSheet({
           <IconPlus className="size-3.5" />
           Add markup line
         </Button>
+        <NativeSelect
+          aria-label="Apply pricing preset to this tab"
+          className="h-8 w-64 text-xs"
+          value=""
+          onChange={(e) => {
+            const id = e.target.value as PresetId;
+            if (!id) return;
+            const p = PRESETS[id];
+            const pol = p.policy;
+            const basis = (b: string): MarkupBasis =>
+              b === "material"
+                ? "material"
+                : b === "labor"
+                  ? "labor"
+                  : b === "direct"
+                    ? "subtotal"
+                    : "running";
+            const mk = (
+              kind: MarkupKind,
+              label: string,
+              r: { rate: number | null; base: string },
+            ) => ({
+              id: `mk-${id}-${kind}-${label}-${Date.now().toString(36)}`.replace(
+                /\W+/g,
+                "-",
+              ),
+              tab,
+              kind,
+              label: `${label} (${p.label.replace(/ \(historical\)/, "")} v${p.version})`,
+              basis: basis(r.base),
+              pct: r.rate === null ? null : Math.round(r.rate * 1e8) / 1e6,
+            });
+            const lines: EstimateMarkup[] = [
+              mk("overhead", "Overhead", pol.overhead),
+              mk("profit", "Profit", pol.profit),
+              mk("other", "PM fee", pol.pm),
+              mk("other", "GL/WC", pol.gl),
+              // Bond only once the estimator confirms it is required.
+              {
+                ...mk("bond", "Bond 3.65% when required — confirm", {
+                  rate: null,
+                  base: "running",
+                }),
+              },
+            ];
+            onMarkupsChange([
+              ...markups.filter((m) => m.tab !== tab),
+              ...lines,
+            ]);
+            toast.success(
+              `${p.label} markups applied to ${TAB_LABEL[tab]}. Historical values — the preset wage ($${pol.wage.value}/h) is NOT applied; confirm the labour rate and enter the bond % if a bond is required.`,
+            );
+          }}
+        >
+          <NativeSelectOption value="">
+            Apply pricing preset to this tab…
+          </NativeSelectOption>
+          {Object.values(PRESETS).map((p) => (
+            <NativeSelectOption key={p.id} value={p.id}>
+              {p.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
         <p className="self-center text-xs text-muted-foreground">
           Paste a block from Excel into any cell. With headers, columns are
           matched by name.

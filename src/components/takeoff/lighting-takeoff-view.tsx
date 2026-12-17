@@ -4,6 +4,7 @@
  * counts, review flags and the rate/percentage settings. Export builds the
  * xlsx with the shared writer.
  */
+import { EstimatingPanel } from "@/components/takeoff/estimating-panel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -262,6 +263,9 @@ export function LightingTakeoffView({
           <TabsTrigger value="files">Files</TabsTrigger>
           <TabsTrigger value="sheets">Sheets</TabsTrigger>
           <TabsTrigger value="settings">Rates & markups</TabsTrigger>
+          {r?.bid && (
+            <TabsTrigger value="policy">Estimating policy</TabsTrigger>
+          )}
         </TabsList>
         {r?.bid && (
           <TabsContent value="bid">
@@ -289,6 +293,11 @@ export function LightingTakeoffView({
         <TabsContent value="settings">
           <SettingsTab view={v} projectId={projectId} />
         </TabsContent>
+        {r?.bid && (
+          <TabsContent value="policy">
+            <EstimatingPanel projectId={projectId} takeoffId={v.id} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

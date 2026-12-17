@@ -1,0 +1,1603 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e122]:
+              - link "Manager View" [ref=e123] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Approvals" [ref=e52] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e57]:
+              - link "Settings" [ref=e58] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e62]:
+              - link "Profile" [ref=e63] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e68]:
+          - generic: Tools
+          - list [ref=e70]:
+            - listitem [ref=e71]:
+              - link "Lumen AI" [ref=e72] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e80]:
+              - link "Background jobs" [ref=e81] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=e86]:
+              - link "Rate Catalogue" [ref=e87] [cursor=pointer]:
+                - /url: /rate-catalogue
+            - listitem [ref=e91]:
+              - link "Cost Books" [ref=e92] [cursor=pointer]:
+                - /url: /cost-books
+      - button "U" [ref=e98]
+    - main [ref=e101]:
+      - generic [ref=e102]:
+        - generic [ref=e103]:
+          - generic [ref=e104]:
+            - button "Toggle Sidebar" [ref=e105]
+            - separator [ref=e107]
+            - navigation "breadcrumb" [ref=e108]:
+              - list [ref=e109]:
+                - listitem [ref=e110]:
+                  - generic [ref=e111]: Candela Systems
+                - listitem [ref=e112]
+                - listitem [ref=e115]:
+                  - link "Cost Books" [disabled] [ref=e116]
+          - textbox "Search projects…" [ref=e118]
+        - main [ref=e119]:
+          - generic [ref=e128]:
+            - generic [ref=e129]:
+              - generic [ref=e130]:
+                - heading "Cost Books" [level=1] [ref=e131]
+                - paragraph [ref=e132]: Named rate sets with material $/unit, labour hours per unit and package budgets. A book prices a project only after you select it for that project.
+              - generic [ref=e133]:
+                - button "Import Lumen starter book" [ref=e134]
+                - button "Export CSV" [ref=e135]
+            - button "Lumen historical starter book (v1) · 156" [ref=e137]
+            - alert [ref=e138]:
+              - generic [ref=e139]:
+                - text: Lumen historical starter book (v1)
+                - generic [ref=e140]: Historical starter data — requires review
+              - generic [ref=e141]: Code lumen-historical-v1 · 156 entries · source costbook.csv (Lumen starter book) · SHA-256 e1672633515b54d3… · imported 2026-12-17 by itest. These are historical inputs, not verified current prices. Package budgets are provisional, never vendor quotes.
+            - generic [ref=e142]:
+              - generic [ref=e143]:
+                - generic [ref=e144]: Use for a project
+                - generic [ref=e145]: Selecting is explicit and per project. Existing projects keep their current rates until you choose.
+              - generic [ref=e146]:
+                - group [ref=e147]:
+                  - generic [ref=e148]: Project
+                  - combobox [ref=e150]:
+                    - option "Choose a project…" [selected]
+                    - option "To be confirmed"
+                    - option "North Colonie Central School District, 2024 Capital Project – Phase 3"
+                    - option "ARDSLEY BOND 2024"
+                    - option "ARDSLEY BOND 2024"
+                    - option "ARDSLEY BOND 2024"
+                    - option "North Colonie Central School District, 2024 Capital Project – Phase 3"
+                    - option "North Colonie Central School District, 2024 Capital Project – Phase 3"
+                    - option "North Colonie Central School District, 2024 Capital Project – Phase 3"
+                    - option "To be confirmed"
+                    - option "North Colonie Central School District, 2024 Capital Project – Phase 3"
+                - group [ref=e151]:
+                  - generic [ref=e152]: Wage $/h (optional)
+                  - textbox "not set" [ref=e153]
+                - button "Use this book" [disabled]
+                - button "Stop using a book" [disabled]
+            - generic [ref=e154]:
+              - generic [ref=e155]:
+                - generic [ref=e156]: Entries
+                - generic [ref=e157]: Click a row to see its source, company versions and history.
+              - generic [ref=e158]:
+                - generic [ref=e159]:
+                  - textbox "Search key or description" [ref=e164]
+                  - combobox [ref=e166]:
+                    - option "All trades" [selected]
+                    - option "Electrical"
+                    - option "AV"
+                    - option "Theatrical Lighting"
+                    - option "Rigging"
+                  - combobox [ref=e168]:
+                    - option "All units" [selected]
+                    - option "EA"
+                    - option "LF"
+                    - option "LS"
+                - table [ref=e170]:
+                  - rowgroup [ref=e171]:
+                    - row [ref=e172]:
+                      - columnheader "Key" [ref=e173]
+                      - columnheader "Description" [ref=e174]
+                      - columnheader "Trade" [ref=e175]
+                      - columnheader "Unit" [ref=e176]
+                      - columnheader "Material" [ref=e177]
+                      - columnheader "Hours / unit" [ref=e178]
+                      - columnheader "Package" [ref=e179]
+                      - columnheader "Budget" [ref=e180]
+                  - rowgroup [ref=e181]:
+                    - row [ref=e182] [cursor=pointer]:
+                      - cell "demo_light_fixture" [ref=e183]
+                      - cell "Remove Existing Lighting Fixture" [ref=e184]
+                      - cell "Electrical" [ref=e185]
+                      - cell "EA" [ref=e186]
+                      - cell "$1" [ref=e187]
+                      - cell "0.45" [ref=e188]
+                      - cell "—" [ref=e189]
+                      - cell "—" [ref=e190]
+                    - row [ref=e191] [cursor=pointer]:
+                      - cell "demo_linear_fixture_lf" [ref=e192]
+                      - cell "Remove Existing Linear Lighting Fixture" [ref=e193]
+                      - cell "Electrical" [ref=e194]
+                      - cell "LF" [ref=e195]
+                      - cell "$0.1" [ref=e196]
+                      - cell "0.02" [ref=e197]
+                      - cell "—" [ref=e198]
+                      - cell "—" [ref=e199]
+                    - row [ref=e200] [cursor=pointer]:
+                      - cell "demo_wiring_device" [ref=e201]
+                      - cell "Remove Existing Wiring Device" [ref=e202]
+                      - cell "Electrical" [ref=e203]
+                      - cell "EA" [ref=e204]
+                      - cell "$1" [ref=e205]
+                      - cell "0.25" [ref=e206]
+                      - cell "—" [ref=e207]
+                      - cell "—" [ref=e208]
+                    - row [ref=e209] [cursor=pointer]:
+                      - cell "demo_lighting_control" [ref=e210]
+                      - cell "Remove Existing Lighting Control Device" [ref=e211]
+                      - cell "Electrical" [ref=e212]
+                      - cell "EA" [ref=e213]
+                      - cell "$1" [ref=e214]
+                      - cell "0.15" [ref=e215]
+                      - cell "—" [ref=e216]
+                      - cell "—" [ref=e217]
+                    - row [ref=e218] [cursor=pointer]:
+                      - cell "demo_fa_device" [ref=e219]
+                      - cell "Remove Existing Fire Alarm Device" [ref=e220]
+                      - cell "Electrical" [ref=e221]
+                      - cell "EA" [ref=e222]
+                      - cell "$1" [ref=e223]
+                      - cell "0.3" [ref=e224]
+                      - cell "—" [ref=e225]
+                      - cell "—" [ref=e226]
+                    - row [ref=e227] [cursor=pointer]:
+                      - cell "demo_comm_device" [ref=e228]
+                      - cell "Remove Existing Communication / Data Device" [ref=e229]
+                      - cell "Electrical" [ref=e230]
+                      - cell "EA" [ref=e231]
+                      - cell "$1" [ref=e232]
+                      - cell "0.25" [ref=e233]
+                      - cell "—" [ref=e234]
+                      - cell "—" [ref=e235]
+                    - row [ref=e236] [cursor=pointer]:
+                      - cell "demo_equipment_connection" [ref=e237]
+                      - cell "Remove Existing Equipment Connection" [ref=e238]
+                      - cell "Electrical" [ref=e239]
+                      - cell "EA" [ref=e240]
+                      - cell "$1" [ref=e241]
+                      - cell "0.75" [ref=e242]
+                      - cell "—" [ref=e243]
+                      - cell "—" [ref=e244]
+                    - row [ref=e245] [cursor=pointer]:
+                      - cell "demo_disconnect" [ref=e246]
+                      - cell "Remove Existing Disconnect Switch" [ref=e247]
+                      - cell "Electrical" [ref=e248]
+                      - cell "EA" [ref=e249]
+                      - cell "$5" [ref=e250]
+                      - cell "1" [ref=e251]
+                      - cell "—" [ref=e252]
+                      - cell "—" [ref=e253]
+                    - row [ref=e254] [cursor=pointer]:
+                      - cell "demo_panel" [ref=e255]
+                      - cell "Remove Existing Panelboard" [ref=e256]
+                      - cell "Electrical" [ref=e257]
+                      - cell "EA" [ref=e258]
+                      - cell "$20" [ref=e259]
+                      - cell "2" [ref=e260]
+                      - cell "—" [ref=e261]
+                      - cell "—" [ref=e262]
+                    - row [ref=e263] [cursor=pointer]:
+                      - cell "demo_transformer" [ref=e264]
+                      - cell "Remove Existing Transformer" [ref=e265]
+                      - cell "Electrical" [ref=e266]
+                      - cell "EA" [ref=e267]
+                      - cell "$20" [ref=e268]
+                      - cell "4" [ref=e269]
+                      - cell "—" [ref=e270]
+                      - cell "—" [ref=e271]
+                    - row [ref=e272] [cursor=pointer]:
+                      - cell "demo_junction_box" [ref=e273]
+                      - cell "Remove Existing Junction Box" [ref=e274]
+                      - cell "Electrical" [ref=e275]
+                      - cell "EA" [ref=e276]
+                      - cell "$1" [ref=e277]
+                      - cell "0.15" [ref=e278]
+                      - cell "—" [ref=e279]
+                      - cell "—" [ref=e280]
+                    - row [ref=e281] [cursor=pointer]:
+                      - cell "demo_raceway_lf" [ref=e282]
+                      - cell "Remove Existing Raceway / Circuit" [ref=e283]
+                      - cell "Electrical" [ref=e284]
+                      - cell "LF" [ref=e285]
+                      - cell "$0.1" [ref=e286]
+                      - cell "0.02" [ref=e287]
+                      - cell "—" [ref=e288]
+                      - cell "—" [ref=e289]
+                    - row [ref=e290] [cursor=pointer]:
+                      - cell "demo_av_device" [ref=e291]
+                      - cell "Remove Existing AV Device" [ref=e292]
+                      - cell "Electrical" [ref=e293]
+                      - cell "EA" [ref=e294]
+                      - cell "$1" [ref=e295]
+                      - cell "0.3" [ref=e296]
+                      - cell "—" [ref=e297]
+                      - cell "—" [ref=e298]
+                    - row [ref=e299] [cursor=pointer]:
+                      - cell "demo_security_device" [ref=e300]
+                      - cell "Remove Existing Security / Access Device" [ref=e301]
+                      - cell "Electrical" [ref=e302]
+                      - cell "EA" [ref=e303]
+                      - cell "$1" [ref=e304]
+                      - cell "0.3" [ref=e305]
+                      - cell "—" [ref=e306]
+                      - cell "—" [ref=e307]
+                    - row [ref=e308] [cursor=pointer]:
+                      - cell "remove_reinstall_fixture" [ref=e309]
+                      - cell "Remove & Reinstall Existing Lighting Fixture" [ref=e310]
+                      - cell "Electrical" [ref=e311]
+                      - cell "EA" [ref=e312]
+                      - cell "$5" [ref=e313]
+                      - cell "1" [ref=e314]
+                      - cell "—" [ref=e315]
+                      - cell "—" [ref=e316]
+                    - row [ref=e317] [cursor=pointer]:
+                      - cell "remove_reinstall_device" [ref=e318]
+                      - cell "Remove & Reinstall Existing Device" [ref=e319]
+                      - cell "Electrical" [ref=e320]
+                      - cell "EA" [ref=e321]
+                      - cell "$5" [ref=e322]
+                      - cell "0.8" [ref=e323]
+                      - cell "—" [ref=e324]
+                      - cell "—" [ref=e325]
+                    - row [ref=e326] [cursor=pointer]:
+                      - cell "relocate_device" [ref=e327]
+                      - cell "Relocate Existing Device" [ref=e328]
+                      - cell "Electrical" [ref=e329]
+                      - cell "EA" [ref=e330]
+                      - cell "$20" [ref=e331]
+                      - cell "1.2" [ref=e332]
+                      - cell "—" [ref=e333]
+                      - cell "—" [ref=e334]
+                    - row [ref=e335] [cursor=pointer]:
+                      - cell "demo_misc" [ref=e336]
+                      - cell "Miscellaneous Demolition" [ref=e337]
+                      - cell "Electrical" [ref=e338]
+                      - cell "LS" [ref=e339]
+                      - cell "$150" [ref=e340]
+                      - cell "1" [ref=e341]
+                      - cell "—" [ref=e342]
+                      - cell "—" [ref=e343]
+                    - row [ref=e344] [cursor=pointer]:
+                      - cell "temp_power" [ref=e345]
+                      - cell "Temporary lighting and power (install and remove)" [ref=e346]
+                      - cell "Electrical" [ref=e347]
+                      - cell "LS" [ref=e348]
+                      - cell "$50" [ref=e349]
+                      - cell "1" [ref=e350]
+                      - cell "—" [ref=e351]
+                      - cell "—" [ref=e352]
+                    - row [ref=e353] [cursor=pointer]:
+                      - cell "testing" [ref=e354]
+                      - cell "Testing" [ref=e355]
+                      - cell "Electrical" [ref=e356]
+                      - cell "LS" [ref=e357]
+                      - cell "$10" [ref=e358]
+                      - cell "1" [ref=e359]
+                      - cell "—" [ref=e360]
+                      - cell "—" [ref=e361]
+                    - row [ref=e362] [cursor=pointer]:
+                      - cell "grounding" [ref=e363]
+                      - cell "Grounding and bonding for electrical systems" [ref=e364]
+                      - cell "Electrical" [ref=e365]
+                      - cell "LS" [ref=e366]
+                      - cell "$140" [ref=e367]
+                      - cell "1" [ref=e368]
+                      - cell "—" [ref=e369]
+                      - cell "—" [ref=e370]
+                    - row [ref=e371] [cursor=pointer]:
+                      - cell "hangers" [ref=e372]
+                      - cell "Hangers and supports for electrical systems" [ref=e373]
+                      - cell "Electrical" [ref=e374]
+                      - cell "LS" [ref=e375]
+                      - cell "$30" [ref=e376]
+                      - cell "1" [ref=e377]
+                      - cell "—" [ref=e378]
+                      - cell "—" [ref=e379]
+                    - row [ref=e380] [cursor=pointer]:
+                      - cell "firestopping" [ref=e381]
+                      - cell "Firestopping" [ref=e382]
+                      - cell "Electrical" [ref=e383]
+                      - cell "LS" [ref=e384]
+                      - cell "$60" [ref=e385]
+                      - cell "1" [ref=e386]
+                      - cell "—" [ref=e387]
+                      - cell "—" [ref=e388]
+                    - row [ref=e389] [cursor=pointer]:
+                      - cell "wire_cu@14" [ref=e390]
+                      - cell "#14 AWG" [ref=e391]
+                      - cell "Electrical" [ref=e392]
+                      - cell "LF" [ref=e393]
+                      - cell "$0.18" [ref=e394]
+                      - cell "0.008" [ref=e395]
+                      - cell "—" [ref=e396]
+                      - cell "—" [ref=e397]
+                    - row [ref=e398] [cursor=pointer]:
+                      - cell "wire_cu@12" [ref=e399]
+                      - cell "#12 AWG" [ref=e400]
+                      - cell "Electrical" [ref=e401]
+                      - cell "LF" [ref=e402]
+                      - cell "$0.3" [ref=e403]
+                      - cell "0.009" [ref=e404]
+                      - cell "—" [ref=e405]
+                      - cell "—" [ref=e406]
+                    - row [ref=e407] [cursor=pointer]:
+                      - cell "wire_cu@10" [ref=e408]
+                      - cell "#10 AWG" [ref=e409]
+                      - cell "Electrical" [ref=e410]
+                      - cell "LF" [ref=e411]
+                      - cell "$0.45" [ref=e412]
+                      - cell "0.01" [ref=e413]
+                      - cell "—" [ref=e414]
+                      - cell "—" [ref=e415]
+                    - row [ref=e416] [cursor=pointer]:
+                      - cell "wire_cu@8" [ref=e417]
+                      - cell "#8 AWG" [ref=e418]
+                      - cell "Electrical" [ref=e419]
+                      - cell "LF" [ref=e420]
+                      - cell "$0.83" [ref=e421]
+                      - cell "0.011" [ref=e422]
+                      - cell "—" [ref=e423]
+                      - cell "—" [ref=e424]
+                    - row [ref=e425] [cursor=pointer]:
+                      - cell "wire_cu@6" [ref=e426]
+                      - cell "#6 AWG" [ref=e427]
+                      - cell "Electrical" [ref=e428]
+                      - cell "LF" [ref=e429]
+                      - cell "$1.27" [ref=e430]
+                      - cell "0.013" [ref=e431]
+                      - cell "—" [ref=e432]
+                      - cell "—" [ref=e433]
+                    - row [ref=e434] [cursor=pointer]:
+                      - cell "wire_cu@4" [ref=e435]
+                      - cell "#4 AWG" [ref=e436]
+                      - cell "Electrical" [ref=e437]
+                      - cell "LF" [ref=e438]
+                      - cell "$2.01" [ref=e439]
+                      - cell "0.017" [ref=e440]
+                      - cell "—" [ref=e441]
+                      - cell "—" [ref=e442]
+                    - row [ref=e443] [cursor=pointer]:
+                      - cell "wire_cu@3" [ref=e444]
+                      - cell "#3 AWG" [ref=e445]
+                      - cell "Electrical" [ref=e446]
+                      - cell "LF" [ref=e447]
+                      - cell "$2.51" [ref=e448]
+                      - cell "0.019" [ref=e449]
+                      - cell "—" [ref=e450]
+                      - cell "—" [ref=e451]
+                    - row [ref=e452] [cursor=pointer]:
+                      - cell "wire_cu@2" [ref=e453]
+                      - cell "#2 AWG" [ref=e454]
+                      - cell "Electrical" [ref=e455]
+                      - cell "LF" [ref=e456]
+                      - cell "$3.13" [ref=e457]
+                      - cell "0.022" [ref=e458]
+                      - cell "—" [ref=e459]
+                      - cell "—" [ref=e460]
+                    - row [ref=e461] [cursor=pointer]:
+                      - cell "wire_cu@1" [ref=e462]
+                      - cell "#1 AWG" [ref=e463]
+                      - cell "Electrical" [ref=e464]
+                      - cell "LF" [ref=e465]
+                      - cell "$4.1" [ref=e466]
+                      - cell "0.026" [ref=e467]
+                      - cell "—" [ref=e468]
+                      - cell "—" [ref=e469]
+                    - row [ref=e470] [cursor=pointer]:
+                      - cell "wire_cu@1/0" [ref=e471]
+                      - cell "#1/0 AWG" [ref=e472]
+                      - cell "Electrical" [ref=e473]
+                      - cell "LF" [ref=e474]
+                      - cell "$4.8" [ref=e475]
+                      - cell "0.03" [ref=e476]
+                      - cell "—" [ref=e477]
+                      - cell "—" [ref=e478]
+                    - row [ref=e479] [cursor=pointer]:
+                      - cell "wire_cu@2/0" [ref=e480]
+                      - cell "#2/0 AWG" [ref=e481]
+                      - cell "Electrical" [ref=e482]
+                      - cell "LF" [ref=e483]
+                      - cell "$5.37" [ref=e484]
+                      - cell "0.033" [ref=e485]
+                      - cell "—" [ref=e486]
+                      - cell "—" [ref=e487]
+                    - row [ref=e488] [cursor=pointer]:
+                      - cell "wire_cu@3/0" [ref=e489]
+                      - cell "#3/0 AWG" [ref=e490]
+                      - cell "Electrical" [ref=e491]
+                      - cell "LF" [ref=e492]
+                      - cell "$7.01" [ref=e493]
+                      - cell "0.035" [ref=e494]
+                      - cell "—" [ref=e495]
+                      - cell "—" [ref=e496]
+                    - row [ref=e497] [cursor=pointer]:
+                      - cell "wire_cu@4/0" [ref=e498]
+                      - cell "#4/0 AWG" [ref=e499]
+                      - cell "Electrical" [ref=e500]
+                      - cell "LF" [ref=e501]
+                      - cell "$8.11" [ref=e502]
+                      - cell "0.037" [ref=e503]
+                      - cell "—" [ref=e504]
+                      - cell "—" [ref=e505]
+                    - row [ref=e506] [cursor=pointer]:
+                      - cell "wire_cu@250" [ref=e507]
+                      - cell "#250 kcmil" [ref=e508]
+                      - cell "Electrical" [ref=e509]
+                      - cell "LF" [ref=e510]
+                      - cell "$9.66" [ref=e511]
+                      - cell "0.038" [ref=e512]
+                      - cell "—" [ref=e513]
+                      - cell "—" [ref=e514]
+                    - row [ref=e515] [cursor=pointer]:
+                      - cell "wire_cu@300" [ref=e516]
+                      - cell "#300 kcmil" [ref=e517]
+                      - cell "Electrical" [ref=e518]
+                      - cell "LF" [ref=e519]
+                      - cell "$11.4" [ref=e520]
+                      - cell "0.04" [ref=e521]
+                      - cell "—" [ref=e522]
+                      - cell "—" [ref=e523]
+                    - row [ref=e524] [cursor=pointer]:
+                      - cell "wire_cu@350" [ref=e525]
+                      - cell "#350 kcmil" [ref=e526]
+                      - cell "Electrical" [ref=e527]
+                      - cell "LF" [ref=e528]
+                      - cell "$13.21" [ref=e529]
+                      - cell "0.042" [ref=e530]
+                      - cell "—" [ref=e531]
+                      - cell "—" [ref=e532]
+                    - row [ref=e533] [cursor=pointer]:
+                      - cell "wire_cu@400" [ref=e534]
+                      - cell "#400 kcmil" [ref=e535]
+                      - cell "Electrical" [ref=e536]
+                      - cell "LF" [ref=e537]
+                      - cell "$15" [ref=e538]
+                      - cell "0.045" [ref=e539]
+                      - cell "—" [ref=e540]
+                      - cell "—" [ref=e541]
+                    - row [ref=e542] [cursor=pointer]:
+                      - cell "wire_cu@500" [ref=e543]
+                      - cell "#500 kcmil" [ref=e544]
+                      - cell "Electrical" [ref=e545]
+                      - cell "LF" [ref=e546]
+                      - cell "$18.5" [ref=e547]
+                      - cell "0.048" [ref=e548]
+                      - cell "—" [ref=e549]
+                      - cell "—" [ref=e550]
+                    - row [ref=e551] [cursor=pointer]:
+                      - cell "wire_cu@600" [ref=e552]
+                      - cell "#600 kcmil" [ref=e553]
+                      - cell "Electrical" [ref=e554]
+                      - cell "LF" [ref=e555]
+                      - cell "$25.43" [ref=e556]
+                      - cell "0.052" [ref=e557]
+                      - cell "—" [ref=e558]
+                      - cell "—" [ref=e559]
+                    - row [ref=e560] [cursor=pointer]:
+                      - cell "wire_cu@750" [ref=e561]
+                      - cell "#750 kcmil" [ref=e562]
+                      - cell "Electrical" [ref=e563]
+                      - cell "LF" [ref=e564]
+                      - cell "$30" [ref=e565]
+                      - cell "0.06" [ref=e566]
+                      - cell "—" [ref=e567]
+                      - cell "—" [ref=e568]
+                    - row [ref=e569] [cursor=pointer]:
+                      - cell "conduit_emt@0.5" [ref=e570]
+                      - cell "1/2\"C" [ref=e571]
+                      - cell "Electrical" [ref=e572]
+                      - cell "LF" [ref=e573]
+                      - cell "$0.75" [ref=e574]
+                      - cell "0.04" [ref=e575]
+                      - cell "—" [ref=e576]
+                      - cell "—" [ref=e577]
+                    - row [ref=e578] [cursor=pointer]:
+                      - cell "conduit_emt@0.75" [ref=e579]
+                      - cell "3/4\"C" [ref=e580]
+                      - cell "Electrical" [ref=e581]
+                      - cell "LF" [ref=e582]
+                      - cell "$1.13" [ref=e583]
+                      - cell "0.05" [ref=e584]
+                      - cell "—" [ref=e585]
+                      - cell "—" [ref=e586]
+                    - row [ref=e587] [cursor=pointer]:
+                      - cell "conduit_emt@1" [ref=e588]
+                      - cell "1\"C" [ref=e589]
+                      - cell "Electrical" [ref=e590]
+                      - cell "LF" [ref=e591]
+                      - cell "$2.11" [ref=e592]
+                      - cell "0.065" [ref=e593]
+                      - cell "—" [ref=e594]
+                      - cell "—" [ref=e595]
+                    - row [ref=e596] [cursor=pointer]:
+                      - cell "conduit_emt@1.25" [ref=e597]
+                      - cell "1 1/4\"C" [ref=e598]
+                      - cell "Electrical" [ref=e599]
+                      - cell "LF" [ref=e600]
+                      - cell "$3.37" [ref=e601]
+                      - cell "0.08" [ref=e602]
+                      - cell "—" [ref=e603]
+                      - cell "—" [ref=e604]
+                    - row [ref=e605] [cursor=pointer]:
+                      - cell "conduit_emt@1.5" [ref=e606]
+                      - cell "1 1/2\"C" [ref=e607]
+                      - cell "Electrical" [ref=e608]
+                      - cell "LF" [ref=e609]
+                      - cell "$4.15" [ref=e610]
+                      - cell "0.12" [ref=e611]
+                      - cell "—" [ref=e612]
+                      - cell "—" [ref=e613]
+                    - row [ref=e614] [cursor=pointer]:
+                      - cell "conduit_emt@2" [ref=e615]
+                      - cell "2\"C" [ref=e616]
+                      - cell "Electrical" [ref=e617]
+                      - cell "LF" [ref=e618]
+                      - cell "$4.83" [ref=e619]
+                      - cell "0.15" [ref=e620]
+                      - cell "—" [ref=e621]
+                      - cell "—" [ref=e622]
+                    - row [ref=e623] [cursor=pointer]:
+                      - cell "conduit_emt@2.5" [ref=e624]
+                      - cell "2 1/2\"C" [ref=e625]
+                      - cell "Electrical" [ref=e626]
+                      - cell "LF" [ref=e627]
+                      - cell "$7.35" [ref=e628]
+                      - cell "0.17" [ref=e629]
+                      - cell "—" [ref=e630]
+                      - cell "—" [ref=e631]
+                    - row [ref=e632] [cursor=pointer]:
+                      - cell "conduit_emt@3" [ref=e633]
+                      - cell "3\"C" [ref=e634]
+                      - cell "Electrical" [ref=e635]
+                      - cell "LF" [ref=e636]
+                      - cell "$9.5" [ref=e637]
+                      - cell "0.2" [ref=e638]
+                      - cell "—" [ref=e639]
+                      - cell "—" [ref=e640]
+                    - row [ref=e641] [cursor=pointer]:
+                      - cell "conduit_emt@3.5" [ref=e642]
+                      - cell "3 1/2\"C" [ref=e643]
+                      - cell "Electrical" [ref=e644]
+                      - cell "LF" [ref=e645]
+                      - cell "$11" [ref=e646]
+                      - cell "0.22" [ref=e647]
+                      - cell "—" [ref=e648]
+                      - cell "—" [ref=e649]
+                    - row [ref=e650] [cursor=pointer]:
+                      - cell "conduit_emt@4" [ref=e651]
+                      - cell "4\"C" [ref=e652]
+                      - cell "Electrical" [ref=e653]
+                      - cell "LF" [ref=e654]
+                      - cell "$12.68" [ref=e655]
+                      - cell "0.23" [ref=e656]
+                      - cell "—" [ref=e657]
+                      - cell "—" [ref=e658]
+                    - row [ref=e659] [cursor=pointer]:
+                      - cell "conduit_pvc@0.75" [ref=e660]
+                      - cell "3/4\" SCH 40 PVC" [ref=e661]
+                      - cell "Electrical" [ref=e662]
+                      - cell "LF" [ref=e663]
+                      - cell "$0.47" [ref=e664]
+                      - cell "0.03" [ref=e665]
+                      - cell "—" [ref=e666]
+                      - cell "—" [ref=e667]
+                    - row [ref=e668] [cursor=pointer]:
+                      - cell "conduit_pvc@1" [ref=e669]
+                      - cell "1\" SCH 40 PVC" [ref=e670]
+                      - cell "Electrical" [ref=e671]
+                      - cell "LF" [ref=e672]
+                      - cell "$0.65" [ref=e673]
+                      - cell "0.035" [ref=e674]
+                      - cell "—" [ref=e675]
+                      - cell "—" [ref=e676]
+                    - row [ref=e677] [cursor=pointer]:
+                      - cell "conduit_pvc@1.25" [ref=e678]
+                      - cell "1 1/4\" SCH 40 PVC" [ref=e679]
+                      - cell "Electrical" [ref=e680]
+                      - cell "LF" [ref=e681]
+                      - cell "$0.96" [ref=e682]
+                      - cell "0.045" [ref=e683]
+                      - cell "—" [ref=e684]
+                      - cell "—" [ref=e685]
+                    - row [ref=e686] [cursor=pointer]:
+                      - cell "conduit_pvc@1.5" [ref=e687]
+                      - cell "1 1/2\" SCH 40 PVC" [ref=e688]
+                      - cell "Electrical" [ref=e689]
+                      - cell "LF" [ref=e690]
+                      - cell "$1.09" [ref=e691]
+                      - cell "0.047" [ref=e692]
+                      - cell "—" [ref=e693]
+                      - cell "—" [ref=e694]
+                    - row [ref=e695] [cursor=pointer]:
+                      - cell "conduit_pvc@2" [ref=e696]
+                      - cell "2\" SCH 40 PVC" [ref=e697]
+                      - cell "Electrical" [ref=e698]
+                      - cell "LF" [ref=e699]
+                      - cell "$1.45" [ref=e700]
+                      - cell "0.06" [ref=e701]
+                      - cell "—" [ref=e702]
+                      - cell "—" [ref=e703]
+                    - row [ref=e704] [cursor=pointer]:
+                      - cell "conduit_pvc@3" [ref=e705]
+                      - cell "3\" SCH 40 PVC" [ref=e706]
+                      - cell "Electrical" [ref=e707]
+                      - cell "LF" [ref=e708]
+                      - cell "$2.8" [ref=e709]
+                      - cell "0.08" [ref=e710]
+                      - cell "—" [ref=e711]
+                      - cell "—" [ref=e712]
+                    - row [ref=e713] [cursor=pointer]:
+                      - cell "conduit_pvc@4" [ref=e714]
+                      - cell "4\" SCH 40 PVC" [ref=e715]
+                      - cell "Electrical" [ref=e716]
+                      - cell "LF" [ref=e717]
+                      - cell "$4.2" [ref=e718]
+                      - cell "0.1" [ref=e719]
+                      - cell "—" [ref=e720]
+                      - cell "—" [ref=e721]
+                    - row [ref=e722] [cursor=pointer]:
+                      - cell "control_cable" [ref=e723]
+                      - cell "Low voltage / 0-10V control cable" [ref=e724]
+                      - cell "Electrical" [ref=e725]
+                      - cell "LF" [ref=e726]
+                      - cell "$0.5" [ref=e727]
+                      - cell "0.012" [ref=e728]
+                      - cell "—" [ref=e729]
+                      - cell "—" [ref=e730]
+                    - row [ref=e731] [cursor=pointer]:
+                      - cell "fa_cable_conduit" [ref=e732]
+                      - cell "Fire alarm cable and conduit" [ref=e733]
+                      - cell "Electrical" [ref=e734]
+                      - cell "LF" [ref=e735]
+                      - cell "$1.6" [ref=e736]
+                      - cell "0.06" [ref=e737]
+                      - cell "—" [ref=e738]
+                      - cell "—" [ref=e739]
+                    - row [ref=e740] [cursor=pointer]:
+                      - cell "cat6_cable" [ref=e741]
+                      - cell "CAT6 Cable" [ref=e742]
+                      - cell "Electrical" [ref=e743]
+                      - cell "LF" [ref=e744]
+                      - cell "$0.4" [ref=e745]
+                      - cell "0.012" [ref=e746]
+                      - cell "—" [ref=e747]
+                      - cell "—" [ref=e748]
+                    - row [ref=e749] [cursor=pointer]:
+                      - cell "security_cable" [ref=e750]
+                      - cell "Access control / security cable" [ref=e751]
+                      - cell "Electrical" [ref=e752]
+                      - cell "LF" [ref=e753]
+                      - cell "$0.4" [ref=e754]
+                      - cell "0.012" [ref=e755]
+                      - cell "—" [ref=e756]
+                      - cell "—" [ref=e757]
+                    - row [ref=e758] [cursor=pointer]:
+                      - cell "av_cable" [ref=e759]
+                      - cell "AV / speaker / control cable" [ref=e760]
+                      - cell "AV" [ref=e761]
+                      - cell "LF" [ref=e762]
+                      - cell "$0.65" [ref=e763]
+                      - cell "0.015" [ref=e764]
+                      - cell "—" [ref=e765]
+                      - cell "—" [ref=e766]
+                    - row [ref=e767] [cursor=pointer]:
+                      - cell "dmx_cable" [ref=e768]
+                      - cell "DMX / network lighting cable" [ref=e769]
+                      - cell "Theatrical Lighting" [ref=e770]
+                      - cell "LF" [ref=e771]
+                      - cell "$1.85" [ref=e772]
+                      - cell "0.02" [ref=e773]
+                      - cell "—" [ref=e774]
+                      - cell "—" [ref=e775]
+                    - row [ref=e776] [cursor=pointer]:
+                      - cell "junction_box" [ref=e777]
+                      - cell "Junction Box" [ref=e778]
+                      - cell "Electrical" [ref=e779]
+                      - cell "EA" [ref=e780]
+                      - cell "$20" [ref=e781]
+                      - cell "0.4" [ref=e782]
+                      - cell "—" [ref=e783]
+                      - cell "—" [ref=e784]
+                    - row [ref=e785] [cursor=pointer]:
+                      - cell "pull_box" [ref=e786]
+                      - cell "Pull Box / Splice Box" [ref=e787]
+                      - cell "Electrical" [ref=e788]
+                      - cell "EA" [ref=e789]
+                      - cell "$150" [ref=e790]
+                      - cell "2" [ref=e791]
+                      - cell "—" [ref=e792]
+                      - cell "—" [ref=e793]
+                    - row [ref=e794] [cursor=pointer]:
+                      - cell "wireway_lf" [ref=e795]
+                      - cell "Wireway" [ref=e796]
+                      - cell "Electrical" [ref=e797]
+                      - cell "LF" [ref=e798]
+                      - cell "$15" [ref=e799]
+                      - cell "0.12" [ref=e800]
+                      - cell "—" [ref=e801]
+                      - cell "—" [ref=e802]
+                    - row [ref=e803] [cursor=pointer]:
+                      - cell "receptacle_duplex" [ref=e804]
+                      - cell "Duplex Receptacle" [ref=e805]
+                      - cell "Electrical" [ref=e806]
+                      - cell "EA" [ref=e807]
+                      - cell "$24" [ref=e808]
+                      - cell "0.4" [ref=e809]
+                      - cell "—" [ref=e810]
+                      - cell "—" [ref=e811]
+                    - row [ref=e812] [cursor=pointer]:
+                      - cell "receptacle_gfci" [ref=e813]
+                      - cell "GFCI Duplex Receptacle" [ref=e814]
+                      - cell "Electrical" [ref=e815]
+                      - cell "EA" [ref=e816]
+                      - cell "$34" [ref=e817]
+                      - cell "0.45" [ref=e818]
+                      - cell "—" [ref=e819]
+                      - cell "—" [ref=e820]
+                    - row [ref=e821] [cursor=pointer]:
+                      - cell "receptacle_wp_gfci" [ref=e822]
+                      - cell "WP GFCI Duplex Receptacle" [ref=e823]
+                      - cell "Electrical" [ref=e824]
+                      - cell "EA" [ref=e825]
+                      - cell "$40" [ref=e826]
+                      - cell "0.5" [ref=e827]
+                      - cell "—" [ref=e828]
+                      - cell "—" [ref=e829]
+                    - row [ref=e830] [cursor=pointer]:
+                      - cell "receptacle_quad" [ref=e831]
+                      - cell "Quad Receptacle" [ref=e832]
+                      - cell "Electrical" [ref=e833]
+                      - cell "EA" [ref=e834]
+                      - cell "$34" [ref=e835]
+                      - cell "0.45" [ref=e836]
+                      - cell "—" [ref=e837]
+                      - cell "—" [ref=e838]
+                    - row [ref=e839] [cursor=pointer]:
+                      - cell "receptacle_simplex" [ref=e840]
+                      - cell "Simplex Receptacle" [ref=e841]
+                      - cell "Electrical" [ref=e842]
+                      - cell "EA" [ref=e843]
+                      - cell "$30" [ref=e844]
+                      - cell "0.45" [ref=e845]
+                      - cell "—" [ref=e846]
+                      - cell "—" [ref=e847]
+                    - row [ref=e848] [cursor=pointer]:
+                      - cell "receptacle_special" [ref=e849]
+                      - cell "Special Purpose Receptacle (NEMA locking / 30-50A)" [ref=e850]
+                      - cell "Electrical" [ref=e851]
+                      - cell "EA" [ref=e852]
+                      - cell "$45" [ref=e853]
+                      - cell "0.6" [ref=e854]
+                      - cell "—" [ref=e855]
+                      - cell "—" [ref=e856]
+                    - row [ref=e857] [cursor=pointer]:
+                      - cell "receptacle_usb" [ref=e858]
+                      - cell "USB Duplex Receptacle" [ref=e859]
+                      - cell "Electrical" [ref=e860]
+                      - cell "EA" [ref=e861]
+                      - cell "$45" [ref=e862]
+                      - cell "0.45" [ref=e863]
+                      - cell "—" [ref=e864]
+                      - cell "—" [ref=e865]
+                    - row [ref=e866] [cursor=pointer]:
+                      - cell "floor_box" [ref=e867]
+                      - cell "Floor Box / Poke-Through" [ref=e868]
+                      - cell "Electrical" [ref=e869]
+                      - cell "EA" [ref=e870]
+                      - cell "$300" [ref=e871]
+                      - cell "2.5" [ref=e872]
+                      - cell "—" [ref=e873]
+                      - cell "—" [ref=e874]
+                    - row [ref=e875] [cursor=pointer]:
+                      - cell "switch_single_pole" [ref=e876]
+                      - cell "Single Pole Switch" [ref=e877]
+                      - cell "Electrical" [ref=e878]
+                      - cell "EA" [ref=e879]
+                      - cell "$24" [ref=e880]
+                      - cell "0.4" [ref=e881]
+                      - cell "—" [ref=e882]
+                      - cell "—" [ref=e883]
+                    - row [ref=e884] [cursor=pointer]:
+                      - cell "switch_3way" [ref=e885]
+                      - cell "Three Way Switch" [ref=e886]
+                      - cell "Electrical" [ref=e887]
+                      - cell "EA" [ref=e888]
+                      - cell "$55" [ref=e889]
+                      - cell "0.45" [ref=e890]
+                      - cell "—" [ref=e891]
+                      - cell "—" [ref=e892]
+                    - row [ref=e893] [cursor=pointer]:
+                      - cell "switch_4way" [ref=e894]
+                      - cell "Four Way Switch" [ref=e895]
+                      - cell "Electrical" [ref=e896]
+                      - cell "EA" [ref=e897]
+                      - cell "$65" [ref=e898]
+                      - cell "0.5" [ref=e899]
+                      - cell "—" [ref=e900]
+                      - cell "—" [ref=e901]
+                    - row [ref=e902] [cursor=pointer]:
+                      - cell "switch_dimmer" [ref=e903]
+                      - cell "Dimmer Switch" [ref=e904]
+                      - cell "Electrical" [ref=e905]
+                      - cell "EA" [ref=e906]
+                      - cell "$80" [ref=e907]
+                      - cell "0.6" [ref=e908]
+                      - cell "—" [ref=e909]
+                      - cell "—" [ref=e910]
+                    - row [ref=e911] [cursor=pointer]:
+                      - cell "switch_keyed" [ref=e912]
+                      - cell "Key / Pilot / WP Switch" [ref=e913]
+                      - cell "Electrical" [ref=e914]
+                      - cell "EA" [ref=e915]
+                      - cell "$45" [ref=e916]
+                      - cell "0.45" [ref=e917]
+                      - cell "—" [ref=e918]
+                      - cell "—" [ref=e919]
+                    - row [ref=e920] [cursor=pointer]:
+                      - cell "occupancy_sensor_ceiling" [ref=e921]
+                      - cell "Ceiling Mounted Occupancy / Vacancy Sensor" [ref=e922]
+                      - cell "Electrical" [ref=e923]
+                      - cell "EA" [ref=e924]
+                      - cell "$200" [ref=e925]
+                      - cell "0.8" [ref=e926]
+                      - cell "—" [ref=e927]
+                      - cell "—" [ref=e928]
+                    - row [ref=e929] [cursor=pointer]:
+                      - cell "occupancy_sensor_wall" [ref=e930]
+                      - cell "Wall Mounted Occupancy Sensor Switch" [ref=e931]
+                      - cell "Electrical" [ref=e932]
+                      - cell "EA" [ref=e933]
+                      - cell "$150" [ref=e934]
+                      - cell "0.8" [ref=e935]
+                      - cell "—" [ref=e936]
+                      - cell "—" [ref=e937]
+                    - row [ref=e938] [cursor=pointer]:
+                      - cell "daylight_sensor" [ref=e939]
+                      - cell "Daylight / Photo Sensor" [ref=e940]
+                      - cell "Electrical" [ref=e941]
+                      - cell "EA" [ref=e942]
+                      - cell "$150" [ref=e943]
+                      - cell "0.8" [ref=e944]
+                      - cell "—" [ref=e945]
+                      - cell "—" [ref=e946]
+                    - row [ref=e947] [cursor=pointer]:
+                      - cell "lighting_control_station" [ref=e948]
+                      - cell "Lighting Control Station / Keypad" [ref=e949]
+                      - cell "Electrical" [ref=e950]
+                      - cell "EA" [ref=e951]
+                      - cell "$120" [ref=e952]
+                      - cell "0.8" [ref=e953]
+                      - cell "—" [ref=e954]
+                      - cell "—" [ref=e955]
+                    - row [ref=e956] [cursor=pointer]:
+                      - cell "lighting_relay_panel" [ref=e957]
+                      - cell "Lighting Relay / Control Panel" [ref=e958]
+                      - cell "Electrical" [ref=e959]
+                      - cell "EA" [ref=e960]
+                      - cell "$1,000" [ref=e961]
+                      - cell "24" [ref=e962]
+                      - cell "—" [ref=e963]
+                      - cell "—" [ref=e964]
+                    - row [ref=e965] [cursor=pointer]:
+                      - cell "lighting_contactor" [ref=e966]
+                      - cell "Lighting Contactor" [ref=e967]
+                      - cell "Electrical" [ref=e968]
+                      - cell "EA" [ref=e969]
+                      - cell "$850" [ref=e970]
+                      - cell "4" [ref=e971]
+                      - cell "—" [ref=e972]
+                      - cell "—" [ref=e973]
+                    - row [ref=e974] [cursor=pointer]:
+                      - cell "photocell" [ref=e975]
+                      - cell "Photocell" [ref=e976]
+                      - cell "Electrical" [ref=e977]
+                      - cell "EA" [ref=e978]
+                      - cell "$100" [ref=e979]
+                      - cell "1" [ref=e980]
+                      - cell "—" [ref=e981]
+                      - cell "—" [ref=e982]
+                    - row [ref=e983] [cursor=pointer]:
+                      - cell "light_fixture" [ref=e984]
+                      - cell "Lighting fixture (install; fixture by lighting package)" [ref=e985]
+                      - cell "Electrical" [ref=e986]
+                      - cell "EA" [ref=e987]
+                      - cell "$15" [ref=e988]
+                      - cell "1.2" [ref=e989]
+                      - cell "lighting" [ref=e990]
+                      - cell "—" [ref=e991]
+                    - row [ref=e992] [cursor=pointer]:
+                      - cell "light_fixture_heavy" [ref=e993]
+                      - cell "Lighting fixture - suspended / high bay / large (install)" [ref=e994]
+                      - cell "Electrical" [ref=e995]
+                      - cell "EA" [ref=e996]
+                      - cell "$20" [ref=e997]
+                      - cell "1.6" [ref=e998]
+                      - cell "lighting" [ref=e999]
+                      - cell "—" [ref=e1000]
+                    - row [ref=e1001] [cursor=pointer]:
+                      - cell "light_fixture_linear_lf" [ref=e1002]
+                      - cell "Linear lighting fixture per LF (install)" [ref=e1003]
+                      - cell "Electrical" [ref=e1004]
+                      - cell "LF" [ref=e1005]
+                      - cell "$2" [ref=e1006]
+                      - cell "0.2" [ref=e1007]
+                      - cell "lighting" [ref=e1008]
+                      - cell "—" [ref=e1009]
+                    - row [ref=e1010] [cursor=pointer]:
+                      - cell "exit_sign" [ref=e1011]
+                      - cell "Exit sign (install)" [ref=e1012]
+                      - cell "Electrical" [ref=e1013]
+                      - cell "EA" [ref=e1014]
+                      - cell "$15" [ref=e1015]
+                      - cell "1.2" [ref=e1016]
+                      - cell "lighting" [ref=e1017]
+                      - cell "—" [ref=e1018]
+                    - row [ref=e1019] [cursor=pointer]:
+                      - cell "emergency_light" [ref=e1020]
+                      - cell "Emergency lighting unit (install)" [ref=e1021]
+                      - cell "Electrical" [ref=e1022]
+                      - cell "EA" [ref=e1023]
+                      - cell "$15" [ref=e1024]
+                      - cell "1.2" [ref=e1025]
+                      - cell "lighting" [ref=e1026]
+                      - cell "—" [ref=e1027]
+                    - row [ref=e1028] [cursor=pointer]:
+                      - cell "site_light_pole" [ref=e1029]
+                      - cell "Site / pole lighting fixture with base (install)" [ref=e1030]
+                      - cell "Electrical" [ref=e1031]
+                      - cell "EA" [ref=e1032]
+                      - cell "$550" [ref=e1033]
+                      - cell "14" [ref=e1034]
+                      - cell "lighting" [ref=e1035]
+                      - cell "—" [ref=e1036]
+                    - row [ref=e1037] [cursor=pointer]:
+                      - cell "lighting_inverter" [ref=e1038]
+                      - cell "Emergency lighting inverter (install)" [ref=e1039]
+                      - cell "Electrical" [ref=e1040]
+                      - cell "EA" [ref=e1041]
+                      - cell "$50" [ref=e1042]
+                      - cell "8" [ref=e1043]
+                      - cell "lighting" [ref=e1044]
+                      - cell "$4,000*" [ref=e1045]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1046]: $4,000*
+                    - row [ref=e1047] [cursor=pointer]:
+                      - cell "panelboard@100" [ref=e1048]
+                      - cell "Panelboard up to 100A (install, terminations)" [ref=e1049]
+                      - cell "Electrical" [ref=e1050]
+                      - cell "EA" [ref=e1051]
+                      - cell "$150" [ref=e1052]
+                      - cell "16" [ref=e1053]
+                      - cell "gear" [ref=e1054]
+                      - cell "$2,200*" [ref=e1055]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1056]: $2,200*
+                    - row [ref=e1057] [cursor=pointer]:
+                      - cell "panelboard@225" [ref=e1058]
+                      - cell "Panelboard 125-225A (install, terminations)" [ref=e1059]
+                      - cell "Electrical" [ref=e1060]
+                      - cell "EA" [ref=e1061]
+                      - cell "$200" [ref=e1062]
+                      - cell "20" [ref=e1063]
+                      - cell "gear" [ref=e1064]
+                      - cell "$3,800*" [ref=e1065]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1066]: $3,800*
+                    - row [ref=e1067] [cursor=pointer]:
+                      - cell "panelboard@400" [ref=e1068]
+                      - cell "Panelboard 400A (install, terminations)" [ref=e1069]
+                      - cell "Electrical" [ref=e1070]
+                      - cell "EA" [ref=e1071]
+                      - cell "$250" [ref=e1072]
+                      - cell "24" [ref=e1073]
+                      - cell "gear" [ref=e1074]
+                      - cell "$7,500*" [ref=e1075]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1076]: $7,500*
+                    - row [ref=e1077] [cursor=pointer]:
+                      - cell "panelboard@600" [ref=e1078]
+                      - cell "Panelboard 600A (install, terminations)" [ref=e1079]
+                      - cell "Electrical" [ref=e1080]
+                      - cell "EA" [ref=e1081]
+                      - cell "$300" [ref=e1082]
+                      - cell "32" [ref=e1083]
+                      - cell "gear" [ref=e1084]
+                      - cell "$12,000*" [ref=e1085]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1086]: $12,000*
+                    - row [ref=e1087] [cursor=pointer]:
+                      - cell "panelboard@1200" [ref=e1088]
+                      - cell "Switchboard up to 1200A (install, terminations)" [ref=e1089]
+                      - cell "Electrical" [ref=e1090]
+                      - cell "EA" [ref=e1091]
+                      - cell "$500" [ref=e1092]
+                      - cell "48" [ref=e1093]
+                      - cell "gear" [ref=e1094]
+                      - cell "$40,000*" [ref=e1095]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1096]: $40,000*
+                    - row [ref=e1097] [cursor=pointer]:
+                      - cell "panelboard@4000" [ref=e1098]
+                      - cell "Switchboard over 1200A (install, terminations)" [ref=e1099]
+                      - cell "Electrical" [ref=e1100]
+                      - cell "EA" [ref=e1101]
+                      - cell "$800" [ref=e1102]
+                      - cell "80" [ref=e1103]
+                      - cell "gear" [ref=e1104]
+                      - cell "$90,000*" [ref=e1105]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1106]: $90,000*
+                    - row [ref=e1107] [cursor=pointer]:
+                      - cell "existing_panel_terminations" [ref=e1108]
+                      - cell "Existing Panelboard Terminations" [ref=e1109]
+                      - cell "Electrical" [ref=e1110]
+                      - cell "EA" [ref=e1111]
+                      - cell "$100" [ref=e1112]
+                      - cell "4" [ref=e1113]
+                      - cell "—" [ref=e1114]
+                      - cell "—" [ref=e1115]
+                    - row [ref=e1116] [cursor=pointer]:
+                      - cell "transformer@30" [ref=e1117]
+                      - cell "Dry type transformer up to 30 kVA (install)" [ref=e1118]
+                      - cell "Electrical" [ref=e1119]
+                      - cell "EA" [ref=e1120]
+                      - cell "$100" [ref=e1121]
+                      - cell "8" [ref=e1122]
+                      - cell "gear" [ref=e1123]
+                      - cell "$3,600*" [ref=e1124]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1125]: $3,600*
+                    - row [ref=e1126] [cursor=pointer]:
+                      - cell "transformer@75" [ref=e1127]
+                      - cell "Dry type transformer 45-75 kVA (install)" [ref=e1128]
+                      - cell "Electrical" [ref=e1129]
+                      - cell "EA" [ref=e1130]
+                      - cell "$150" [ref=e1131]
+                      - cell "12" [ref=e1132]
+                      - cell "gear" [ref=e1133]
+                      - cell "$7,200*" [ref=e1134]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1135]: $7,200*
+                    - row [ref=e1136] [cursor=pointer]:
+                      - cell "transformer@150" [ref=e1137]
+                      - cell "Dry type transformer 112.5-150 kVA (install)" [ref=e1138]
+                      - cell "Electrical" [ref=e1139]
+                      - cell "EA" [ref=e1140]
+                      - cell "$200" [ref=e1141]
+                      - cell "24" [ref=e1142]
+                      - cell "gear" [ref=e1143]
+                      - cell "$12,500*" [ref=e1144]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1145]: $12,500*
+                    - row [ref=e1146] [cursor=pointer]:
+                      - cell "transformer@300" [ref=e1147]
+                      - cell "Dry type transformer 225-300 kVA (install)" [ref=e1148]
+                      - cell "Electrical" [ref=e1149]
+                      - cell "EA" [ref=e1150]
+                      - cell "$250" [ref=e1151]
+                      - cell "32" [ref=e1152]
+                      - cell "gear" [ref=e1153]
+                      - cell "$21,000*" [ref=e1154]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1155]: $21,000*
+                    - row [ref=e1156] [cursor=pointer]:
+                      - cell "transformer@1000" [ref=e1157]
+                      - cell "Transformer over 300 kVA (install)" [ref=e1158]
+                      - cell "Electrical" [ref=e1159]
+                      - cell "EA" [ref=e1160]
+                      - cell "$300" [ref=e1161]
+                      - cell "40" [ref=e1162]
+                      - cell "gear" [ref=e1163]
+                      - cell "$45,000*" [ref=e1164]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1165]: $45,000*
+                    - row [ref=e1166] [cursor=pointer]:
+                      - cell "disconnect@30" [ref=e1167]
+                      - cell "30A Disconnect Switch" [ref=e1168]
+                      - cell "Electrical" [ref=e1169]
+                      - cell "EA" [ref=e1170]
+                      - cell "$150" [ref=e1171]
+                      - cell "2" [ref=e1172]
+                      - cell "—" [ref=e1173]
+                      - cell "—" [ref=e1174]
+                    - row [ref=e1175] [cursor=pointer]:
+                      - cell "disconnect@60" [ref=e1176]
+                      - cell "60A Disconnect Switch" [ref=e1177]
+                      - cell "Electrical" [ref=e1178]
+                      - cell "EA" [ref=e1179]
+                      - cell "$250" [ref=e1180]
+                      - cell "3" [ref=e1181]
+                      - cell "—" [ref=e1182]
+                      - cell "—" [ref=e1183]
+                    - row [ref=e1184] [cursor=pointer]:
+                      - cell "disconnect@100" [ref=e1185]
+                      - cell "100A Disconnect Switch" [ref=e1186]
+                      - cell "Electrical" [ref=e1187]
+                      - cell "EA" [ref=e1188]
+                      - cell "$450" [ref=e1189]
+                      - cell "5" [ref=e1190]
+                      - cell "—" [ref=e1191]
+                      - cell "—" [ref=e1192]
+                    - row [ref=e1193] [cursor=pointer]:
+                      - cell "disconnect@200" [ref=e1194]
+                      - cell "200A Disconnect Switch" [ref=e1195]
+                      - cell "Electrical" [ref=e1196]
+                      - cell "EA" [ref=e1197]
+                      - cell "$900" [ref=e1198]
+                      - cell "10" [ref=e1199]
+                      - cell "—" [ref=e1200]
+                      - cell "—" [ref=e1201]
+                    - row [ref=e1202] [cursor=pointer]:
+                      - cell "disconnect@400" [ref=e1203]
+                      - cell "400A Disconnect Switch" [ref=e1204]
+                      - cell "Electrical" [ref=e1205]
+                      - cell "EA" [ref=e1206]
+                      - cell "$2,200" [ref=e1207]
+                      - cell "20" [ref=e1208]
+                      - cell "—" [ref=e1209]
+                      - cell "—" [ref=e1210]
+                    - row [ref=e1211] [cursor=pointer]:
+                      - cell "disconnect@600" [ref=e1212]
+                      - cell "600A Disconnect Switch" [ref=e1213]
+                      - cell "Electrical" [ref=e1214]
+                      - cell "EA" [ref=e1215]
+                      - cell "$3,800" [ref=e1216]
+                      - cell "28" [ref=e1217]
+                      - cell "—" [ref=e1218]
+                      - cell "—" [ref=e1219]
+                    - row [ref=e1220] [cursor=pointer]:
+                      - cell "motor_rated_switch" [ref=e1221]
+                      - cell "Motor Rated Switch / Toggle Disconnect" [ref=e1222]
+                      - cell "Electrical" [ref=e1223]
+                      - cell "EA" [ref=e1224]
+                      - cell "$100" [ref=e1225]
+                      - cell "2" [ref=e1226]
+                      - cell "—" [ref=e1227]
+                      - cell "—" [ref=e1228]
+                    - row [ref=e1229] [cursor=pointer]:
+                      - cell "breaker@20" [ref=e1230]
+                      - cell "Circuit Breaker 15-20A" [ref=e1231]
+                      - cell "Electrical" [ref=e1232]
+                      - cell "EA" [ref=e1233]
+                      - cell "$40" [ref=e1234]
+                      - cell "0.5" [ref=e1235]
+                      - cell "—" [ref=e1236]
+                      - cell "—" [ref=e1237]
+                    - row [ref=e1238] [cursor=pointer]:
+                      - cell "breaker@60" [ref=e1239]
+                      - cell "Circuit Breaker 25-60A" [ref=e1240]
+                      - cell "Electrical" [ref=e1241]
+                      - cell "EA" [ref=e1242]
+                      - cell "$250" [ref=e1243]
+                      - cell "1" [ref=e1244]
+                      - cell "—" [ref=e1245]
+                      - cell "—" [ref=e1246]
+                    - row [ref=e1247] [cursor=pointer]:
+                      - cell "breaker@100" [ref=e1248]
+                      - cell "Circuit Breaker 70-100A" [ref=e1249]
+                      - cell "Electrical" [ref=e1250]
+                      - cell "EA" [ref=e1251]
+                      - cell "$450" [ref=e1252]
+                      - cell "2" [ref=e1253]
+                      - cell "—" [ref=e1254]
+                      - cell "—" [ref=e1255]
+                    - row [ref=e1256] [cursor=pointer]:
+                      - cell "breaker@225" [ref=e1257]
+                      - cell "Circuit Breaker 110-225A" [ref=e1258]
+                      - cell "Electrical" [ref=e1259]
+                      - cell "EA" [ref=e1260]
+                      - cell "$1,200" [ref=e1261]
+                      - cell "6" [ref=e1262]
+                      - cell "—" [ref=e1263]
+                      - cell "—" [ref=e1264]
+                    - row [ref=e1265] [cursor=pointer]:
+                      - cell "breaker@600" [ref=e1266]
+                      - cell "Circuit Breaker 250-600A" [ref=e1267]
+                      - cell "Electrical" [ref=e1268]
+                      - cell "EA" [ref=e1269]
+                      - cell "$3,500" [ref=e1270]
+                      - cell "8" [ref=e1271]
+                      - cell "—" [ref=e1272]
+                      - cell "—" [ref=e1273]
+                    - row [ref=e1274] [cursor=pointer]:
+                      - cell "equipment_connection" [ref=e1275]
+                      - cell "Equipment Connection (up to 30A)" [ref=e1276]
+                      - cell "Electrical" [ref=e1277]
+                      - cell "EA" [ref=e1278]
+                      - cell "$30" [ref=e1279]
+                      - cell "2" [ref=e1280]
+                      - cell "—" [ref=e1281]
+                      - cell "—" [ref=e1282]
+                    - row [ref=e1283] [cursor=pointer]:
+                      - cell "equipment_connection@60" [ref=e1284]
+                      - cell "Equipment Connection (31-60A)" [ref=e1285]
+                      - cell "Electrical" [ref=e1286]
+                      - cell "EA" [ref=e1287]
+                      - cell "$60" [ref=e1288]
+                      - cell "3" [ref=e1289]
+                      - cell "—" [ref=e1290]
+                      - cell "—" [ref=e1291]
+                    - row [ref=e1292] [cursor=pointer]:
+                      - cell "equipment_connection@100" [ref=e1293]
+                      - cell "Equipment Connection (61-100A)" [ref=e1294]
+                      - cell "Electrical" [ref=e1295]
+                      - cell "EA" [ref=e1296]
+                      - cell "$90" [ref=e1297]
+                      - cell "5" [ref=e1298]
+                      - cell "—" [ref=e1299]
+                      - cell "—" [ref=e1300]
+                    - row [ref=e1301] [cursor=pointer]:
+                      - cell "equipment_connection@400" [ref=e1302]
+                      - cell "Equipment Connection (over 100A)" [ref=e1303]
+                      - cell "Electrical" [ref=e1304]
+                      - cell "EA" [ref=e1305]
+                      - cell "$150" [ref=e1306]
+                      - cell "10" [ref=e1307]
+                      - cell "—" [ref=e1308]
+                      - cell "—" [ref=e1309]
+                    - row [ref=e1310] [cursor=pointer]:
+                      - cell "control_device" [ref=e1311]
+                      - cell "Control device / relay / pushbutton / E-stop" [ref=e1312]
+                      - cell "Electrical" [ref=e1313]
+                      - cell "EA" [ref=e1314]
+                      - cell "$30" [ref=e1315]
+                      - cell "1" [ref=e1316]
+                      - cell "—" [ref=e1317]
+                      - cell "—" [ref=e1318]
+                    - row [ref=e1319] [cursor=pointer]:
+                      - cell "motor_starter" [ref=e1320]
+                      - cell "Motor Starter / VFD (install)" [ref=e1321]
+                      - cell "Electrical" [ref=e1322]
+                      - cell "EA" [ref=e1323]
+                      - cell "$150" [ref=e1324]
+                      - cell "4" [ref=e1325]
+                      - cell "—" [ref=e1326]
+                      - cell "—" [ref=e1327]
+                    - row [ref=e1328] [cursor=pointer]:
+                      - cell "generator" [ref=e1329]
+                      - cell "Generator (set and connect)" [ref=e1330]
+                      - cell "Electrical" [ref=e1331]
+                      - cell "EA" [ref=e1332]
+                      - cell "$2,000" [ref=e1333]
+                      - cell "40" [ref=e1334]
+                      - cell "generator" [ref=e1335]
+                      - cell "—" [ref=e1336]
+                    - row [ref=e1337] [cursor=pointer]:
+                      - cell "ats" [ref=e1338]
+                      - cell "Automatic Transfer Switch (install)" [ref=e1339]
+                      - cell "Electrical" [ref=e1340]
+                      - cell "EA" [ref=e1341]
+                      - cell "$200" [ref=e1342]
+                      - cell "16" [ref=e1343]
+                      - cell "gear" [ref=e1344]
+                      - cell "$9,500*" [ref=e1345]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1346]: $9,500*
+                    - row [ref=e1347] [cursor=pointer]:
+                      - cell "surge_protector" [ref=e1348]
+                      - cell "Surge Protective Device (install)" [ref=e1349]
+                      - cell "Electrical" [ref=e1350]
+                      - cell "EA" [ref=e1351]
+                      - cell "$100" [ref=e1352]
+                      - cell "3" [ref=e1353]
+                      - cell "gear" [ref=e1354]
+                      - cell "$2,500*" [ref=e1355]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1356]: $2,500*
+                    - row [ref=e1357] [cursor=pointer]:
+                      - cell "meter" [ref=e1358]
+                      - cell "Meter / Meter Socket" [ref=e1359]
+                      - cell "Electrical" [ref=e1360]
+                      - cell "EA" [ref=e1361]
+                      - cell "$150" [ref=e1362]
+                      - cell "4" [ref=e1363]
+                      - cell "—" [ref=e1364]
+                      - cell "—" [ref=e1365]
+                    - row [ref=e1366] [cursor=pointer]:
+                      - cell "data_outlet" [ref=e1367]
+                      - cell "Data Outlet (box + ring + conduit stub)" [ref=e1368]
+                      - cell "Electrical" [ref=e1369]
+                      - cell "EA" [ref=e1370]
+                      - cell "$30" [ref=e1371]
+                      - cell "1" [ref=e1372]
+                      - cell "—" [ref=e1373]
+                      - cell "—" [ref=e1374]
+                    - row [ref=e1375] [cursor=pointer]:
+                      - cell "data_outlet_ceiling" [ref=e1376]
+                      - cell "Ceiling Data Outlet / Wireless Access Point" [ref=e1377]
+                      - cell "Electrical" [ref=e1378]
+                      - cell "EA" [ref=e1379]
+                      - cell "$30" [ref=e1380]
+                      - cell "1" [ref=e1381]
+                      - cell "—" [ref=e1382]
+                      - cell "—" [ref=e1383]
+                    - row [ref=e1384] [cursor=pointer]:
+                      - cell "data_floor" [ref=e1385]
+                      - cell "Floor Data Outlet" [ref=e1386]
+                      - cell "Electrical" [ref=e1387]
+                      - cell "EA" [ref=e1388]
+                      - cell "$250" [ref=e1389]
+                      - cell "2" [ref=e1390]
+                      - cell "—" [ref=e1391]
+                      - cell "—" [ref=e1392]
+                    - row [ref=e1393] [cursor=pointer]:
+                      - cell "conduit_sleeve" [ref=e1394]
+                      - cell "Conduit Sleeve" [ref=e1395]
+                      - cell "Electrical" [ref=e1396]
+                      - cell "EA" [ref=e1397]
+                      - cell "$40" [ref=e1398]
+                      - cell "1" [ref=e1399]
+                      - cell "—" [ref=e1400]
+                      - cell "—" [ref=e1401]
+                    - row [ref=e1402] [cursor=pointer]:
+                      - cell "comm_rack" [ref=e1403]
+                      - cell "Communications Rack / IDF" [ref=e1404]
+                      - cell "Electrical" [ref=e1405]
+                      - cell "EA" [ref=e1406]
+                      - cell "$250" [ref=e1407]
+                      - cell "8" [ref=e1408]
+                      - cell "—" [ref=e1409]
+                      - cell "—" [ref=e1410]
+                    - row [ref=e1411] [cursor=pointer]:
+                      - cell "cable_tray_lf" [ref=e1412]
+                      - cell "Cable Tray / J-Hook Pathway" [ref=e1413]
+                      - cell "Electrical" [ref=e1414]
+                      - cell "LF" [ref=e1415]
+                      - cell "$12" [ref=e1416]
+                      - cell "0.12" [ref=e1417]
+                      - cell "—" [ref=e1418]
+                      - cell "—" [ref=e1419]
+                    - row [ref=e1420] [cursor=pointer]:
+                      - cell "access_control_device" [ref=e1421]
+                      - cell "Access control device (reader, contact, REX, strike) with stub" [ref=e1422]
+                      - cell "Electrical" [ref=e1423]
+                      - cell "EA" [ref=e1424]
+                      - cell "$30" [ref=e1425]
+                      - cell "1" [ref=e1426]
+                      - cell "—" [ref=e1427]
+                      - cell "—" [ref=e1428]
+                    - row [ref=e1429] [cursor=pointer]:
+                      - cell "access_control_panel" [ref=e1430]
+                      - cell "Access Control Panel (install)" [ref=e1431]
+                      - cell "Electrical" [ref=e1432]
+                      - cell "EA" [ref=e1433]
+                      - cell "$100" [ref=e1434]
+                      - cell "2" [ref=e1435]
+                      - cell "—" [ref=e1436]
+                      - cell "—" [ref=e1437]
+                    - row [ref=e1438] [cursor=pointer]:
+                      - cell "camera" [ref=e1439]
+                      - cell "Security Camera (install; device by others)" [ref=e1440]
+                      - cell "Electrical" [ref=e1441]
+                      - cell "EA" [ref=e1442]
+                      - cell "$30" [ref=e1443]
+                      - cell "1" [ref=e1444]
+                      - cell "—" [ref=e1445]
+                      - cell "—" [ref=e1446]
+                    - row [ref=e1447] [cursor=pointer]:
+                      - cell "intercom_device" [ref=e1448]
+                      - cell "Intercom / Clock / Speaker Device" [ref=e1449]
+                      - cell "Electrical" [ref=e1450]
+                      - cell "EA" [ref=e1451]
+                      - cell "$30" [ref=e1452]
+                      - cell "1" [ref=e1453]
+                      - cell "—" [ref=e1454]
+                      - cell "—" [ref=e1455]
+                    - row [ref=e1456] [cursor=pointer]:
+                      - cell "fa_device" [ref=e1457]
+                      - cell "Fire alarm device (install; device by FA vendor)" [ref=e1458]
+                      - cell "Electrical" [ref=e1459]
+                      - cell "EA" [ref=e1460]
+                      - cell "$20" [ref=e1461]
+                      - cell "1" [ref=e1462]
+                      - cell "fire_alarm" [ref=e1463]
+                      - cell "$950*" [ref=e1464]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1465]: $950*
+                    - row [ref=e1466] [cursor=pointer]:
+                      - cell "fa_device_heavy" [ref=e1467]
+                      - cell "Fire alarm duct detector / beam detector (install)" [ref=e1468]
+                      - cell "Electrical" [ref=e1469]
+                      - cell "EA" [ref=e1470]
+                      - cell "$20" [ref=e1471]
+                      - cell "1.5" [ref=e1472]
+                      - cell "fire_alarm" [ref=e1473]
+                      - cell "$1,200*" [ref=e1474]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1475]: $1,200*
+                    - row [ref=e1476] [cursor=pointer]:
+                      - cell "fa_panel" [ref=e1477]
+                      - cell "Fire alarm control / NAC / annunciator panel (install)" [ref=e1478]
+                      - cell "Electrical" [ref=e1479]
+                      - cell "EA" [ref=e1480]
+                      - cell "$200" [ref=e1481]
+                      - cell "12" [ref=e1482]
+                      - cell "fire_alarm" [ref=e1483]
+                      - cell "$0*" [ref=e1484]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1485]: $0*
+                    - row [ref=e1486] [cursor=pointer]:
+                      - cell "av_device" [ref=e1487]
+                      - cell "AV device (install)" [ref=e1488]
+                      - cell "AV" [ref=e1489]
+                      - cell "EA" [ref=e1490]
+                      - cell "$25" [ref=e1491]
+                      - cell "1" [ref=e1492]
+                      - cell "av" [ref=e1493]
+                      - cell "$1,200*" [ref=e1494]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1495]: $1,200*
+                    - row [ref=e1496] [cursor=pointer]:
+                      - cell "av_box" [ref=e1497]
+                      - cell "AV box / plate / connector panel" [ref=e1498]
+                      - cell "AV" [ref=e1499]
+                      - cell "EA" [ref=e1500]
+                      - cell "$30" [ref=e1501]
+                      - cell "1" [ref=e1502]
+                      - cell "—" [ref=e1503]
+                      - cell "—" [ref=e1504]
+                    - row [ref=e1505] [cursor=pointer]:
+                      - cell "av_rack" [ref=e1506]
+                      - cell "AV equipment rack" [ref=e1507]
+                      - cell "AV" [ref=e1508]
+                      - cell "EA" [ref=e1509]
+                      - cell "$250" [ref=e1510]
+                      - cell "4" [ref=e1511]
+                      - cell "av" [ref=e1512]
+                      - cell "$3,500*" [ref=e1513]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1514]: $3,500*
+                    - row [ref=e1515] [cursor=pointer]:
+                      - cell "av_speaker" [ref=e1516]
+                      - cell "Speaker / display / projector mount (install)" [ref=e1517]
+                      - cell "AV" [ref=e1518]
+                      - cell "EA" [ref=e1519]
+                      - cell "$30" [ref=e1520]
+                      - cell "1.5" [ref=e1521]
+                      - cell "av" [ref=e1522]
+                      - cell "$1,500*" [ref=e1523]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1524]: $1,500*
+                    - row [ref=e1525] [cursor=pointer]:
+                      - cell "theatrical_fixture" [ref=e1526]
+                      - cell "Theatrical lighting fixture (install)" [ref=e1527]
+                      - cell "Theatrical Lighting" [ref=e1528]
+                      - cell "EA" [ref=e1529]
+                      - cell "$30" [ref=e1530]
+                      - cell "2" [ref=e1531]
+                      - cell "theatrical" [ref=e1532]
+                      - cell "$3,500*" [ref=e1533]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1534]: $3,500*
+                    - row [ref=e1535] [cursor=pointer]:
+                      - cell "theatrical_device" [ref=e1536]
+                      - cell "Theatrical outlet box / connector strip / DMX box" [ref=e1537]
+                      - cell "Theatrical Lighting" [ref=e1538]
+                      - cell "EA" [ref=e1539]
+                      - cell "$600" [ref=e1540]
+                      - cell "2" [ref=e1541]
+                      - cell "theatrical" [ref=e1542]
+                      - cell "$0*" [ref=e1543]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1544]: $0*
+                    - row [ref=e1545] [cursor=pointer]:
+                      - cell "theatrical_control" [ref=e1546]
+                      - cell "Theatrical control / network / rack device" [ref=e1547]
+                      - cell "Theatrical Lighting" [ref=e1548]
+                      - cell "EA" [ref=e1549]
+                      - cell "$20" [ref=e1550]
+                      - cell "1" [ref=e1551]
+                      - cell "theatrical" [ref=e1552]
+                      - cell "$1,500*" [ref=e1553]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1554]: $1,500*
+                    - row [ref=e1555] [cursor=pointer]:
+                      - cell "theatrical_rack" [ref=e1556]
+                      - cell "Dimmer / relay rack (install)" [ref=e1557]
+                      - cell "Theatrical Lighting" [ref=e1558]
+                      - cell "EA" [ref=e1559]
+                      - cell "$200" [ref=e1560]
+                      - cell "20" [ref=e1561]
+                      - cell "theatrical" [ref=e1562]
+                      - cell "$15,000*" [ref=e1563]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1564]: $15,000*
+                    - row [ref=e1565] [cursor=pointer]:
+                      - cell "rigging_item" [ref=e1566]
+                      - cell "Rigging / curtain / track item (install)" [ref=e1567]
+                      - cell "Rigging" [ref=e1568]
+                      - cell "EA" [ref=e1569]
+                      - cell "$300" [ref=e1570]
+                      - cell "4" [ref=e1571]
+                      - cell "rigging" [ref=e1572]
+                      - cell "$2,500*" [ref=e1573]:
+                        - generic "Historical / provisional — not a vendor quote" [ref=e1574]: $2,500*
+                    - row [ref=e1575] [cursor=pointer]:
+                      - cell "trenching_lf" [ref=e1576]
+                      - cell "Trenching and backfill" [ref=e1577]
+                      - cell "Electrical" [ref=e1578]
+                      - cell "LF" [ref=e1579]
+                      - cell "$20" [ref=e1580]
+                      - cell "0.35" [ref=e1581]
+                      - cell "—" [ref=e1582]
+                      - cell "—" [ref=e1583]
+                    - row [ref=e1584] [cursor=pointer]:
+                      - cell "concrete_pad" [ref=e1585]
+                      - cell "Concrete equipment pad" [ref=e1586]
+                      - cell "Electrical" [ref=e1587]
+                      - cell "EA" [ref=e1588]
+                      - cell "$1,000" [ref=e1589]
+                      - cell "35" [ref=e1590]
+                      - cell "—" [ref=e1591]
+                      - cell "—" [ref=e1592]
+                    - row [ref=e1593] [cursor=pointer]:
+                      - cell "handhole" [ref=e1594]
+                      - cell "Handhole / Pull box in grade" [ref=e1595]
+                      - cell "Electrical" [ref=e1596]
+                      - cell "EA" [ref=e1597]
+                      - cell "$800" [ref=e1598]
+                      - cell "6" [ref=e1599]
+                      - cell "—" [ref=e1600]
+                      - cell "—" [ref=e1601]
+                    - row [ref=e1602] [cursor=pointer]:
+                      - cell "other" [ref=e1603]
+                      - cell "Other / unclassified item" [ref=e1604]
+                      - cell "Electrical" [ref=e1605]
+                      - cell "EA" [ref=e1606]
+                      - cell "$50" [ref=e1607]
+                      - cell "1" [ref=e1608]
+                      - cell "—" [ref=e1609]
+                      - cell "—" [ref=e1610]
+                - paragraph [ref=e1611]: "* Package budget: historical and provisional, awaiting a vendor quote."
+            - generic [ref=e1612]:
+              - generic [ref=e1613]:
+                - generic [ref=e1614]: Try a match
+                - generic [ref=e1615]: "Shows how a takeoff line resolves: unit, system and action first, then size/rating, then description."
+              - generic [ref=e1617]:
+                - group [ref=e1618]:
+                  - generic [ref=e1619]: Line description
+                  - textbox "e.g. Panelboard 200A" [ref=e1620]
+                - combobox [ref=e1622]:
+                  - option "EA" [selected]
+                  - option "FT"
+                  - option "LS"
+                - combobox [ref=e1624]:
+                  - option "electrical" [selected]
+                  - option "fire_alarm"
+                  - option "communications"
+                  - option "security"
+                  - option "av"
+                  - option "theatrical"
+                  - option "rigging"
+                - combobox [ref=e1626]:
+                  - option "install" [selected]
+                  - option "remove"
+                  - option "reinstall"
+                  - option "relocate"
+                - button "Resolve" [disabled]
+            - generic [ref=e1627]:
+              - generic [ref=e1628]:
+                - generic [ref=e1629]: Import a cost book file
+                - generic [ref=e1630]: CSV or XLSX with columns key, trade, csi, description, unit, material, labor_hours, package, budget_equipment, source, notes. Preview first; existing rows are never overwritten.
+              - generic [ref=e1632]:
+                - button "Choose File" [ref=e1633]
+                - textbox "set code, e.g. company-2026-v1" [ref=e1634]
+                - textbox "title" [ref=e1635]
+                - button "Preview" [disabled]
+                - button "Import" [disabled]
+  - region "Notifications alt+T"

@@ -173,6 +173,12 @@ export const projects = pgTable("projects", {
    * somebody has since changed is refused instead of silently reverting them.
    */
   sheetRevision: integer("sheet_revision").notNull().default(0),
+  /**
+   * Request id of the sheet write that produced `sheet_revision`. The
+   * change-history insert in the same transaction is conditional on it, so
+   * history is written only by the writer that actually won the swap.
+   */
+  lastWriteId: text("last_write_id"),
   /** The revision `line_items` were last projected from. See `sheetRevision`. */
   projectedRevision: integer("projected_revision").notNull().default(0),
   /**

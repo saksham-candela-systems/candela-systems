@@ -69,6 +69,12 @@ import { normalizeSalesTaxPct } from "@/lib/pricing";
 import { markSheetChanged } from "@/lib/sheetConflict";
 import { diffSheets } from "@/lib/sheetDiff";
 import {
+  dropRawForNumericOps,
+  normalizeSheetExpressions,
+  type SheetEvent,
+  sheetEvents,
+} from "@/lib/sheetExpressions";
+import {
   additionalRowId,
   applySheetOps,
   countsAsFixture,
@@ -163,7 +169,42 @@ export type ApplySheetOpsInput = {
    * would log every change twice, which is worse than logging it vaguely.
    */
   detailedAudit?: boolean;
+  /**
+   * Who/what made the change, for the append-only change history. Resolved
+   * on the SERVER (session for people; job/import id for systems). Absent =
+   * attributed to the write source (system / Lumen), never to a person.
+   */
+  actor?: SheetActor | null;
+  /**
+   * Idempotency key: a retried request with the same id is applied once and
+   * logs its history once.
+   */
+  requestId?: string | null;
 };
+
+export type SheetActor = {
+  kind: "user" | "system" | "ai" | "import" | "rebuild";
+  id: string | null;
+  name: string | null;
+  email: string | null;
+  sourceRef?: string | null;
+};
+
+function defaultActor(input: ApplySheetOpsInput): SheetActor {
+  if (input.actor) return input.actor;
+  if (input.source === "lumen")
+    return { kind: "ai", id: "lumen", name: "Lumen (AI)", email: null };
+  return {
+    kind: "system",
+    id: `system:${input.source}`,
+    name: null,
+    email: null,
+    sourceRef: input.description?.slice(0, 200) ?? input.source,
+  };
+}
+
+export const sheetScopeKey = (projectId: number) =>
+  `sheet:project:${projectId}`;
 
 export type ApplySheetOpsResult = {
   addedRowIds: string[];
@@ -172,6 +213,8 @@ export type ApplySheetOpsResult = {
   sheetRevision: number;
   /** Line items after the projection, so a caller can avoid a re-read. */
   lineItemCount: number;
+  /** A retried request that was already applied (nothing written again). */
+  duplicate?: boolean;
 };
 
 /**
@@ -1226,6 +1269,21 @@ export async function applySheetOpsToProject(
   await ensureSheetIdentity(input.projectId);
 
   const replacesSheet = !!input.replaceSheet;
+  const writeId =
+    input.requestId && /^[A-Za-z0-9_-]{8,80}$/.test(input.requestId)
+      ? input.requestId
+      : crypto.randomUUID().replace(/-/g, "");
+  if (input.requestId && (await requestApplied(writeId))) {
+    const { project, quoteId } = await loadProjectAndQuote(input.projectId);
+    return {
+      projectId: input.projectId,
+      addedRowIds: [],
+      quoteId,
+      sheetRevision: project.sheetRevision,
+      lineItemCount: 0,
+      duplicate: true,
+    };
+  }
 
   /**
    * Who is writing, resolved once.
@@ -1257,9 +1315,27 @@ export async function applySheetOpsToProject(
     //    On a retry this re-applies the SAME ops to the sheet as it is NOW,
     //    which is what makes the retry correct rather than a replay of stale
     //    values.
-    const nextSheet = input.replaceSheet
+    const appliedSheet = input.replaceSheet
       ? { ...input.replaceSheet, attachedFiles: [] }
-      : applySheetOps(current as DraftPayload, input.ops);
+      : (dropRawForNumericOps(
+          applySheetOps(current as DraftPayload, input.ops) as never,
+          input.ops as never,
+        ) as unknown as DraftPayload);
+
+    // Arithmetic entries: the server evaluates every raw cell itself and
+    // writes the numbers; an invalid entry refuses the whole save.
+    const normalized = normalizeSheetExpressions(appliedSheet as never);
+    if (normalized.errors.length > 0) {
+      const e = normalized.errors[0];
+      throw new Error(
+        `${e.where}: ${e.error}${
+          normalized.errors.length > 1
+            ? ` (and ${normalized.errors.length - 1} more)`
+            : ""
+        } Nothing was saved.`,
+      );
+    }
+    const nextSheet = normalized.sheet as unknown as DraftPayload;
 
     // Item-level tax: an invalid custom rate must never be saved as "no tax"
     // or quietly fall back to the default.
@@ -1283,13 +1359,17 @@ export async function applySheetOpsToProject(
     // 4. THE SOURCE OF TRUTH, FIRST — and only if nobody moved it since we
     //    read it. Everything after this is recoverable; a lost swap here
     //    means nothing at all was written.
-    const won = await db
+    //    The change-history rows ride in the SAME transaction, conditional
+    //    on this writer having won (last_write_id), so data and history
+    //    cannot disagree.
+    const updateQ = db
       .update(projects)
       .set({
         ...columns,
         intakeSnapshot: JSON.stringify({ ...nextSheet, attachedFiles: [] }),
         intakeSnapshotVersion: INTAKE_SNAPSHOT_VERSION,
         sheetRevision: nextRevision,
+        lastWriteId: writeId,
         updatedAt: new Date(),
       })
       .where(
@@ -1299,6 +1379,28 @@ export async function applySheetOpsToProject(
         ),
       )
       .returning({ id: projects.id });
+    const events = sheetEvents((current as never) ?? null, nextSheet as never);
+    // (In-memory test doubles have no `execute`; Neon HTTP always does.)
+    const historyW =
+      events.length &&
+      typeof (db as { execute?: unknown }).execute === "function"
+        ? await historyInsert({
+            projectId: input.projectId,
+            writeId,
+            nextRevision,
+            actor: defaultActor(input),
+            events,
+          })
+        : null;
+    const historyQ = historyW ? historyW.q : null;
+    let won: { id: number }[];
+    if (historyQ && typeof (db as { batch?: unknown }).batch === "function") {
+      const res = (await db.batch([updateQ, historyQ] as never)) as unknown[];
+      won = res[0] as { id: number }[];
+    } else {
+      won = await updateQ;
+      if (historyQ && won.length) await historyQ;
+    }
 
     if (won.length === 0) {
       // Somebody else's write landed between our read and our write.
@@ -1407,6 +1509,62 @@ export async function applySheetOpsToProject(
   throw new Error(
     "Too many simultaneous changes — try again. Somebody else is editing this project right now.",
   );
+}
+
+async function requestApplied(requestId: string): Promise<boolean> {
+  const { getDb } = await import("@/lib/db");
+  const { changeEvents } = await import("@/server/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const db = await getDb();
+  const [hit] = await db
+    .select({ id: changeEvents.id })
+    .from(changeEvents)
+    .where(eq(changeEvents.requestId, requestId))
+    .limit(1);
+  return !!hit;
+}
+
+/**
+ * INSERT … SELECT … WHERE the project row carries this write's id — so the
+ * events exist only if (and only when) the sheet write itself committed.
+ */
+async function historyInsert(o: {
+  projectId: number;
+  writeId: string;
+  nextRevision: number;
+  actor: SheetActor;
+  events: SheetEvent[];
+}) {
+  const { getDb } = await import("@/lib/db");
+  const { sql } = await import("drizzle-orm");
+  const db = await getDb();
+  const scope = sheetScopeKey(o.projectId);
+  const j = (v: unknown) => (v === null ? null : JSON.stringify(v));
+  const values = o.events.map(
+    (e) => sql`(${o.projectId}::int, ${scope}, ${e.entityTable}, ${e.rowId},
+      ${e.rowLabel.slice(0, 300)}, ${e.field}, ${e.operation},
+      ${e.beforeRaw}::text, ${e.afterRaw}::text, ${j(e.beforeValue)}::text,
+      ${j(e.afterValue)}::text, ${e.unit}::text, ${o.actor.kind},
+      ${o.actor.id}::text, ${o.actor.name}::text, ${o.actor.email}::text,
+      ${o.actor.sourceRef ?? null}::text, ${o.nextRevision}::int,
+      ${o.writeId}, ${o.writeId})`,
+  );
+  // Wrapped: the query is a thenable, and returning it bare from an async
+  // function would run it immediately instead of inside the batch.
+  return {
+    q: db.execute(sql`
+    INSERT INTO change_events (project_id, scope_key, entity_table, row_id,
+      row_label, field, operation, before_raw, after_raw, before_value,
+      after_value, unit, actor_kind, actor_id, actor_name, actor_email,
+      source_ref, source_revision, batch_id, request_id)
+    SELECT v.* FROM (VALUES ${sql.join(values, sql`, `)}) AS v(project_id,
+      scope_key, entity_table, row_id, row_label, field, operation,
+      before_raw, after_raw, before_value, after_value, unit, actor_kind,
+      actor_id, actor_name, actor_email, source_ref, source_revision,
+      batch_id, request_id)
+    WHERE EXISTS (SELECT 1 FROM projects WHERE id = ${o.projectId}
+      AND last_write_id = ${o.writeId} AND sheet_revision = ${o.nextRevision})`),
+  };
 }
 
 /** The stale-save error, with whoever last moved the sheet named on it. */
@@ -1572,6 +1730,7 @@ export const applySheetOpsFromClient = createServerFn({ method: "POST" })
        */
       userName?: string | null;
       description?: string | null;
+      requestId?: string | null;
     }) => input,
   )
   .handler(async ({ data }) => {
@@ -1585,12 +1744,23 @@ export const applySheetOpsFromClient = createServerFn({ method: "POST" })
         source: "manual",
         userName: access.name,
         description: data.description ?? null,
+        actor: viewerActor(access),
+        requestId: data.requestId ?? null,
       });
     } catch (err) {
       if (err instanceof SheetOpError) throw new Error(err.message);
       throw err;
     }
   });
+
+/** The signed-in person as a history actor (never from the request body). */
+export function viewerActor(v: {
+  name?: string | null;
+  email?: string | null;
+}): SheetActor {
+  const email = v.email ? v.email.toLowerCase() : null;
+  return { kind: "user", id: email, name: v.name ?? null, email };
+}
 
 /** The `sheet_row_id` of every budget, for a caller building ops by hand. */
 export const BUDGET_SHEET_ROW_IDS = {

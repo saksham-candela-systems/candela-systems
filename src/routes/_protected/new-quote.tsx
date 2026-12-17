@@ -275,6 +275,8 @@ const MATERIAL_MODE_HINT: Record<MaterialMode, string> = {
 type CustomColumnState = SheetColumn;
 
 type GridRow = {
+  /** Raw arithmetic entries ("1+1") beside the evaluated numbers. */
+  cellInputs?: { qty?: string; matUnit?: string; unitHours?: string };
   // Estimate layout — absent on rows saved by the retired retrofit layout,
   // which keep their stored pricing until edited.
   tab?: EstimateTab;
@@ -399,6 +401,17 @@ function applyEstimatePatch(row: GridRow, patch: EstimateRowPatch): GridRow {
     "rateStatus",
   ] as const) {
     if (patch[key] !== undefined) next = { ...next, [key]: patch[key] };
+  }
+  // Arithmetic entries: a number set with a raw entry keeps that text; a
+  // number set any other way (rate pick, paste) drops the old entry.
+  for (const f of ["qty", "matUnit", "unitHours"] as const) {
+    if (patch[f] === undefined) continue;
+    const raw = patch.rawInputs?.[f]?.trim() || null;
+    const inputs = { ...(next.cellInputs ?? {}) };
+    if (raw) inputs[f] = raw;
+    else delete inputs[f];
+    next.cellInputs = Object.keys(inputs).length ? inputs : undefined;
+    if (!next.cellInputs) delete next.cellInputs;
   }
   if (patch.qty !== undefined) next.qty = patch.qty ?? 0;
   if (patch.matUnit !== undefined) {
@@ -839,6 +852,8 @@ function NewProjectPage() {
   const [scope, setScope] = useState("");
   const [internalLaborRate, setInternalLaborRate] = useState(100);
   const [estimateMarkups, setEstimateMarkups] = useState<EstimateMarkup[]>([]);
+  /** Raw arithmetic entry of the labour rate on the Estimate grid. */
+  const [laborRateRaw, setLaborRateRaw] = useState<string | null>(null);
   const [materialMode, setMaterialMode] =
     useState<MaterialMode>("material_supply");
 
@@ -1127,6 +1142,7 @@ function NewProjectPage() {
       scope,
       internalLaborRate,
       estimateMarkups: JSON.stringify(estimateMarkups),
+      estimateInputs: laborRateRaw ? { laborRate: laborRateRaw } : null,
       materialMode,
       incentivesEnabled,
       incentiveAmount,
@@ -1168,6 +1184,7 @@ function NewProjectPage() {
       scope,
       internalLaborRate,
       estimateMarkups,
+      laborRateRaw,
       materialMode,
       incentivesEnabled,
       incentiveAmount,
@@ -1429,6 +1446,7 @@ function NewProjectPage() {
       setUtilityCompany(p.utilityCompany ?? "");
       setScope(p.scope ?? "");
       setInternalLaborRate(p.internalLaborRate ?? 100);
+      setLaborRateRaw(p.estimateInputs?.laborRate ?? null);
       setMaterialMode(p.materialMode ?? "material_supply");
       setIncentivesEnabled(Boolean(p.incentivesEnabled));
       setIncentiveAmount(p.incentiveAmount ?? 0);
@@ -3434,6 +3452,7 @@ function NewProjectPage() {
             // What this form was opened at. If the quote has moved since,
             // the save is refused rather than reverting somebody's work.
             baseRevision: projectMeta?.sheetRevision ?? null,
+            requestId: crypto.randomUUID().replace(/-/g, ""),
           },
         });
         queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -4223,9 +4242,10 @@ function NewProjectPage() {
                   min={0}
                   step="0.01"
                   value={internalLaborRate}
-                  onChange={(e) =>
-                    setInternalLaborRate(Number(e.target.value) || 0)
-                  }
+                  onChange={(e) => {
+                    setInternalLaborRate(Number(e.target.value) || 0);
+                    setLaborRateRaw(null);
+                  }}
                 />
                 <p className="text-xs text-muted-foreground">
                   Example: $100.00/hr — used to price labor minutes per fixture.
@@ -5220,7 +5240,11 @@ function NewProjectPage() {
           <EstimateSheet
             rows={estimateRows}
             laborRate={internalLaborRate > 0 ? internalLaborRate : null}
-            onLaborRateChange={(r) => setInternalLaborRate(r ?? 0)}
+            laborRateRaw={laborRateRaw}
+            onLaborRateChange={(r, raw) => {
+              setInternalLaborRate(r ?? 0);
+              setLaborRateRaw(raw ?? null);
+            }}
             markups={estimateMarkups}
             onMarkupsChange={setEstimateMarkups}
             onRowChange={changeEstimateRow}
@@ -5229,6 +5253,7 @@ function NewProjectPage() {
             onPasteLines={pasteEstimateLines}
             scopeId={projectIdParam ?? (draftId ? -draftId : null)}
             projectName={projectName || customer}
+            historyProjectId={editingProject ? projectIdParam : null}
           />
         </CardContent>
       </Card>

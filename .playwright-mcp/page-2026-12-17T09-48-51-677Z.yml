@@ -1,0 +1,470 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e6]:
+    - list [ref=f1e8]:
+      - listitem [ref=f1e9]:
+        - button [ref=f1e10]
+    - generic [ref=f1e15]:
+      - generic [ref=f1e16]:
+        - generic [ref=f1e17]: Navigation
+        - list [ref=f1e19]:
+          - listitem [ref=f1e20]:
+            - link "Projects" [ref=f1e21] [cursor=pointer]:
+              - /url: /
+          - listitem [ref=f1e32]:
+            - link "Drafts" [ref=f1e33] [cursor=pointer]:
+              - /url: /drafts
+          - listitem [ref=f1e37]:
+            - link "Audits & Files" [ref=f1e38] [cursor=pointer]:
+              - /url: /audits
+          - listitem [ref=f1e43]:
+            - link "Equipment & Material Prices" [ref=f1e44] [cursor=pointer]:
+              - /url: /library/prices
+          - listitem [ref=f1e47]:
+            - link "Installation Time" [ref=f1e48] [cursor=pointer]:
+              - /url: /library/installation-time
+          - listitem [ref=f1e52]:
+            - link "Approvals" [ref=f1e53] [cursor=pointer]:
+              - /url: /approvals
+          - listitem [ref=f1e58]:
+            - link "Settings" [ref=f1e59] [cursor=pointer]:
+              - /url: /settings
+          - listitem [ref=f1e63]:
+            - link "Profile" [ref=f1e64] [cursor=pointer]:
+              - /url: /profile
+      - generic [ref=f1e69]:
+        - generic [ref=f1e70]: Tools
+        - list [ref=f1e72]:
+          - listitem [ref=f1e73]:
+            - link "Lumen AI" [ref=f1e74] [cursor=pointer]:
+              - /url: /lumen-ai
+          - listitem [ref=f1e82]:
+            - link "Background jobs" [ref=f1e83] [cursor=pointer]:
+              - /url: /jobs
+          - listitem [ref=f1e88]:
+            - link "Rate Catalogue" [ref=f1e89] [cursor=pointer]:
+              - /url: /rate-catalogue
+          - listitem [ref=f1e93]:
+            - link "Cost Books" [ref=f1e94] [cursor=pointer]:
+              - /url: /cost-books
+    - button "U" [ref=f1e100]
+  - main [ref=f1e102]:
+    - generic [ref=f1e103]:
+      - generic [ref=f1e104]:
+        - generic [ref=f1e105]:
+          - button "Toggle Sidebar" [ref=f1e106]
+          - separator
+          - navigation "breadcrumb" [ref=f1e109]:
+            - list [ref=f1e110]:
+              - listitem [ref=f1e111]: Candela Systems
+              - listitem [ref=f1e112]
+              - listitem [ref=f1e115]:
+                - link "New Project" [disabled] [ref=f1e116]
+        - textbox "Search projects…" [ref=f1e121]
+      - main [ref=f1e122]:
+        - generic [ref=f1e124]:
+          - generic [ref=f1e125]:
+            - generic [ref=f1e126]:
+              - button "Back to quote" [ref=f1e127]
+              - generic [ref=f1e131]:
+                - heading "Edit Project" [level=1] [ref=f1e133]
+                - paragraph [ref=f1e134]: Opening this project's form…
+            - generic [ref=f1e135]:
+              - generic "Read drawing PDFs into a reviewable estimate" [ref=f1e136]:
+                - button "Drawing history" [ref=f1e137]
+              - button "Cancel" [ref=f1e140]
+              - button "Save & Rebuild Quote" [disabled] [ref=f1e141]
+          - generic [ref=f1e144]:
+            - generic [ref=f1e152]:
+              - generic [ref=f1e153]: Project Details
+              - generic [ref=f1e154]: Project-level questions and inputs that apply to the overall job. Fields marked * are required.
+            - generic [ref=f1e155]:
+              - generic [ref=f1e156]:
+                - paragraph [ref=f1e157]: Basic information
+                - generic [ref=f1e162]:
+                  - generic [ref=f1e163]:
+                    - generic [ref=f1e164]: Customer Name *
+                    - textbox "Customer Name" [ref=f1e165]:
+                      - /placeholder: Acme Corporation
+                  - generic [ref=f1e166]:
+                    - text: Project Name
+                    - textbox "Project Name" [ref=f1e167]:
+                      - /placeholder: Defaults to customer name
+                  - generic [ref=f1e168]:
+                    - text: Estimator
+                    - textbox "Estimator" [ref=f1e169]:
+                      - /placeholder: Your name
+                  - generic [ref=f1e170]:
+                    - text: Estimator email
+                    - textbox "Estimator email" [ref=f1e171]:
+                      - /placeholder: you@company.com
+                    - paragraph [ref=f1e172]: Printed in the quote letterhead as the contact for this estimate.
+              - separator
+              - generic [ref=f1e173]:
+                - paragraph [ref=f1e174]: Jobsite location
+                - generic [ref=f1e178]:
+                  - generic [ref=f1e179]:
+                    - generic [ref=f1e180]: Street Address *
+                    - textbox "Street Address" [ref=f1e181]:
+                      - /placeholder: 123 Main St
+                  - generic [ref=f1e182]:
+                    - text: Building / Unit
+                    - textbox "Building / Unit" [ref=f1e183]:
+                      - /placeholder: Building C, Suite 400
+                  - generic [ref=f1e184]:
+                    - generic [ref=f1e185]: City *
+                    - textbox "City" [ref=f1e186]:
+                      - /placeholder: Chicago
+                  - generic [ref=f1e187]:
+                    - generic [ref=f1e188]: State *
+                    - textbox "State" [ref=f1e189]:
+                      - /placeholder: IL
+                      - text: IL
+                  - generic [ref=f1e190]:
+                    - text: ZIP Code
+                    - textbox "ZIP Code" [ref=f1e191]:
+                      - /placeholder: "60611"
+                  - generic [ref=f1e192]:
+                    - text: Country
+                    - textbox "Country" [ref=f1e193]:
+                      - /placeholder: United States
+                      - text: United States
+              - separator
+              - generic [ref=f1e194]:
+                - paragraph [ref=f1e195]: Customer detailsprinted on the quote — all optional
+                - generic [ref=f1e199]:
+                  - generic [ref=f1e200]:
+                    - generic [ref=f1e201]:
+                      - text: Contact
+                      - button "What does \"Contact\" mean?" [ref=f1e202]
+                    - textbox "Contact" [ref=f1e206]:
+                      - /placeholder: Dana Reyes
+                  - generic [ref=f1e207]:
+                    - generic [ref=f1e208]:
+                      - text: Contact email
+                      - button "What does \"Contact email\" mean?" [ref=f1e209]
+                    - textbox "Contact email" [ref=f1e213]:
+                      - /placeholder: dana@example.com
+                  - generic [ref=f1e214]:
+                    - generic [ref=f1e215]:
+                      - text: Building type
+                      - button "What does \"Building type\" mean?" [ref=f1e216]
+                    - textbox "Building type" [ref=f1e220]:
+                      - /placeholder: Office
+                  - generic [ref=f1e221]:
+                    - generic [ref=f1e222]:
+                      - text: Utility
+                      - button "What does \"Utility\" mean?" [ref=f1e223]
+                    - textbox "Utility" [ref=f1e227]:
+                      - /placeholder: ComEd
+                  - generic [ref=f1e228]:
+                    - generic [ref=f1e229]:
+                      - text: Scope
+                      - button "What does \"Scope\" mean?" [ref=f1e230]
+                    - textbox "Scope" [ref=f1e234]:
+                      - /placeholder: Interior LED retrofit — all floors
+              - separator
+              - generic [ref=f1e235]:
+                - paragraph [ref=f1e236]: Pricing setup
+                - generic [ref=f1e240]:
+                  - generic [ref=f1e241]:
+                    - generic [ref=f1e242]:
+                      - generic [ref=f1e243]: Internal Labor Rate ($/hr) *
+                      - button "What does \"Internal Labor Rate\" mean?" [ref=f1e244]
+                    - spinbutton "Internal Labor Rate ($/hr)" [ref=f1e248]: "100"
+                    - paragraph [ref=f1e249]: "Example: $100.00/hr — used to price labor minutes per fixture."
+                  - generic [ref=f1e250]:
+                    - generic [ref=f1e251]:
+                      - text: Default sales tax %
+                      - button "What does \"Default sales tax %\" mean?" [ref=f1e252]
+                    - spinbutton "Default sales tax %" [ref=f1e256]
+                    - paragraph [ref=f1e257]: Used by rows set to Use project default, and by budgets and extra items. 10.5 means 10.5%; blank means 0%.
+                - generic [ref=f1e258]:
+                  - generic [ref=f1e259]:
+                    - generic [ref=f1e260]: Material Supply / Labor Only / Mix *
+                    - button "What does \"Material Supply / Labor Only / Mix\" mean?" [ref=f1e261]
+                  - radiogroup [ref=f1e265]:
+                    - generic [ref=f1e266]:
+                      - radio [checked]
+                      - radio [checked] [ref=f1e267]
+                      - generic [ref=f1e268]: Material Supply + LaborWe supply the fixtures and do the install.
+                    - generic [ref=f1e269]:
+                      - radio
+                      - radio [ref=f1e270]
+                      - generic [ref=f1e271]: Labor OnlyCustomer supplies material — we bill labor only.
+                    - generic [ref=f1e272]:
+                      - radio
+                      - radio [ref=f1e273]
+                      - generic [ref=f1e274]: Mix of BothSome material supplied by us, some by the customer.
+              - generic [ref=f1e276]:
+                - generic [ref=f1e283]:
+                  - generic [ref=f1e284]:
+                    - text: Incentives?
+                    - button "What does \"Incentives\" mean?" [ref=f1e285]
+                  - paragraph [ref=f1e289]: Turn on if this job qualifies for a utility rebate or other incentive program.
+                - switch
+                - checkbox [ref=f1e290]
+              - generic [ref=f1e291]:
+                - generic [ref=f1e292]:
+                  - paragraph [ref=f1e295]: Energy & incentive rates
+                  - button "What does \"Energy and incentive rates\" mean?" [ref=f1e296]
+                - paragraph [ref=f1e300]: Leave a field blank to use the workspace default. Set one here when this site's utility, tariff or operating hours differ — it changes this project only.
+                - generic [ref=f1e301]:
+                  - generic [ref=f1e302]:
+                    - generic [ref=f1e304]:
+                      - text: Energy rate
+                      - button "What does \"Energy rate\" mean?" [ref=f1e305]
+                    - generic [ref=f1e309]:
+                      - text: $
+                      - spinbutton "Energy rate" [ref=f1e310]
+                      - text: /kWh
+                    - paragraph [ref=f1e311]: Using the workspace default.
+                  - generic [ref=f1e312]:
+                    - generic [ref=f1e314]:
+                      - text: Operating hours
+                      - button "What does \"Operating hours\" mean?" [ref=f1e315]
+                    - generic [ref=f1e319]:
+                      - spinbutton "Operating hours" [ref=f1e320]
+                      - text: h/yr
+                    - paragraph [ref=f1e321]: Using the workspace default.
+                  - generic [ref=f1e322]:
+                    - generic [ref=f1e324]:
+                      - text: Incentive rate
+                      - button "What does \"Incentive rate\" mean?" [ref=f1e325]
+                    - generic [ref=f1e329]:
+                      - text: $
+                      - spinbutton "Incentive rate" [ref=f1e330]
+                      - text: /W
+                    - paragraph [ref=f1e331]: Using the workspace default.
+              - generic [ref=f1e332]:
+                - paragraph [ref=f1e333]:
+                  - text: Overall budgets
+                  - button "What does \"Overall budgets\" mean?" [ref=f1e337]
+                - paragraph [ref=f1e341]: Every bucket below — and every additional item — is added to the customer's total as its own line on the quote.
+                - generic [ref=f1e342]:
+                  - generic [ref=f1e343]:
+                    - generic [ref=f1e344]:
+                      - generic [ref=f1e345]: Equipment Budget
+                      - button "What does \"Equipment Budget\" mean?" [ref=f1e348]
+                    - generic [ref=f1e352]:
+                      - spinbutton "$0.00" [ref=f1e353]
+                      - textbox "Notes (optional)" [ref=f1e354]
+                  - generic [ref=f1e355]:
+                    - generic [ref=f1e356]:
+                      - generic [ref=f1e357]: Dumpster Budget
+                      - button "What does \"Dumpster Budget\" mean?" [ref=f1e362]
+                    - generic [ref=f1e366]:
+                      - spinbutton "$0.00" [ref=f1e367]
+                      - textbox "Notes (optional)" [ref=f1e368]
+                  - generic [ref=f1e369]:
+                    - generic [ref=f1e370]:
+                      - generic [ref=f1e371]: Sample Budget
+                      - button "What does \"Sample Budget\" mean?" [ref=f1e377]
+                    - generic [ref=f1e381]:
+                      - spinbutton "$0.00" [ref=f1e382]
+                      - textbox "Notes (optional)" [ref=f1e383]
+                  - generic [ref=f1e384]:
+                    - generic [ref=f1e385]:
+                      - generic [ref=f1e386]: Misc. Costs
+                      - button "What does \"Misc. Costs\" mean?" [ref=f1e390]
+                    - generic [ref=f1e394]:
+                      - spinbutton "$0.00" [ref=f1e395]
+                      - textbox "Notes (optional)" [ref=f1e396]
+                - generic [ref=f1e397]:
+                  - generic [ref=f1e398]:
+                    - paragraph [ref=f1e399]:
+                      - text: Additional overall items
+                      - button "What does \"Additional overall items\" mean?" [ref=f1e400]
+                    - button "Add Item" [ref=f1e404]
+                  - paragraph [ref=f1e406]: No additional items yet.
+              - generic [ref=f1e407]:
+                - generic [ref=f1e409]:
+                  - generic [ref=f1e410]: File Upload
+                  - button "What does \"File Upload\" mean?" [ref=f1e414]
+                - region "Drop files here to attach them" [ref=f1e418]:
+                  - generic [ref=f1e419]: Drop files or click to browse (optional)
+                  - button "Drop files or click to browse (optional)" [ref=f1e423]
+              - generic [ref=f1e424]:
+                - generic [ref=f1e425]: General Notes(internal — never shown to the customer)
+                - textbox "General Notes(internal — never shown to the customer)" [ref=f1e428]:
+                  - /placeholder: Anything the estimating team should know about this job…
+          - generic [ref=f1e429]:
+            - generic [ref=f1e436]:
+              - generic [ref=f1e437]: Bid package (optional)
+              - generic [ref=f1e438]: Add the whole bid folder or its .zip. When you save, the lighting fixtures are counted from the drawings and the Excel estimate is prepared.
+            - generic [ref=f1e440]:
+              - button "Choose File" [ref=f1e441]
+              - button "Choose File" [ref=f1e442]
+              - generic [ref=f1e443]:
+                - paragraph [ref=f1e444]: Drag the bid package folder or .zip here
+                - generic [ref=f1e445]:
+                  - button "Choose folder" [ref=f1e446]
+                  - button "Choose .zip or files" [ref=f1e449]
+          - generic [ref=f1e453]:
+            - generic [ref=f1e454]:
+              - generic [ref=f1e459]:
+                - generic [ref=f1e460]: Job Costing
+                - generic [ref=f1e461]:
+                  - text: Works like a spreadsheet.
+                  - strong [ref=f1e462]: Copy a block of cells in Excel and paste it straight in
+                  - text: — rows are created as needed. Tab and Enter move cell to cell and start a new row at the end, Ctrl+D copies the cell above, Delete empties a cell and Ctrl+Z undoes. Hover a heading for the ⓘ and its gear, or drag its edge to resize.
+              - generic [ref=f1e463]:
+                - generic [ref=f1e464]:
+                  - button "Undo" [disabled] [ref=f1e465]
+                  - separator
+                  - button "Redo" [disabled] [ref=f1e469]
+                - button "Scan" [ref=f1e473]
+                - button "Expand sheet to full screen" [ref=f1e477]
+            - separator
+            - generic [ref=f1e484]:
+              - generic [ref=f1e485]:
+                - generic [ref=f1e486]:
+                  - generic [ref=f1e487]:
+                    - text: Labour rate ($/hr)
+                    - textbox "Labour rate per hour" [ref=f1e489]:
+                      - /placeholder: e.g. 81
+                      - text: "100"
+                  - paragraph [ref=f1e490]: Labor $ = Total hrs × this rate. Leave it blank to show hours only.
+                - generic [ref=f1e491]:
+                  - button "History" [ref=f1e492]
+                  - button "CSV" [ref=f1e496]
+                  - button "Excel" [ref=f1e500]
+              - tablist [ref=f1e507]:
+                - tab "Electrical1 · $0.00" [selected] [ref=f1e508]:
+                  - text: Electrical
+                  - generic [ref=f1e509]: 1 · $0.00
+                - tab "Fire Alarm0 · $0.00" [ref=f1e510]:
+                  - text: Fire Alarm
+                  - generic [ref=f1e511]: 0 · $0.00
+                - tab "Communications0 · $0.00" [ref=f1e512]:
+                  - text: Communications
+                  - generic [ref=f1e513]: 0 · $0.00
+              - table [ref=f1e515]:
+                - rowgroup [ref=f1e516]:
+                  - row [ref=f1e517]:
+                    - columnheader "#" [ref=f1e518]
+                    - columnheader "DWG" [ref=f1e519]
+                    - columnheader "CSI no." [ref=f1e520]
+                    - columnheader "Description" [ref=f1e521]
+                    - columnheader "Qty" [ref=f1e522]
+                    - columnheader "Calc" [ref=f1e523]
+                    - columnheader "Unit" [ref=f1e524]
+                    - columnheader "$/Unit mat" [ref=f1e525]
+                    - columnheader "$ Total mat" [ref=f1e526]
+                    - columnheader "Unit hrs" [ref=f1e527]
+                    - columnheader "Total hrs" [ref=f1e528]
+                    - columnheader "Labor $" [ref=f1e529]
+                    - columnheader "Line total" [ref=f1e530]
+                    - columnheader "Source" [ref=f1e531]
+                    - columnheader "Status" [ref=f1e532]
+                    - columnheader "Evidence" [ref=f1e533]
+                - rowgroup [ref=f1e534]:
+                  - row [ref=f1e535]:
+                    - cell [ref=f1e536]:
+                      - button "26 — Electrical" [expanded] [ref=f1e537]
+                    - cell "$0.00" [ref=f1e540]
+                    - cell [ref=f1e541]
+                    - cell "0" [ref=f1e542]
+                    - cell "$0.00" [ref=f1e543]
+                    - cell "$0.00" [ref=f1e544]
+                    - cell [ref=f1e545]
+                  - row [ref=f1e546]:
+                    - cell [ref=f1e547]:
+                      - button "Unassigned items" [expanded] [ref=f1e548]
+                    - cell "$0.00" [ref=f1e551]
+                    - cell [ref=f1e552]
+                    - cell "0" [ref=f1e553]
+                    - cell "$0.00" [ref=f1e554]
+                    - cell "$0.00" [ref=f1e555]
+                    - cell [ref=f1e556]
+                  - row [ref=f1e557]:
+                    - cell [ref=f1e558]:
+                      - generic [ref=f1e559]:
+                        - text: "1"
+                        - button "Remove line 1" [ref=f1e560]
+                    - cell [ref=f1e564]:
+                      - textbox "DWG line 1" [ref=f1e565]
+                    - cell [ref=f1e566]:
+                      - textbox "CSI no. line 1" [ref=f1e567]
+                    - cell [ref=f1e568]:
+                      - textbox "Description line 1" [ref=f1e569]:
+                        - /placeholder: Item description
+                    - cell [ref=f1e570]:
+                      - textbox "Qty line 1" [ref=f1e573]
+                    - cell [ref=f1e574]:
+                      - textbox "Calc line 1" [ref=f1e575]
+                    - cell [ref=f1e576]:
+                      - combobox "Unit line 1" [ref=f1e578]:
+                        - option "EA" [selected]
+                        - option "LF"
+                        - option "SF"
+                        - option "CY"
+                        - option "LS"
+                    - cell [ref=f1e582]:
+                      - textbox "$/Unit mat line 1" [ref=f1e585]
+                    - cell [ref=f1e586]
+                    - cell [ref=f1e587]:
+                      - textbox "Unit hrs line 1" [ref=f1e590]
+                    - cell [ref=f1e591]
+                    - cell [ref=f1e592]
+                    - cell [ref=f1e593]
+                    - cell [ref=f1e594]:
+                      - button "Choose rate…" [ref=f1e595]
+                    - cell [ref=f1e596]
+                    - cell [ref=f1e597]:
+                      - button "History for line 1" [ref=f1e598]
+                - rowgroup [ref=f1e602]:
+                  - row [ref=f1e603]:
+                    - cell "Electrical subtotal" [ref=f1e604]
+                    - cell "$0.00" [ref=f1e605]
+                    - cell [ref=f1e606]
+                    - cell "0" [ref=f1e607]
+                    - cell "$0.00" [ref=f1e608]
+                    - cell "$0.00" [ref=f1e609]
+                    - cell [ref=f1e610]
+                  - row [ref=f1e611]:
+                    - cell "Electrical total" [ref=f1e612]
+                    - cell "$0.00" [ref=f1e613]
+                    - cell [ref=f1e614]
+                  - row [ref=f1e615]:
+                    - cell "Grand total (all tabs)" [ref=f1e616]
+                    - cell "$0.00" [ref=f1e617]
+                    - cell [ref=f1e618]
+              - generic [ref=f1e619]:
+                - button "Add line to Electrical" [ref=f1e620]
+                - button "Add markup line" [ref=f1e622]
+                - paragraph [ref=f1e624]: Paste a block from Excel into any cell. With headers, columns are matched by name.
+          - generic [ref=f1e626]:
+            - generic [ref=f1e627]:
+              - generic [ref=f1e628]:
+                - paragraph [ref=f1e629]:
+                  - text: Fixture Qty
+                  - button "What does \"Fixture Qty\" mean?" [ref=f1e630]
+                - paragraph [ref=f1e634]: "0"
+              - separator
+              - generic [ref=f1e635]:
+                - paragraph [ref=f1e636]:
+                  - text: Total labour
+                  - button "What does \"Total labour\" mean?" [ref=f1e637]
+                - paragraph [ref=f1e641]: 0 min
+              - separator
+              - generic [ref=f1e642]:
+                - paragraph [ref=f1e643]:
+                  - text: Grid Subtotal
+                  - button "What does \"Grid Subtotal\" mean?" [ref=f1e644]
+                - paragraph [ref=f1e648]: $0.00
+              - separator
+              - generic [ref=f1e649]:
+                - paragraph [ref=f1e650]:
+                  - text: Budgets + Items
+                  - button "What does \"Budgets + Items\" mean?" [ref=f1e651]
+                - paragraph [ref=f1e655]: $0.00
+              - separator
+              - generic [ref=f1e656]:
+                - paragraph [ref=f1e657]:
+                  - text: Estimated Project Total
+                  - button "What does \"Estimated Project Total\" mean?" [ref=f1e658]
+                - paragraph [ref=f1e662]: $0.00
+            - button "Save & Rebuild Quote" [disabled] [ref=f1e663]
+          - generic [ref=f1e667]:
+            - button "Ask Lumen AI" [ref=f1e668]
+            - text: Ask Lumen about this costing

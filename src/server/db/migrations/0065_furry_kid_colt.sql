@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "last_write_id" text;

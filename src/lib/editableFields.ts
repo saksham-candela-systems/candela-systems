@@ -5,7 +5,11 @@
  * unit/range/precision rules.
  */
 import type { NumericFieldSpec } from "@/lib/numericExpression";
+import { ESTIMATE_SPECS } from "@/lib/sheetExpressions";
 import { QTY_BASES, TAKEOFF_UNITS } from "@/lib/takeoff/types";
+
+const txt = (label: string, maxLength: number) =>
+  ({ kind: "text", label, nullable: true, maxLength }) as const;
 
 export type TextFieldSpec = {
   kind: "text";
@@ -111,6 +115,30 @@ export const EDITABLE_TABLES = {
       },
     },
   },
+  /**
+   * Estimate (job costing) sheet on the project form: lines, markup lines and
+   * the labour rate share one history (scope = the project's sheet).
+   */
+  estimate_rows: {
+    label: "Job costing sheet",
+    fields: {
+      qty: { kind: "number", ...ESTIMATE_SPECS.qty },
+      matUnit: { kind: "number", ...ESTIMATE_SPECS.matUnit },
+      unitHours: { kind: "number", ...ESTIMATE_SPECS.unitHours },
+      laborRate: { kind: "number", ...ESTIMATE_SPECS.laborRate },
+      pct: { kind: "number", ...ESTIMATE_SPECS.markupPct },
+      description: txt("Description", 500),
+      dwg: txt("DWG", 40),
+      csi: txt("CSI no.", 40),
+      calcText: txt("Calc", 200),
+      unit: txt("Unit", 12),
+      tab: txt("Tab", 40),
+      rateSource: txt("Rate source", 300),
+      label: txt("Markup label", 120),
+      kind: txt("Markup kind", 40),
+      basis: txt("Markup basis", 40),
+    },
+  },
 } as const satisfies Record<
   string,
   { label: string; fields: Record<string, EditableFieldSpec> }
@@ -139,7 +167,15 @@ export function fieldLabel(table: string, field: string | null): string {
       { fields: Record<string, EditableFieldSpec> }
     >
   )[table];
-  return t?.fields[field]?.label ?? field;
+  return (
+    t?.fields[field]?.label ??
+    (table.startsWith("estimate_")
+      ? EDITABLE_TABLES.estimate_rows.fields[
+          field as keyof typeof EDITABLE_TABLES.estimate_rows.fields
+        ]?.label
+      : undefined) ??
+    field
+  );
 }
 
 /** JSON-typed value stored in history. */

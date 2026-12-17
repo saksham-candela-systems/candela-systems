@@ -67,6 +67,8 @@ export type EstimateMarkup = {
   basis: MarkupBasis;
   /** Percentage as typed (10 = 10%). Null = not entered yet → contributes nothing. */
   pct: number | null;
+  /** Raw arithmetic entry of `pct` ("10+5"); the server evaluates it. */
+  pctRaw?: string | null;
 };
 
 /** The inputs of one estimate line. `null` = not entered. */
@@ -129,6 +131,8 @@ export type EstimateSourceRow = {
   materialCost: number;
   laborMinutes: number;
   unresolvedRates?: string;
+  /** Raw arithmetic entries ("1+1") beside the evaluated numbers. */
+  cellInputs?: { qty?: string; matUnit?: string; unitHours?: string };
   drawingSource?: string;
   csi?: string | null;
   dwg?: string | null;

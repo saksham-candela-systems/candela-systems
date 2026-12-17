@@ -66,6 +66,8 @@ export const CLONE_EXCLUDED_PROJECT_FIELDS = [
   "sheetRevision",
   /** Same, and it must equal `sheetRevision` or the copy re-projects on open. */
   "projectedRevision",
+  /** Names the original's last sheet write (history guard); not the copy's. */
+  "lastWriteId",
   /**
    * Whether the ORIGINAL's sheet had to be rebuilt to match its quote. The
    * copy is being created from a sheet that is already correct, so it has
@@ -293,6 +295,7 @@ export function cloneProjectRow(
     status: _status,
     sheetRevision: _sheetRevision,
     projectedRevision: _projectedRevision,
+    lastWriteId: _lastWriteId,
     sheetReconciledAt: _sheetReconciledAt,
     ...rest
   } = source;

@@ -78,6 +78,11 @@ export type DraftGridRow = {
   itemKind?: "fixture" | "equipment";
   drawingSource?: string;
   unresolvedRates?: string;
+  /**
+   * What the estimator typed in an arithmetic-enabled cell, kept as literal
+   * text ("1+1"); the numeric fields hold the server-evaluated value.
+   */
+  cellInputs?: { qty?: string; matUnit?: string; unitHours?: string };
   id: string;
   description: string;
   ledRetrofit: string;
@@ -193,6 +198,8 @@ export type DraftPayload = {
   internalLaborRate: number;
   /** JSON `EstimateMarkup[]` — the Estimate grid's per-tab markups. */
   estimateMarkups?: string;
+  /** Raw arithmetic entry of the labour rate ("80+5"); number above wins. */
+  estimateInputs?: { laborRate?: string } | null;
   materialMode: "material_supply" | "labor_only" | "mix";
 
   // Incentives

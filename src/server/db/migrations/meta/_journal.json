@@ -456,6 +456,13 @@
       "when": 1797496019131,
       "tag": "0064_high_angel",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797500419458,
+      "tag": "0065_furry_kid_colt",
+      "breakpoints": true
     }
   ]
 }

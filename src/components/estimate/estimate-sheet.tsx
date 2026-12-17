@@ -20,6 +20,12 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { Fragment, useMemo, useState } from "react";
+import {
+  ChangeHistoryDialog,
+  RowHistoryButton,
+  TableHistoryButton,
+} from "@/components/editable/change-history";
+import { ExpressionCell } from "@/components/editable/expression-cell";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +48,6 @@ import {
   type MarkupBasis,
   type MarkupKind,
   type Money,
-  parseNumberCell,
   RATE_STATUS_LABEL,
   type RateStatus,
   type SectionNode,
@@ -55,6 +60,12 @@ import {
   type PastedLine,
   parseEstimatePaste,
 } from "@/lib/estimate/paste";
+import { evaluateCell } from "@/lib/numericExpression";
+import {
+  ESTIMATE_SPECS,
+  liveRaw,
+  type RowExprField,
+} from "@/lib/sheetExpressions";
 import { cn } from "@/lib/utils";
 import { EstimateEvidenceDialog } from "./estimate-evidence-dialog";
 import { EstimateRatePicker, type PickedRate } from "./estimate-rate-picker";
@@ -72,6 +83,8 @@ export type EstimateRowPatch = {
   rateStatus?: RateStatus | null;
   tab?: EstimateTab;
   sectionPath?: string | null;
+  /** Raw arithmetic entries for the numbers set in this patch. */
+  rawInputs?: Partial<Record<RowExprField, string | null>>;
 };
 
 const USD = new Intl.NumberFormat("en-US", {
@@ -165,6 +178,7 @@ function CellInput({
 export function EstimateSheet({
   rows,
   laborRate,
+  laborRateRaw = null,
   onLaborRateChange,
   markups,
   onMarkupsChange,
@@ -174,11 +188,13 @@ export function EstimateSheet({
   onPasteLines,
   scopeId,
   projectName,
+  historyProjectId = null,
 }: {
   rows: EstimateSourceRow[];
   /** $/hr; null = blank → hours only. */
   laborRate: number | null;
-  onLaborRateChange: (rate: number | null) => void;
+  laborRateRaw?: string | null;
+  onLaborRateChange: (rate: number | null, raw?: string | null) => void;
   markups: EstimateMarkup[];
   onMarkupsChange: (m: EstimateMarkup[]) => void;
   onRowChange: (id: string, patch: EstimateRowPatch) => void;
@@ -194,10 +210,21 @@ export function EstimateSheet({
   /** Takeoff scope (project id, or −draft id) for evidence and rate choices. */
   scopeId: number | null;
   projectName: string;
+  /** Saved project whose change history the History buttons show. */
+  historyProjectId?: number | null;
 }) {
   const [tab, setTab] = useState<EstimateTab>("electrical");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [picker, setPicker] = useState<EstimateLine | null>(null);
+  const [historyRow, setHistoryRow] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyTarget =
+    historyProjectId !== null
+      ? ({ table: "estimate_rows", projectId: historyProjectId } as const)
+      : null;
   const [evidence, setEvidence] = useState<EstimateLine | null>(null);
   const [pasteReport, setPasteReport] = useState<
     { row: number; reason: string; text: string }[] | null
@@ -368,7 +395,32 @@ export function EstimateSheet({
         />
       </td>
     );
-    const num = (v: string) => (v.trim() === "" ? null : parseNumberCell(v));
+    const exprCell = (field: RowExprField, value: number | null) => {
+      const spec = ESTIMATE_SPECS[field];
+      return (
+        <td className={TD}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: focus tracking only */}
+          <div onFocus={() => setFocus({ rowId: l.id, field })}>
+            <ExpressionCell
+              label={`${ESTIMATE_COLUMNS.find((c) => c.field === field)?.label} line ${l.index + 1}`}
+              value={value}
+              raw={liveRaw(src?.cellInputs?.[field], value, spec)}
+              spec={spec}
+              className={cn(CELL, "h-8")}
+              onPaste={(e) => handlePaste(e, l.id, field)}
+              onCommit={async (raw) => {
+                const r = evaluateCell(raw, spec);
+                if (!r.ok) throw new Error(r.error);
+                onRowChange(l.id, {
+                  [field]: r.stored,
+                  rawInputs: { [field]: r.isExpression ? r.raw : null },
+                });
+              }}
+            />
+          </div>
+        </td>
+      );
+    };
     return (
       <tr
         key={l.id}
@@ -416,17 +468,7 @@ export function EstimateSheet({
             </p>
           )}
         </td>
-        {cell(
-          "qty",
-          l.qty === null || l.qty === 0 ? "" : String(l.qty),
-          (v) => {
-            const n = num(v);
-            if (v.trim() !== "" && n === null)
-              return toast.error(`“${v}” is not a quantity.`);
-            onRowChange(l.id, { qty: n });
-          },
-          true,
-        )}
+        {exprCell("qty", l.qty === 0 && !src?.cellInputs?.qty ? null : l.qty)}
         {cell("calcText", l.calcText ?? "", (v) =>
           onRowChange(l.id, { calcText: v.trim() || null }),
         )}
@@ -444,29 +486,9 @@ export function EstimateSheet({
             ))}
           </NativeSelect>
         </td>
-        {cell(
-          "matUnit",
-          l.matUnit === null ? "" : String(l.matUnit),
-          (v) => {
-            const n = num(v);
-            if (v.trim() !== "" && n === null)
-              return toast.error(`“${v}” is not a price.`);
-            onRowChange(l.id, { matUnit: n });
-          },
-          true,
-        )}
+        {exprCell("matUnit", l.matUnit)}
         <td className={RO}>{money(l.maths.totalMat)}</td>
-        {cell(
-          "unitHours",
-          l.unitHours === null ? "" : String(l.unitHours),
-          (v) => {
-            const n = num(v);
-            if (v.trim() !== "" && n === null)
-              return toast.error(`“${v}” is not a number of hours.`);
-            onRowChange(l.id, { unitHours: n });
-          },
-          true,
-        )}
+        {exprCell("unitHours", l.unitHours)}
         <td className={RO}>{hours(l.maths.totalHrs)}</td>
         <td className={RO}>{money(l.maths.laborDollars)}</td>
         <td
@@ -521,6 +543,18 @@ export function EstimateSheet({
               View
             </Button>
           ) : null}
+          {historyTarget && (
+            <RowHistoryButton
+              label={l.description || `line ${l.index + 1}`}
+              onClick={() => {
+                setHistoryRow({
+                  id: l.id,
+                  label: l.description || `Line ${l.index + 1}`,
+                });
+                setHistoryOpen(true);
+              }}
+            />
+          )}
         </td>
       </tr>
     );
@@ -550,23 +584,17 @@ export function EstimateSheet({
           {/* biome-ignore lint/a11y/noLabelWithoutControl: the input is nested inside the label */}
           <label className="flex flex-col gap-1 text-xs font-medium">
             Labour rate ($/hr)
-            <Input
-              aria-label="Labour rate per hour"
-              className="h-8 w-28 text-right tabular-nums"
-              inputMode="decimal"
+            <ExpressionCell
+              label="Labour rate per hour"
+              value={laborRate}
+              raw={liveRaw(laborRateRaw, laborRate, ESTIMATE_SPECS.laborRate)}
+              spec={ESTIMATE_SPECS.laborRate}
               placeholder="e.g. 81"
-              defaultValue={laborRate ?? ""}
-              key={laborRate ?? "blank"}
-              onBlur={(e) => {
-                const v = e.target.value.trim();
-                const n = v === "" ? null : parseNumberCell(v);
-                if (v !== "" && (n === null || n < 0)) {
-                  toast.error(
-                    "Enter a labour rate in $/hr, or leave it blank.",
-                  );
-                  return;
-                }
-                onLaborRateChange(n);
+              className="w-28"
+              onCommit={async (raw) => {
+                const r = evaluateCell(raw, ESTIMATE_SPECS.laborRate);
+                if (!r.ok) throw new Error(r.error);
+                onLaborRateChange(r.stored, r.isExpression ? r.raw : null);
               }}
             />
           </label>
@@ -575,6 +603,13 @@ export function EstimateSheet({
           </p>
         </div>
         <div className="flex gap-2">
+          {historyTarget ? (
+            <TableHistoryButton target={historyTarget} />
+          ) : (
+            <span className="self-center text-xs text-muted-foreground">
+              History starts once the project is created.
+            </span>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -743,21 +778,27 @@ export function EstimateSheet({
                 </td>
                 <td className={cn(TD, "px-1")} colSpan={2}>
                   <div className="flex items-center gap-1">
-                    <Input
-                      aria-label="Markup percent"
-                      className="h-7 w-16 text-right text-xs tabular-nums"
-                      inputMode="decimal"
+                    <ExpressionCell
+                      label="Markup percent"
+                      value={m.pct}
+                      raw={liveRaw(
+                        markups.find((x) => x.id === m.id)?.pctRaw,
+                        m.pct,
+                        ESTIMATE_SPECS.markupPct,
+                      )}
+                      spec={ESTIMATE_SPECS.markupPct}
                       placeholder="%"
-                      defaultValue={m.pct ?? ""}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        const n =
-                          v === ""
-                            ? null
-                            : parseNumberCell(v.replace(/%$/, ""));
-                        if (v !== "" && n === null)
-                          return toast.error("Enter a percentage.");
-                        setMarkup(m.id, { pct: n });
+                      className="h-7 w-20 text-xs"
+                      onCommit={async (raw) => {
+                        const r = evaluateCell(
+                          raw.replace(/%\s*$/, ""),
+                          ESTIMATE_SPECS.markupPct,
+                        );
+                        if (!r.ok) throw new Error(r.error);
+                        setMarkup(m.id, {
+                          pct: r.stored,
+                          pctRaw: r.isExpression ? r.raw : null,
+                        });
                       }}
                     />
                     <span className="text-xs">%</span>
@@ -861,6 +902,14 @@ export function EstimateSheet({
             });
             setPicker(null);
           }}
+        />
+      )}
+      {historyTarget && (
+        <ChangeHistoryDialog
+          target={historyTarget}
+          row={historyRow}
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
         />
       )}
       {evidence && scopeId !== null && (

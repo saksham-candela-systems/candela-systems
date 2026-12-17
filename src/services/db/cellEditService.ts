@@ -220,7 +220,7 @@ export const getTakeoffCellState = createServerFn({ method: "GET" })
 export const listTableHistory = createServerFn({ method: "GET" })
   .inputValidator(
     (input: {
-      table: "takeoff_rows" | "cost_book_company_rates";
+      table: "takeoff_rows" | "cost_book_company_rates" | "estimate_rows";
       projectId?: number;
       runId?: number;
       setId?: number;
@@ -243,6 +243,17 @@ export const listTableHistory = createServerFn({ method: "GET" })
       // Same access rule as the rows themselves.
       const run = await takeoffRun(data.projectId, data.runId);
       scopeKey = scopeOfRun(run.id);
+    } else if (data.table === "estimate_rows") {
+      if (!Number.isInteger(data.projectId) || (data.projectId ?? 0) <= 0)
+        throw new Error("Choose a project.");
+      const { db, S, eq } = await deps();
+      const [p] = await db
+        .select({ id: S.projects.id })
+        .from(S.projects)
+        .where(eq(S.projects.id, data.projectId as number));
+      if (!p) throw new Error("That project no longer exists.");
+      const { sheetScopeKey } = await import("@/services/db/sheetWriteService");
+      scopeKey = sheetScopeKey(p.id);
     } else {
       if (!Number.isInteger(data.setId)) throw new Error("Choose a cost book.");
       scopeKey = `cost_book:set:${data.setId}`;

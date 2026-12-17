@@ -725,6 +725,34 @@ export const createProjectFromIntake = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("create a project");
 
+    // Arithmetic entries: evaluated here, independently. A new project's
+    // line items come from the same form numbers, so a number that does not
+    // match its own raw entry (or an invalid entry) refuses the create.
+    if (data.intakeSnapshot) {
+      const { normalizeSheetExpressions } = await import(
+        "@/lib/sheetExpressions"
+      );
+      const res = normalizeSheetExpressions(data.intakeSnapshot as never);
+      if (res.errors.length > 0)
+        throw new Error(
+          `${res.errors[0].where}: ${res.errors[0].error} Nothing was saved.`,
+        );
+      const nums = (s: {
+        rows: { qty: unknown; materialCost: unknown; laborMinutes: unknown }[];
+        internalLaborRate?: unknown;
+        estimateMarkups?: unknown;
+      }) =>
+        JSON.stringify([
+          s.rows.map((r) => [r.qty, r.materialCost, r.laborMinutes]),
+          Number(s.internalLaborRate) || 0,
+          s.estimateMarkups ?? null,
+        ]);
+      if (nums(res.sheet as never) !== nums(data.intakeSnapshot as never))
+        throw new Error(
+          "A calculated value did not match its entry. Reload the form and re-enter it. Nothing was saved.",
+        );
+    }
+
     {
       const { sheetTaxErrors } = await import("@/lib/sheetModel");
       const taxErrors = sheetTaxErrors(sheetFromIntake(data));
@@ -1663,6 +1691,8 @@ export const getProjectIntake = createServerFn({ method: "GET" })
 
 export type UpdateProjectIntakeInput = {
   projectId: number;
+  /** Idempotency key for the sheet write + its change history. */
+  requestId?: string | null;
   payload: ProjectIntakePayload;
   /** Attachments the user removed while editing — deleted from the project. */
   removedFileIds?: number[];
@@ -1701,9 +1731,8 @@ export const updateProjectFromIntake = createServerFn({ method: "POST" })
     // Reconcile before anything else, so the revision compared against below
     // is the one the form will be measured by, and a legacy project's sheet
     // exists to be replaced.
-    const { applySheetOpsToProject, ensureSheetIdentity } = await import(
-      "@/services/db/sheetWriteService"
-    );
+    const { applySheetOpsToProject, ensureSheetIdentity, viewerActor } =
+      await import("@/services/db/sheetWriteService");
     await ensureSheetIdentity(data.projectId);
 
     const [project] = await db
@@ -1832,6 +1861,8 @@ export const updateProjectFromIntake = createServerFn({ method: "POST" })
       baseRevision: data.baseRevision ?? null,
       source: "form",
       userName: access.name,
+      actor: viewerActor(access),
+      requestId: data.requestId ?? null,
       description:
         "Saved the project form (costing sheet replaced; line items re-projected).",
     });

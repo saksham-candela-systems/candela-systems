@@ -311,6 +311,9 @@ beforeEach(async () => {
     takeoffRates: schema.takeoffRates,
     takeoffExports: schema.takeoffExports,
     takeoffCache: schema.takeoffCache,
+    changeEvents: schema.changeEvents,
+    editRevisions: schema.editRevisions,
+    cellInputs: schema.cellInputs,
   });
   holder.db = db;
   expect(await getDb()).toBe(db);
@@ -449,6 +452,7 @@ describe("takeoff recovery", () => {
     const store = {
       claim: async () => ({ ...job }),
       heartbeat: async () => true,
+      guard: async <T>(_id: number, _o: string, w: PromiseLike<T>) => w,
       completeStep: async (_id: number, _o: string, r: { done: boolean }) => {
         calls.push(r.done ? "done" : "progress");
         return true;

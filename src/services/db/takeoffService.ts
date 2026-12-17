@@ -999,26 +999,44 @@ export const reviewTakeoffRows = createServerFn({ method: "POST" })
               ? ("rejected" as const)
               : ("proposed" as const),
       }));
-    for (const status of [
-      "edited",
-      "accepted",
-      "rejected",
-      "proposed",
-    ] as const) {
-      const group = changes
-        .filter((c) => c.status === status)
-        .map((c) => c.row.id);
-      if (group.length)
-        await db
-          .update(S.takeoffRows)
-          .set({ reviewStatus: status, updatedAt: new Date() })
-          .where(
-            and(
-              eq(S.takeoffRows.runId, run.id),
-              inArray(S.takeoffRows.id, group),
+    // Status change + one grouped history action, in one transaction.
+    const { sessionActor, commitEdits } = await import("@/server/cellEdits");
+    const { randomUUID } = await import("node:crypto");
+    await commitEdits({
+      entityTable: "takeoff_rows",
+      scopeKey: `takeoff_rows:run:${run.id}`,
+      projectId: run.projectId ?? null,
+      requestId: `review_${randomUUID().replace(/-/g, "")}`,
+      actor: await sessionActor("review takeoff rows"),
+      rows: changes
+        .filter((c) => c.status !== c.row.reviewStatus)
+        .map((c) => ({
+          rowId: c.row.id,
+          rowLabel: c.row.description,
+          baseRevision: null,
+          domainWrite: db
+            .update(S.takeoffRows)
+            .set({ reviewStatus: c.status, updatedAt: new Date() })
+            .where(
+              and(
+                eq(S.takeoffRows.runId, run.id),
+                eq(S.takeoffRows.id, c.row.id),
+              ),
             ),
-          );
-    }
+          cells: [],
+          events: [
+            {
+              field: "reviewStatus",
+              operation: "status" as const,
+              beforeRaw: c.row.reviewStatus,
+              afterRaw: c.status,
+              beforeValue: { s: c.row.reviewStatus },
+              afterValue: { s: c.status },
+              unit: null,
+            },
+          ],
+        })),
+    });
     if (changes.length)
       await db.insert(S.takeoffCorrections).values(
         changes.map(({ row, status }) => ({
@@ -1232,7 +1250,35 @@ export const addTakeoffRow = createServerFn({ method: "POST" })
         addedBy: viewer.name ?? viewer.email ?? null,
       }),
     };
-    await db.insert(S.takeoffRows).values(row);
+    const { sessionActor, commitEdits } = await import("@/server/cellEdits");
+    // Row + its creation event in one transaction.
+    await commitEdits({
+      entityTable: "takeoff_rows",
+      scopeKey: `takeoff_rows:run:${run.id}`,
+      projectId: run.projectId ?? null,
+      requestId: `add_${id}`,
+      actor: await sessionActor("add a takeoff row"),
+      rows: [
+        {
+          rowId: id,
+          rowLabel: row.description,
+          baseRevision: null,
+          domainWrite: db.insert(S.takeoffRows).values(row),
+          cells: [],
+          events: [
+            {
+              field: "*",
+              operation: "create",
+              beforeRaw: null,
+              afterRaw: `${row.description} · ${row.qty ?? "unknown"} ${row.unit}`,
+              beforeValue: null,
+              afterValue: row.qty === null ? null : { n: row.qty },
+              unit: row.unit,
+            },
+          ],
+        },
+      ],
+    });
     await record(
       run.id,
       id,
@@ -1716,34 +1762,51 @@ export const updateFeeder = createServerFn({ method: "POST" })
       const { measureFeederRoute } = await import(
         "@/lib/takeoff/evidence/feeders"
       );
-      const { db: d0, S: S0, and: and0, eq: eq0 } = await deps();
-      const [sheet] = await d0
+      const { resolveRouteSheet, routeVerticesError } = await import(
+        "@/lib/takeoff/evidence/feeders"
+      );
+      const { db: d0, S: S0, eq: eq0 } = await deps();
+      const runSheets = await d0
         .select({
+          id: S0.takeoffSheets.id,
+          sheetLabel: S0.takeoffSheets.sheetLabel,
+          building: S0.takeoffSheets.building,
+          fileHash: S0.takeoffSheets.fileHash,
+          pageNumber: S0.takeoffSheets.pageNumber,
           scaleText: S0.takeoffSheets.scaleText,
           scaleNone: S0.takeoffSheets.scaleNone,
+          widthPt: S0.takeoffSheets.widthPt,
+          heightPt: S0.takeoffSheets.heightPt,
         })
         .from(S0.takeoffSheets)
-        .where(
-          and0(
-            eq0(S0.takeoffSheets.runId, run.id),
-            eq0(S0.takeoffSheets.sheetLabel, calc.route.sheetLabel),
-          ),
-        );
-      if (!sheet)
-        throw new Error(
-          `Sheet ${calc.route.sheetLabel} is not part of this takeoff.`,
-        );
-      if (
-        calc.route.vertices.some(
-          (v) => !Number.isFinite(v.x) || !Number.isFinite(v.y),
-        )
-      )
-        throw new Error("Route vertices must be numbers (PDF points).");
+        .where(eq0(S0.takeoffSheets.runId, run.id));
+      const found = resolveRouteSheet(calc.route, runSheets);
+      if ("error" in found) throw new Error(found.error);
+      const sheet = found.sheet;
+      const vErr = routeVerticesError(calc.route.vertices, sheet);
+      if (vErr) throw new Error(vErr);
       const m = measureFeederRoute({
         route: calc.route,
         sheetScaleText: sheet.scaleText,
         sheetScaleNone: sheet.scaleNone,
       });
+      calc.route = {
+        ...calc.route,
+        sheetId: sheet.id,
+        building: sheet.building ?? null,
+        source: {
+          sheetId: sheet.id,
+          building: sheet.building ?? null,
+          sheetLabel: sheet.sheetLabel ?? calc.route.sheetLabel,
+          fileHash: sheet.fileHash,
+          page: sheet.pageNumber,
+          scaleText: sheet.scaleText,
+          scaleLabel: calc.route.scaleLabel,
+          widthPt: sheet.widthPt,
+          heightPt: sheet.heightPt,
+          frame: "pdf-points",
+        },
+      };
       calc.route = { ...calc.route, feet: m.feet, why: m.why };
       calc.routeLengthFt = m.feet;
       calc.lengthBasis = m.basis;

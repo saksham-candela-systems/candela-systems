@@ -468,24 +468,45 @@ const unitRect = (r: { x: number; y: number; w: number; h: number }) =>
  * rectangle, normalised page coordinates) so enlarged instances are matched
  * one by one, then rebuilds from stored pages.
  */
+type ViewLinkInput = {
+  enlarged: { fileSha: string; page: number };
+  main: { fileSha: string; page: number };
+  enlargedRect: { x: number; y: number; w: number; h: number };
+  mainRect: { x: number; y: number; w: number; h: number };
+  reason: string;
+};
+function validateViewLink<T extends ViewLinkInput>(input: T): T {
+  const ref = (r: { fileSha: string; page: number } | undefined) =>
+    !!r &&
+    typeof r.fileSha === "string" &&
+    /^[0-9a-f]{8,128}$/i.test(r.fileSha) &&
+    Number.isInteger(r.page) &&
+    r.page >= 1;
+  if (!ref(input.enlarged) || !ref(input.main))
+    throw new Error("Choose both the enlarged view and the main plan.");
+  if (!unitRect(input.enlargedRect) || !unitRect(input.mainRect))
+    throw new Error(
+      "Rectangles must lie inside the page: x, y ≥ 0, width/height > 0, x+width ≤ 1, y+height ≤ 1.",
+    );
+  if (!input.reason?.trim()) throw new Error("Give a reason for the link.");
+  return input;
+}
+
 export const linkEnlargedView = createServerFn({ method: "POST" })
   .inputValidator(
     (input: {
       projectId: number;
       takeoffId: number;
-      enlargedSheet: string;
-      mainSheet: string;
+      /** Exact source pages (file content hash + physical page). */
+      enlarged: { fileSha: string; page: number };
+      main: { fileSha: string; page: number };
       enlargedRect: { x: number; y: number; w: number; h: number };
       mainRect: { x: number; y: number; w: number; h: number };
       reason: string;
-    }) => {
-      if (!unitRect(input.enlargedRect) || !unitRect(input.mainRect))
-        throw new Error("Rectangles must lie inside the page (0–1).");
-      if (!input.reason?.trim()) throw new Error("Give a reason for the link.");
-      return input;
-    },
+    }) => validateViewLink(input),
   )
   .handler(async ({ data }) => {
+    validateViewLink(data); // authoritative, also when called directly
     const viewer = await (await import("@/server/viewer")).requireViewer(
       "change a takeoff",
     );
@@ -495,35 +516,67 @@ export const linkEnlargedView = createServerFn({ method: "POST" })
     const result = run.result
       ? (JSON.parse(run.result) as LightingResult)
       : null;
-    const enl = result?.sheets.find(
-      (s) => s.sheet === data.enlargedSheet && s.status === "current",
-    );
-    const main = result?.sheets.find(
-      (s) => s.sheet === data.mainSheet && s.status === "current",
-    );
+    const at = (r: { fileSha: string; page: number }) =>
+      result?.sheets.find(
+        (s) =>
+          s.fileSha === r.fileSha &&
+          s.page === r.page &&
+          s.status === "current",
+      );
+    const enl = at(data.enlarged);
+    const main = at(data.main);
     if (!enl || !main)
-      throw new Error("Both sheets must be current sheets of this takeoff.");
+      throw new Error("Both pages must be current sheets of this takeoff.");
+    if (enl.fileSha === main.fileSha && enl.page === main.page)
+      throw new Error("The enlarged view and the main plan must differ.");
+    if (enl.kind !== "enlarged_plan")
+      throw new Error(`${enl.sheet} is not an enlarged plan.`);
+    // Buildings must be established and equal. Two unknown (null) buildings
+    // are only "the same" when the package names no buildings at all.
+    const anyBuilding = (result?.sheets ?? []).some((s) => !!s.building);
+    if (anyBuilding && (!enl.building || !main.building))
+      throw new Error(
+        "The building of one of these sheets is not established; a link cannot be confirmed.",
+      );
     if ((enl.building ?? null) !== (main.building ?? null))
       throw new Error("A view link cannot cross buildings.");
-    const decisions = (
-      JSON.parse(run.decisions || "[]") as TakeoffDecision[]
-    ).filter(
-      (d) =>
-        !(
-          d.kind === "link_view" && d.link?.enlargedSheet === data.enlargedSheet
-        ),
+    const versions = await candidateVersions(run.id, [enl, main]);
+    const ver = (s: { fileSha: string; page: number }) =>
+      versions.find((v) => v.fileSha === s.fileSha && v.page === s.page)
+        ?.version ?? null;
+    const { VIEW_LINK_VERSION } = await import(
+      "@/lib/takeoff/evidence/observations"
     );
+    // Earlier decisions stay for audit; the latest per enlarged sheet applies.
+    const decisions = JSON.parse(run.decisions || "[]") as TakeoffDecision[];
     decisions.push({
       id: `v${Date.now()}`,
       kind: "link_view",
-      subject: data.enlargedSheet,
+      subject: enl.sheet,
       choice: { fileSha: enl.fileSha, page: enl.page },
       candidateSet: "",
+      building: enl.building ?? null,
+      sheet: enl.sheet,
       link: {
-        enlargedSheet: data.enlargedSheet,
-        mainSheet: data.mainSheet,
+        enlargedSheet: enl.sheet,
+        mainSheet: main.sheet,
         enlargedRect: data.enlargedRect,
         mainRect: data.mainRect,
+        enlargedSource: {
+          fileSha: enl.fileSha,
+          page: enl.page,
+          building: enl.building ?? null,
+          sheet: enl.sheet,
+          version: ver(enl),
+        },
+        mainSource: {
+          fileSha: main.fileSha,
+          page: main.page,
+          building: main.building ?? null,
+          sheet: main.sheet,
+          version: ver(main),
+        },
+        geometryVersion: VIEW_LINK_VERSION,
       },
       reason: data.reason.trim().slice(0, 500),
       actor: viewer.name ?? viewer.email ?? null,
@@ -537,8 +590,13 @@ export const linkEnlargedView = createServerFn({ method: "POST" })
     const { buildAndStoreResult } = await import(
       "@/server/takeoff/lightingPackage"
     );
-    await buildAndStoreResult(run.id);
-    return { ok: true };
+    const rebuilt = await buildAndStoreResult(run.id);
+    return {
+      ok: true,
+      observations: (rebuilt.observations ?? []).filter(
+        (o) => o.sheet === enl.sheet,
+      ),
+    };
   });
 
 /** Rebuilds the result from the stored page records (no re-reading). */

@@ -246,6 +246,9 @@ beforeEach(() => {
     takeoffRates: schema.takeoffRates,
     takeoffExports: schema.takeoffExports,
     takeoffCache: schema.takeoffCache,
+    changeEvents: schema.changeEvents,
+    editRevisions: schema.editRevisions,
+    cellInputs: schema.cellInputs,
   });
   holder.db = db;
 });

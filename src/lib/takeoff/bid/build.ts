@@ -1408,6 +1408,19 @@ export function buildBid(input: {
   lines.push(...stated.lines);
   openItems.push(...stated.openItems);
 
+  // Selected non-lighting devices drawn as graphic symbols (picture reader).
+  // A searchable/stated count of the same symbol on the same sheet is the
+  // same representation: the text count stands, the picture is a check.
+  const dv = deviceVisionLines(
+    current,
+    pages,
+    lines,
+    specs,
+    input.systemScope ?? null,
+  );
+  lines.push(...dv.lines);
+  openItems.push(...dv.openItems);
+
   // Selected systems vs systems an active reader counted. FA on E sheets and
   // security/AV on E-SEC sheets are detected from content, not prefix.
   const sysPages = current
@@ -1454,7 +1467,10 @@ export function buildBid(input: {
   const processedBy = [...withLines].filter(
     (k) =>
       k === "lighting" ||
-      (contentSheets.get(k) ?? []).every((sh) => readSheets.has(sh)),
+      ((contentSheets.get(k) ?? []).every(
+        (sh) => readSheets.has(sh) || dv.readBy.get(k)?.has(sh),
+      ) &&
+        !dv.unresolvedSystems.has(k)),
   );
   const found = new Set(sysPages.flatMap((p) => systemsOnPage(p.text)));
   const scope = input.systemScope ?? null;
@@ -1586,4 +1602,163 @@ export function buildBid(input: {
       responsibilityConflicts: respConflicts,
     }),
   };
+}
+
+// ─── selected-system picture observations → lines ─────────────────────────
+
+const VISION_TRADE: Record<string, TradeKey> = {
+  av: "av",
+  theatrical: "theatrical",
+  rigging: "rigging",
+};
+const VISION_SCOPE: Record<string, ItemScope> = {
+  new: "new",
+  remove: "remove",
+  relocate: "relocate",
+  remain: "remain",
+};
+
+export function deviceVisionLines(
+  current: SheetIssue[],
+  pages: PageRecord[],
+  existing: BidLine[],
+  specs: SpecSection[],
+  systemScope:
+    | { system: SystemKey; included: boolean; reason: string | null }[]
+    | null,
+): {
+  lines: BidLine[];
+  openItems: string[];
+  unresolvedSystems: Set<SystemKey>;
+  /** Sheets fully read by picture, per system (any drawing prefix). */
+  readBy: Map<SystemKey, Set<string>>;
+} {
+  const readBy = new Map<SystemKey, Set<string>>();
+  const out: BidLine[] = [];
+  const openItems: string[] = [];
+  const unresolvedSystems = new Set<SystemKey>();
+  const excluded = new Set(
+    (systemScope ?? []).filter((x) => !x.included).map((x) => x.system),
+  );
+  const byKey = new Map<string, BidLine>();
+  for (const s of current) {
+    const p = pageOf(pages, s);
+    if (!p?.deviceVisionSystems?.length) continue;
+    const wanted = p.deviceVisionSystems.filter((k) => !excluded.has(k));
+    if (p.deviceVisionError || !p.deviceVision) {
+      for (const k of wanted) unresolvedSystems.add(k);
+      openItems.push(
+        `${s.sheet}: selected ${wanted.map((k) => k.replace("_", " ")).join(", ")} devices were not read by picture (${p.deviceVisionError ?? "not read"}). Quantities unresolved.`,
+      );
+      continue;
+    }
+    if (p.deviceVisionComplete)
+      for (const k of wanted)
+        readBy.set(k, new Set([...(readBy.get(k) ?? []), s.sheet]));
+    if (!p.deviceVisionComplete) {
+      for (const k of wanted) unresolvedSystems.add(k);
+      openItems.push(
+        `${s.sheet}: picture reading of ${wanted.map((k) => k.replace("_", " ")).join(", ")} incomplete${p.deviceVisionUnread?.length ? ` (unread: ${p.deviceVisionUnread.join("; ")})` : ""}.`,
+      );
+    }
+    const building = s.building ?? null;
+    for (const o of p.deviceVision) {
+      if (excluded.has(o.system) || !wanted.includes(o.system)) continue;
+      const scope = VISION_SCOPE[o.action] ?? "new";
+      const what = o.definition?.trim() || o.symbol;
+      const sameText = existing.find(
+        (l) =>
+          s.sheet in l.perSheet &&
+          (l.building ?? null) === building &&
+          l.scope === scope &&
+          (l.code ?? "").toUpperCase() === o.symbol &&
+          (l.category ?? "") === o.category,
+      );
+      if (sameText) {
+        if (
+          !sameText.notes.some((n) =>
+            n.startsWith(`${s.sheet}: picture reader`),
+          )
+        )
+          sameText.notes.push(
+            `${s.sheet}: picture reader also saw ${o.symbol} — text/stated count used (one representation).`,
+          );
+        continue;
+      }
+      const trade = TRADES.find(
+        (t) => t.key === (VISION_TRADE[o.system] ?? "electrical"),
+      ) as TradeDef;
+      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${scope}:${o.viewScope}`;
+      let line = byKey.get(id);
+      if (!line) {
+        const csi = csiFor(trade, what, scope, specs);
+        line = {
+          id,
+          trade: trade.key,
+          csi: csi.number,
+          csiTitle: csi.title,
+          csiFromSpecs: csi.fromSpecs,
+          scope,
+          code: o.symbol,
+          description: describe(scope, titleCase(what)),
+          unit: "EA",
+          perSheet: {},
+          qty: 0,
+          dwg: "",
+          details: [
+            `Picture reader (graphic symbols), ${o.system.replace("_", " ")}`,
+            o.definitionSheet
+              ? `Legend ${o.definitionSheet}`
+              : "no applicable legend definition",
+            o.viewScope !== "BASE" ? `ALT ${o.viewScope}` : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+          scheduleQty: null,
+          scheduleSource: null,
+          materialRate: null,
+          laborHours: null,
+          rateSource: null,
+          notes: [],
+          building,
+          category: o.category,
+          system: o.system,
+          viewScope: o.viewScope,
+          definition: o.definition
+            ? {
+                key: `${o.system}|${building ?? ""}|${o.symbol}|${o.definitionSheet ?? s.sheet}`,
+                building,
+                tag: o.symbol,
+                description: o.definition,
+                manufacturer: null,
+                model: null,
+                sourceSheet: o.definitionSheet ?? s.sheet,
+                sourceIssue: s.issue,
+                emergency: false,
+              }
+            : null,
+        };
+        byKey.set(id, line);
+        out.push(line);
+      }
+      const prev = line.perSheet[s.sheet];
+      const add = o.qty;
+      line.perSheet[s.sheet] =
+        prev === null || add === null ? null : (prev ?? 0) + add;
+      if (o.ambiguous || o.qty === null)
+        line.notes.push(
+          `${s.sheet}: ${o.symbol} could not be counted reliably by picture${o.note ? ` (${o.note})` : ""} — quantity unresolved.`,
+        );
+      if (!p.deviceVisionComplete) line.perSheet[s.sheet] = null;
+    }
+  }
+  for (const l of out) {
+    l.qty = sumPerSheet(l.perSheet);
+    l.dwg = Object.keys(l.perSheet).sort(compareSheets).join(", ");
+    if (!l.definition)
+      l.notes.push(
+        "No applicable legend/schedule definition — identify before pricing.",
+      );
+  }
+  return { lines: out, openItems, unresolvedSystems, readBy };
 }

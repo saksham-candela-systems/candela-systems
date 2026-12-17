@@ -8,7 +8,7 @@
  * overlaid reliably, so the page is opened and the region is described — no
  * box is ever invented.
  */
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   IconCheck,
   IconDownload,
@@ -81,6 +81,19 @@ import {
   reviewTakeoffRows,
   setTakeoffPricing,
 } from "@/services/db/takeoffService";
+import {
+  ChangeHistoryDialog,
+  RowHistoryButton,
+  TableHistoryButton,
+} from "@/components/editable/change-history";
+import { ExpressionCell } from "@/components/editable/expression-cell";
+import { liveRaw } from "@/lib/cellEditPlan";
+import { EDITABLE_TABLES } from "@/lib/editableFields";
+import { evaluateCell } from "@/lib/numericExpression";
+import {
+  getTakeoffCellState,
+  saveTakeoffRowCells,
+} from "@/services/db/cellEditService";
 import { SheetIssueChoices } from "./sheet-issue-choices";
 import { TakeoffRowPanel } from "./takeoff-row-panel";
 
@@ -103,7 +116,102 @@ export function TakeoffReview({
   projectId: number;
   onNewRevision: () => void;
 }) {
-  const invalidate = useInvalidateTakeoff(projectId, ws.run.id);
+  const invalidateWs = useInvalidateTakeoff(projectId, ws.run.id);
+  const qc = useQueryClient();
+  const cellKey = ["takeoff-cell-state", projectId, ws.run.id] as const;
+  const cellState = useQuery({
+    queryKey: cellKey,
+    queryFn: () =>
+      getTakeoffCellState({ data: { projectId, runId: ws.run.id } }),
+  });
+  const invalidate = () => {
+    invalidateWs();
+    void qc.invalidateQueries({ queryKey: cellKey });
+  };
+  const [historyRow, setHistoryRow] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+  const F = EDITABLE_TABLES.takeoff_rows.fields;
+  type NumField = "qty" | "materialRate" | "laborHours";
+  const rawOf = (rowId: string, field: NumField, value: number | null) => {
+    const c = cellState.data?.cells.find(
+      (x) => x.rowId === rowId && x.field === field,
+    );
+    return liveRaw(c ? { raw: c.raw, value: c.value } : undefined, value);
+  };
+  const saveCells = async (
+    items: { rowId: string; edits: Record<string, string | null> }[],
+  ) => {
+    const revs = cellState.data?.revisions ?? {};
+    const r = await saveTakeoffRowCells({
+      data: {
+        projectId,
+        runId: ws.run.id,
+        requestId: crypto.randomUUID().replace(/-/g, ""),
+        items: items.map((i) => ({
+          rowId: i.rowId,
+          baseRevision: revs[i.rowId] ?? 0,
+          edits: i.edits,
+        })),
+      },
+    });
+    if (!r.ok) {
+      const msg = r.rejected
+        .map((x) => `${x.error}`)
+        .slice(0, 3)
+        .join(" ");
+      throw new Error(`Nothing saved. ${msg}`);
+    }
+    invalidate();
+    return r;
+  };
+  const saveCell = (rowId: string, field: NumField) => (raw: string) =>
+    saveCells([{ rowId, edits: { [field]: raw } }]).catch((e) => {
+      toast.error(e instanceof Error ? e.message : "Could not save");
+      if (/changed by/.test(String(e))) invalidate();
+      throw e;
+    });
+  /** Paste a column of values down from `rowId` (atomic: all or nothing). */
+  const pasteColumn =
+    (rowId: string, field: NumField) =>
+    (e: React.ClipboardEvent<HTMLInputElement>) => {
+      const text = e.clipboardData.getData("text/plain");
+      const lines = text
+        .replace(/\r/g, "")
+        .split("\n")
+        .filter((l) => l !== "");
+      if (lines.length < 2) return; // single value: normal paste
+      e.preventDefault();
+      const start = rows.findIndex((x) => x.id === rowId);
+      const targets = rows.slice(start, start + lines.length);
+      const checks = targets.map((t, i) => ({
+        row: t,
+        raw: lines[i].split("\t")[0].trim(),
+      }));
+      const bad = checks
+        .map((c, i) => ({ i, r: evaluateCell(c.raw, F[field]) }))
+        .filter((x) => !x.r.ok);
+      if (bad.length) {
+        toast.error(
+          `Paste not saved: ${bad.length} of ${checks.length} cells are invalid (first: row ${bad[0].i + 1} — ${(bad[0].r as { error: string }).error}).`,
+        );
+        return;
+      }
+      saveCells(
+        checks.map((c) => ({ rowId: c.row.id, edits: { [field]: c.raw } })),
+      )
+        .then((r) =>
+          toast.success(
+            r.status === "noop"
+              ? "Nothing changed."
+              : `Pasted ${checks.length} value(s) — saved together.`,
+          ),
+        )
+        .catch((err) =>
+          toast.error(err instanceof Error ? err.message : "Paste not saved"),
+        );
+    };
   const runId = ws.run.id;
   const [tab, setTab] = useState<Discipline | "all">("all");
   const [floor, setFloor] = useState("all");
@@ -376,6 +484,9 @@ export function TakeoffReview({
               Proposed rows
             </CardTitle>
             <CardAction className="flex gap-2">
+              <TableHistoryButton
+                target={{ table: "takeoff_rows", projectId, runId }}
+              />
               <AddRowButton
                 projectId={projectId}
                 runId={runId}
@@ -478,13 +589,16 @@ export function TakeoffReview({
                   <TableHead className="text-right">Hrs/unit</TableHead>
                   <TableHead className="text-right">Material</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="w-8">
+                    <span className="sr-only">History</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={9}
+                      colSpan={10}
                       className="text-sm text-muted-foreground"
                     >
                       {ws.rows.length === 0
@@ -536,38 +650,44 @@ export function TakeoffReview({
                             .join(" · ")}
                         </p>
                       </TableCell>
-                      <TableCell
-                        className={cn(
-                          "text-right tabular-nums",
-                          r.qty === null && "text-destructive",
-                        )}
-                      >
-                        {r.qty === null
-                          ? "unknown"
-                          : r.qty.toLocaleString("en-US", {
-                              maximumFractionDigits: 4,
-                            })}
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <ExpressionCell
+                          label={`Quantity — ${r.description}`}
+                          value={r.qty}
+                          raw={rawOf(r.id, "qty", r.qty)}
+                          spec={F.qty}
+                          placeholder="unknown"
+                          className={cn(
+                            r.qty === null && "placeholder:text-destructive",
+                          )}
+                          onCommit={saveCell(r.id, "qty")}
+                          onPaste={pasteColumn(r.id, "qty")}
+                        />
                       </TableCell>
                       <TableCell className="text-xs">{r.unit}</TableCell>
-                      <TableCell
-                        className={cn(
-                          "text-right tabular-nums",
-                          r.materialRate === null && "text-destructive",
-                        )}
-                      >
-                        {r.materialRate === null
-                          ? r.rateStatus === "placeholder"
-                            ? "quote"
-                            : "—"
-                          : r.materialRate}
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <ExpressionCell
+                          label={`Material $/unit — ${r.description}`}
+                          value={r.materialRate}
+                          raw={rawOf(r.id, "materialRate", r.materialRate)}
+                          spec={F.materialRate}
+                          placeholder={
+                            r.rateStatus === "placeholder" ? "quote" : "—"
+                          }
+                          onCommit={saveCell(r.id, "materialRate")}
+                          onPaste={pasteColumn(r.id, "materialRate")}
+                        />
                       </TableCell>
-                      <TableCell
-                        className={cn(
-                          "text-right tabular-nums",
-                          r.laborHours === null && "text-destructive",
-                        )}
-                      >
-                        {r.laborHours ?? "—"}
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <ExpressionCell
+                          label={`Labour hours/unit — ${r.description}`}
+                          value={r.laborHours}
+                          raw={rawOf(r.id, "laborHours", r.laborHours)}
+                          spec={F.laborHours}
+                          placeholder="—"
+                          onCommit={saveCell(r.id, "laborHours")}
+                          onPaste={pasteColumn(r.id, "laborHours")}
+                        />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {res.materialTotal === null
@@ -587,11 +707,27 @@ export function TakeoffReview({
                           {r.reviewStatus}
                         </Badge>
                       </TableCell>
+                      <TableCell>
+                        <RowHistoryButton
+                          label={r.description}
+                          onClick={() =>
+                            setHistoryRow({ id: r.id, label: r.description })
+                          }
+                        />
+                      </TableCell>
                     </TableRow>
                   );
                 })}
               </TableBody>
             </Table>
+            {historyRow && (
+              <ChangeHistoryDialog
+                target={{ table: "takeoff_rows", projectId, runId }}
+                row={historyRow}
+                open={!!historyRow}
+                onOpenChange={(o) => !o && setHistoryRow(null)}
+              />
+            )}
           </CardContent>
         </Card>
 

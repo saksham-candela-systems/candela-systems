@@ -50,8 +50,14 @@ import {
   reviewTakeoffRows,
   splitTakeoffRow,
   updateFeeder,
-  updateTakeoffRow,
 } from "@/services/db/takeoffService";
+import {
+  getTakeoffCellState,
+  saveTakeoffRowCells,
+} from "@/services/db/cellEditService";
+import { liveRaw } from "@/lib/cellEditPlan";
+import { EDITABLE_TABLES } from "@/lib/editableFields";
+import { evaluateCell, formatValue } from "@/lib/numericExpression";
 
 /** Blank → null (unknown). Never turns blank into 0. */
 function parseNullable(v: string): number | null | "invalid" {
@@ -73,61 +79,99 @@ export function TakeoffRowPanel({
   projectId: number;
   onOpenSheet: (sheetId: number, locator: string | null) => void;
 }) {
-  const invalidate = useInvalidateTakeoff(projectId, ws.run.id);
+  const invalidateWs = useInvalidateTakeoff(projectId, ws.run.id);
   const runId = ws.run.id;
-  const [form, setForm] = useState({
+  const qc = useQueryClient();
+  const cellKey = ["takeoff-cell-state", projectId, runId] as const;
+  const cellState = useQuery({
+    queryKey: cellKey,
+    queryFn: () => getTakeoffCellState({ data: { projectId, runId } }),
+  });
+  const invalidate = () => {
+    invalidateWs();
+    void qc.invalidateQueries({ queryKey: cellKey });
+  };
+  const F = EDITABLE_TABLES.takeoff_rows.fields;
+  const shownNum = (field: "qty" | "materialRate" | "laborHours") => {
+    const v = row[field];
+    const c = cellState.data?.cells.find(
+      (x) => x.rowId === row.id && x.field === field,
+    );
+    return (
+      liveRaw(c ? { raw: c.raw, value: c.value } : undefined, v) ?? show(v)
+    );
+  };
+  const initial = () => ({
     description: row.description,
-    qty: show(row.qty),
+    qty: shownNum("qty"),
     unit: row.unit,
     qtyBasis: row.qtyBasis,
-    materialRate: show(row.materialRate),
-    laborHours: show(row.laborHours),
+    materialRate: shownNum("materialRate"),
+    laborHours: shownNum("laborHours"),
     spec: row.spec ?? "",
     assumptions: row.assumptions ?? "",
   });
+  const [form, setForm] = useState(initial);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the row or its saved entries change
   useEffect(() => {
-    setForm({
-      description: row.description,
-      qty: show(row.qty),
-      unit: row.unit,
-      qtyBasis: row.qtyBasis,
-      materialRate: show(row.materialRate),
-      laborHours: show(row.laborHours),
-      spec: row.spec ?? "",
-      assumptions: row.assumptions ?? "",
-    });
-  }, [row]);
+    setForm(initial());
+  }, [row, cellState.data]);
 
   const onErr = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "Could not save");
   const save = useMutation({
-    mutationFn: () => {
-      const qty = parseNullable(form.qty);
-      const mr = parseNullable(form.materialRate);
-      const lh = parseNullable(form.laborHours);
-      if (qty === "invalid" || mr === "invalid" || lh === "invalid")
-        throw new Error("Numbers must be non-negative, or blank for unknown.");
-      const patch: Record<string, unknown> = {};
-      if (form.description !== row.description)
-        patch.description = form.description;
-      if (qty !== row.qty) patch.qty = qty;
-      if (form.unit !== row.unit) patch.unit = form.unit;
-      if (form.qtyBasis !== row.qtyBasis) patch.qtyBasis = form.qtyBasis;
-      if (mr !== row.materialRate) patch.materialRate = mr;
-      if (lh !== row.laborHours) patch.laborHours = lh;
-      if (form.spec !== (row.spec ?? "")) patch.spec = form.spec || null;
-      if (form.assumptions !== (row.assumptions ?? ""))
-        patch.assumptions = form.assumptions || null;
-      return updateTakeoffRow({
-        data: { projectId, runId, rowId: row.id, patch },
+    mutationFn: async () => {
+      const base = initial();
+      const edits: Record<string, string | null> = {};
+      for (const k of Object.keys(base) as (keyof typeof base)[])
+        if (form[k] !== base[k]) edits[k] = form[k];
+      for (const k of ["qty", "materialRate", "laborHours"] as const) {
+        if (edits[k] === undefined) continue;
+        const r = evaluateCell(edits[k] ?? "", F[k]);
+        if (!r.ok) throw new Error(`${F[k].label}: ${r.error}`);
+      }
+      if (!Object.keys(edits).length) return { status: "noop" };
+      const r = await saveTakeoffRowCells({
+        data: {
+          projectId,
+          runId,
+          requestId: crypto.randomUUID().replace(/-/g, ""),
+          items: [
+            {
+              rowId: row.id,
+              baseRevision: cellState.data?.revisions[row.id] ?? 0,
+              edits,
+            },
+          ],
+        },
       });
+      if (!r.ok)
+        throw new Error(
+          `Nothing saved. ${r.rejected.map((x) => x.error).join(" ")}`,
+        );
+      return r;
     },
-    onSuccess: () => {
-      toast.success("Saved — original extraction kept");
+    onSuccess: (r) => {
+      toast.success(
+        r.status === "noop"
+          ? "No changes to save."
+          : "Saved — original extraction kept",
+      );
       invalidate();
     },
-    onError: onErr,
+    onError: (e) => {
+      onErr(e);
+      if (/changed by/.test(String(e))) invalidate();
+    },
   });
+  const calcHint = (k: "qty" | "materialRate" | "laborHours") => {
+    const r = evaluateCell(form[k], F[k]);
+    if (!r.ok)
+      return <span className="text-destructive">{r.error} — not saved</span>;
+    return r.isExpression ? (
+      <span>Calculated: {formatValue(r.stored, F[k])}</span>
+    ) : null;
+  };
   const review = useMutation({
     mutationFn: (action: "accept" | "reject" | "reopen") =>
       reviewTakeoffRows({
@@ -304,6 +348,7 @@ export function TakeoffRowPanel({
               value={form.qty}
               onChange={(e) => setForm({ ...form, qty: e.target.value })}
             />
+            <FieldDescription>{calcHint("qty")}</FieldDescription>
           </Field>
           <Field>
             <FieldLabel>Unit</FieldLabel>
@@ -345,6 +390,7 @@ export function TakeoffRowPanel({
                 setForm({ ...form, materialRate: e.target.value })
               }
             />
+            <FieldDescription>{calcHint("materialRate")}</FieldDescription>
           </Field>
           <Field>
             <FieldLabel>Labour hours/unit</FieldLabel>
@@ -354,6 +400,7 @@ export function TakeoffRowPanel({
               value={form.laborHours}
               onChange={(e) => setForm({ ...form, laborHours: e.target.value })}
             />
+            <FieldDescription>{calcHint("laborHours")}</FieldDescription>
           </Field>
         </div>
         <FieldDescription>
@@ -677,6 +724,14 @@ function FeederEditor({
             route: vertices.length
               ? {
                   sheetLabel: f.routeSheet.trim(),
+                  // Keep the exact source while the sheet is unchanged; a
+                  // new label is resolved (and must be unambiguous) server-side.
+                  ...(f.routeSheet.trim() === calc.route?.sheetLabel
+                    ? {
+                        sheetId: calc.route?.sheetId ?? null,
+                        building: calc.route?.building ?? null,
+                      }
+                    : {}),
                   scaleLabel: f.routeScale.trim() || null,
                   vertices,
                 }
@@ -797,6 +852,14 @@ function FeederEditor({
           />
         </Field>
       </div>
+      {calc.route?.source && (
+        <p className="text-xs text-muted-foreground">
+          Measured on {calc.route.source.building ?? "unknown building"}{" "}
+          {calc.route.source.sheetLabel} (file{" "}
+          {calc.route.source.fileHash.slice(0, 10)}…, page{" "}
+          {calc.route.source.page})
+        </p>
+      )}
       {calc.route?.why && (
         <p className="text-xs text-muted-foreground">
           Measured route evidence: {calc.route.why}

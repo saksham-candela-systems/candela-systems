@@ -7,21 +7,43 @@ import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/takeoff/lighting/types";
 import { cn } from "@/lib/utils";
 
+type Rect = { x: number; y: number; w: number; h: number };
+
 export function PageEvidence({
   takeoffId,
   fileSha,
   page,
   boxes,
   className,
+  rect,
+  onRect,
+  drawLabel,
 }: {
   takeoffId: number;
   fileSha: string;
   page: number;
   boxes: Box[];
   className?: string;
+  /** Optional drawn rectangle (normalised physical-page coordinates). */
+  rect?: Rect | null;
+  /** When set, dragging on the page draws a rectangle. */
+  onRect?: (r: Rect) => void;
+  drawLabel?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [drag, setDrag] = useState<{ x0: number; y0: number; r: Rect } | null>(
+    null,
+  );
+  const shown = drag?.r ?? rect ?? null;
+  const pt = (e: React.PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const cl = (v: number) => Math.min(1, Math.max(0, v));
+    return {
+      x: cl((e.clientX - b.left) / b.width),
+      y: cl((e.clientY - b.top) / b.height),
+    };
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -89,10 +111,49 @@ export function PageEvidence({
           Could not render this page.
         </div>
       )}
-      <canvas
-        ref={canvas}
-        className={cn("w-full", state !== "ready" && "hidden")}
-      />
+      <div className={cn("relative", state !== "ready" && "hidden")}>
+        <canvas ref={canvas} className="w-full" />
+        {onRect && (
+          <div
+            role="application"
+            aria-label={drawLabel ?? "Drag to draw a rectangle on the page"}
+            className="absolute inset-0 cursor-crosshair touch-none"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const p = pt(e);
+              setDrag({ x0: p.x, y0: p.y, r: { x: p.x, y: p.y, w: 0, h: 0 } });
+            }}
+            onPointerMove={(e) => {
+              if (!drag) return;
+              const p = pt(e);
+              setDrag({
+                ...drag,
+                r: {
+                  x: Math.min(drag.x0, p.x),
+                  y: Math.min(drag.y0, p.y),
+                  w: Math.abs(p.x - drag.x0),
+                  h: Math.abs(p.y - drag.y0),
+                },
+              });
+            }}
+            onPointerUp={() => {
+              if (drag && drag.r.w > 0.002 && drag.r.h > 0.002) onRect(drag.r);
+              setDrag(null);
+            }}
+          />
+        )}
+        {shown && (
+          <div
+            className="pointer-events-none absolute border-2 border-sky-600 bg-sky-500/15"
+            style={{
+              left: `${shown.x * 100}%`,
+              top: `${shown.y * 100}%`,
+              width: `${shown.w * 100}%`,
+              height: `${shown.h * 100}%`,
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

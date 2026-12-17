@@ -221,12 +221,68 @@ export function reconcileTextPicture(
  * (on the main page). Normalised view coordinates. Without such a link the
  * correspondence of individual instances is unproven.
  */
+/** Exact source a view link was drawn on (both pages are bound). */
+export type ViewLinkSource = {
+  fileSha: string;
+  page: number;
+  /** Established building; null only when the package names no buildings. */
+  building: string | null;
+  sheet: string;
+  /** Page-reader version of the stored page record when linked. */
+  version: number | null;
+};
+
+/** Version of the link geometry contract (normalised physical-page rects). */
+export const VIEW_LINK_VERSION = 1;
+
 export type ViewLink = {
   enlargedSheet: string;
   mainSheet: string;
   enlargedRect: Rect;
   mainRect: Rect;
+  /** Absent on links saved before exact-source binding → stale, reconfirm. */
+  enlargedSource?: ViewLinkSource;
+  mainSource?: ViewLinkSource;
+  geometryVersion?: number;
 };
+
+/**
+ * Is a saved link still bound to the exact pages now in use? Labels alone
+ * never prove it: a replaced issue with the same drawing number is stale.
+ */
+export function viewLinkStaleReason(
+  link: ViewLink,
+  enlarged: {
+    fileSha: string;
+    page: number;
+    building: string | null;
+    version: number | null;
+  },
+  main: {
+    fileSha: string;
+    page: number;
+    building: string | null;
+    version: number | null;
+  } | null,
+): string | null {
+  const es = link.enlargedSource;
+  const ms = link.mainSource;
+  if (!es || !ms || link.geometryVersion !== VIEW_LINK_VERSION)
+    return "saved before links were bound to exact source pages";
+  if (es.fileSha !== enlarged.fileSha || es.page !== enlarged.page)
+    return `enlarged sheet ${link.enlargedSheet} is now a different source page/issue`;
+  if ((es.version ?? null) !== (enlarged.version ?? null))
+    return `enlarged sheet ${link.enlargedSheet} was re-read by a different reader version`;
+  if (es.building !== enlarged.building)
+    return `enlarged sheet building changed`;
+  if (!main) return `main sheet ${link.mainSheet} is not a current linked plan`;
+  if (ms.fileSha !== main.fileSha || ms.page !== main.page)
+    return `main sheet ${link.mainSheet} is now a different source page/issue`;
+  if ((ms.version ?? null) !== (main.version ?? null))
+    return `main sheet ${link.mainSheet} was re-read by a different reader version`;
+  if (ms.building !== main.building) return "main sheet building changed";
+  return null;
+}
 
 export function mapThroughLink(link: ViewLink, p: { x: number; y: number }) {
   const u = (p.x - link.enlargedRect.x) / link.enlargedRect.w;

@@ -38,9 +38,11 @@ export async function jobHandlers(): Promise<Record<JobKind, StepHandler>> {
       const o = await lightingOutcome(job.targetId);
       return { done: true, message: o.message, outcome: o.outcome };
     },
-    general: async (job) => {
+    general: async (job, { fence }) => {
       const { advanceRun } = await import("@/server/takeoff/pipeline");
-      const r = await advanceRun(job.targetId);
+      // Writes inside advanceRun go through the lease-guarded handle
+      // (see jobs/fence.ts); the fence is checked before the step starts.
+      const r = await advanceRun(job.targetId, { fence });
       const outcome =
         r.status === "blocked"
           ? "blocked"

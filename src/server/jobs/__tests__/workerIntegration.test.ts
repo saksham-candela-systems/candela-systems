@@ -17,7 +17,12 @@ import {
   planPage,
   schedulePage,
 } from "@/lib/takeoff/lighting/__tests__/fixtures";
-import type { ErrorKind, JobRow, JobStore } from "../core";
+import {
+  type ErrorKind,
+  type JobRow,
+  type JobStore,
+  LeaseLostError,
+} from "../core";
 
 const holder = vi.hoisted(() => ({
   db: null as unknown,
@@ -85,6 +90,15 @@ function memStore(clock: { now: number }, steal?: { owner: string }) {
       if (r) r.leaseUntil = clock.now + leaseMs;
       return !!r;
     },
+    // Same contract as the Postgres guard: the write runs only while the
+    // lease is held (checked and applied without an intervening await).
+    async guard(id, owner, write) {
+      const r = rows.find(
+        (x) => x.id === id && x.leaseOwner === owner && x.status === "running",
+      );
+      if (!r || (steal && owner === steal.owner)) throw new LeaseLostError();
+      return await write;
+    },
     async completeStep(id, owner, res) {
       const r = rows.find((x) => x.id === id && x.leaseOwner === owner);
       if (!r) return false;
@@ -115,10 +129,20 @@ function memStore(clock: { now: number }, steal?: { owner: string }) {
       });
     },
   };
-  const add = (targetId: number) =>
+  /** Another worker takes over the lease (e.g. after an expired heartbeat). */
+  const takeOver = (id: number, owner: string) => {
+    const r = rows.find((x) => x.id === id);
+    if (r)
+      Object.assign(r, {
+        leaseOwner: owner,
+        leaseUntil: clock.now + 120_000,
+        status: "running",
+      });
+  };
+  const add = (targetId: number, kind: "lighting" | "general" = "lighting") =>
     rows.push({
       id: rows.length + 1,
-      kind: "lighting",
+      kind,
       targetId,
       projectId: 1,
       status: "queued",
@@ -130,7 +154,7 @@ function memStore(clock: { now: number }, steal?: { owner: string }) {
       lastError: null,
       errorKind: null,
     });
-  return { store, add };
+  return { store, add, takeOver };
 }
 
 let db: FakeDb;
@@ -413,5 +437,108 @@ describe("worker → real lighting handlers", () => {
     const files = JSON.parse(String(takeoff().files));
     expect(files[0].kind).toBeNull(); // classification step not committed
     expect(store.rows[0].stepsDone).toBe(0);
+  });
+
+  it("a page read that completes after ownership changed writes no page record", async () => {
+    const clock = { now: 0 };
+    const { store, add, takeOver } = memStore(clock);
+    add(1);
+    const h = await jobHandlers();
+    // Classify + read text pages with the rightful owner first.
+    const t0 = takeoff();
+    while (takeoff().status === "extracting")
+      await runOneStep({ store, owner: "A", handlers: h });
+    expect(takeoff().status).toBe("vision");
+    const before = db
+      .all(schema.lightingTakeoffPages)
+      .map((r) => String(r.record));
+    // The picture read is slow; meanwhile worker B takes the lease over.
+    holder.reader.mockImplementation(async () => {
+      takeOver(1, "B");
+      return planReply;
+    });
+    const r = await runOneStep({ store, owner: "A", handlers: h });
+    expect(r?.error).toBe("lease lost");
+    const after = db
+      .all(schema.lightingTakeoffPages)
+      .map((x) => String(x.record));
+    expect(after).toEqual(before); // no vision observations from stale A
+    expect(takeoff().status).toBe("vision");
+    expect(takeoff().error ?? null).toBeNull();
+    expect(store.rows[0]).toMatchObject({ leaseOwner: "B", status: "running" });
+    expect(t0.id).toBe(1);
+  });
+
+  it("the building stage of a stale worker stores no result, project autofill or error", async () => {
+    holder.reader.mockResolvedValue(planReply);
+    const clock = { now: 0 };
+    const { store, add } = memStore(clock);
+    add(1);
+    const h = await jobHandlers();
+    while (takeoff().status !== "building")
+      await runOneStep({ store, owner: "A", handlers: h });
+    const projectBefore = JSON.stringify(db.all(schema.projects));
+    const stale = memStore(clock, { owner: "A" });
+    stale.store.rows.push({
+      ...store.rows[0],
+      status: "queued",
+      leaseOwner: null,
+      leaseUntil: null,
+      nextRunAt: 0,
+    });
+    const r = await runOneStep({ store: stale.store, owner: "A", handlers: h });
+    expect(r?.error).toBe("lease lost");
+    expect(takeoff().status).toBe("building");
+    expect(takeoff().result ?? null).toBeNull();
+    expect(takeoff().error ?? null).toBeNull();
+    expect(JSON.stringify(db.all(schema.projects))).toBe(projectBefore);
+    // The rightful owner then finishes normally.
+    await drain({ store, owner: "A2", handlers: h, concurrency: 1 });
+    expect(takeoff().status).toBe("ready");
+  });
+});
+
+describe("worker → older general pipeline", () => {
+  it("a stale worker cannot change run status, rows or the lock after losing the lease", async () => {
+    const gdb = new FakeDb({
+      takeoffRuns: schema.takeoffRuns,
+      takeoffSheets: schema.takeoffSheets,
+    });
+    holder.db = gdb;
+    gdb.seed(schema.takeoffRuns, [
+      {
+        id: 7,
+        projectId: 1,
+        status: "queued",
+        disciplines: '["lighting"]',
+        drawingFileIds: "[55]",
+        parserVersion: "x",
+        adjustments: "[]",
+        diagnostics: "[]",
+        decisions: "[]",
+        revision: 0,
+        heartbeatAt: null,
+        error: null,
+      },
+    ]);
+    const clock = { now: 0 };
+    const { store, add, takeOver } = memStore(clock);
+    add(7, "general");
+    const h = await jobHandlers();
+    // Lose the lease right after the run lock is taken (first guarded write).
+    const origGuard = store.guard.bind(store);
+    let n = 0;
+    store.guard = async (id, owner, w) => {
+      const out = await origGuard(id, owner, w);
+      if (++n === 1) takeOver(1, "B");
+      return out;
+    };
+    const r = await runOneStep({ store, owner: "A", handlers: h });
+    expect(r?.error).toBe("lease lost");
+    const run = gdb.all(schema.takeoffRuns)[0];
+    expect(run.status).toBe("queued"); // not "indexing", not "failed"
+    expect(run.error ?? null).toBeNull();
+    expect(gdb.all(schema.takeoffSheets)).toHaveLength(0);
+    expect(store.rows[0]).toMatchObject({ leaseOwner: "B", status: "running" });
   });
 });

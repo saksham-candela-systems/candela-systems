@@ -146,6 +146,54 @@ export const planResponseSchema = z.object({
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
 
+/** Selected-system device reading (graphic symbols, non-lighting). */
+export const deviceVisionSchema = z.object({
+  devices: z
+    .array(
+      z.object({
+        system: z.enum([
+          "fire_alarm",
+          "communications",
+          "security",
+          "av",
+          "theatrical",
+          "rigging",
+        ]),
+        category: z
+          .enum([
+            "fire_alarm",
+            "communications",
+            "security",
+            "av",
+            "theatrical",
+            "rigging",
+          ])
+          .nullable(),
+        symbol: str.min(1),
+        definition: nstr,
+        definitionSheet: nstr,
+        action: z.enum(["new", "remove", "relocate", "remain"]),
+        scope: nstr,
+        qty: nonNegInt.max(100_000).nullable(),
+        context: z.enum([
+          "plan",
+          "legend",
+          "schedule",
+          "detail",
+          "riser",
+          "note",
+        ]),
+        ambiguous: z.boolean(),
+        note: nstr,
+        box: z.object({ x: unit, y: unit, w: unit, h: unit }).nullable(),
+      }),
+    )
+    .max(2000),
+  unreadRegions: z.array(str).max(100),
+  complete: z.boolean(),
+});
+export type DeviceVisionResponse = z.infer<typeof deviceVisionSchema>;
+
 /**
  * Pulls the JSON object out of a model reply. Accepts a bare object or one
  * wrapped in a ```json fence; anything else is a parse failure.

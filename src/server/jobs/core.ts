@@ -45,6 +45,12 @@ export interface JobStore {
     owner: string,
     e: { kind: ErrorKind; message: string; retryAt: Date | null },
   ): Promise<void>;
+  /**
+   * Executes one data write only while `owner` holds the lease, atomically
+   * (same transaction as a lease-locking check). Throws LeaseLostError when
+   * the lease is gone; the write is then not applied.
+   */
+  guard<T>(jobId: number, owner: string, write: PromiseLike<T>): Promise<T>;
 }
 
 /**
@@ -66,7 +72,10 @@ export type StepResult = {
 };
 export type StepHandler = (
   job: JobRow,
-  ctx: { fence: () => Promise<boolean> },
+  ctx: {
+    fence: () => Promise<boolean>;
+    lease: import("./fence").Lease;
+  },
 ) => Promise<StepResult>;
 
 /** Thrown when a worker discovers it no longer holds the job lease. */
@@ -134,8 +143,24 @@ export async function runOneStep(opts: {
     lost = !(await opts.store.heartbeat(job.id, opts.owner, leaseMs));
     return !lost;
   };
+  const lease: import("./fence").Lease = {
+    jobId: job.id,
+    owner: opts.owner,
+    guard: async (write) => {
+      if (lost) throw new LeaseLostError();
+      try {
+        return await opts.store.guard(job.id, opts.owner, write);
+      } catch (e) {
+        if (e instanceof LeaseLostError) lost = true;
+        throw e;
+      }
+    },
+  };
   try {
-    const result = await opts.handlers[job.kind](job, { fence });
+    const { withLease } = await import("./fence");
+    const result = await withLease(lease, () =>
+      opts.handlers[job.kind](job, { fence, lease }),
+    );
     if (lost) return { job, result, error: "lease lost" };
     if (result.outcome === "blocked" || result.outcome === "failed") {
       await opts.store.fail(job.id, opts.owner, {

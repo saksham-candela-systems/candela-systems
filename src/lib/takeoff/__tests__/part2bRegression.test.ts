@@ -584,6 +584,9 @@ describe("2B-4. enlarged views are matched instance by instance", () => {
         mainSheet: "AMS-E201",
         enlargedRect: { x: 0.2, y: 0.2, w: 0.6, h: 0.6 },
         mainRect: { x: 0.17875, y: 0.17875, w: 0.15, h: 0.15 },
+        enlargedSource: src(3, "AMS-E701"),
+        mainSource: src(2, "AMS-E201"),
+        geometryVersion: 1,
       },
     };
     const r = enlargedPkg([link]);
@@ -593,6 +596,84 @@ describe("2B-4. enlarged views are matched instance by instance", () => {
         (o) => o.kind === "duplicate_view" && o.tag === "F1" && o.qty === 1,
       ),
     ).toBe(true);
+    expect(
+      r.observations?.some((o) => o.kind === "linked_extra" && o.qty === 1),
+    ).toBe(true);
+    expect(r.decisions?.applied.map((d) => d.id)).toEqual(["v1"]);
+  });
+
+  const src = (page: number, sheet: string, fileSha = "f".repeat(64)) => ({
+    fileSha,
+    page,
+    building: "AMS",
+    sheet,
+    version: null,
+  });
+  const linkTo = (
+    enlargedSource: ReturnType<typeof src>,
+    mainSource: ReturnType<typeof src>,
+    extra: Partial<NonNullable<TakeoffDecision["link"]>> = {},
+  ): TakeoffDecision => ({
+    id: "v2",
+    kind: "link_view",
+    subject: "E701",
+    choice: { fileSha: enlargedSource.fileSha, page: enlargedSource.page },
+    candidateSet: "",
+    reason: "key plan",
+    actor: "QA",
+    at: "2026-12-17T00:00:00Z",
+    link: {
+      enlargedSheet: "AMS-E701",
+      mainSheet: "AMS-E201",
+      enlargedRect: { x: 0.2, y: 0.2, w: 0.6, h: 0.6 },
+      mainRect: { x: 0.17875, y: 0.17875, w: 0.15, h: 0.15 },
+      enlargedSource,
+      mainSource,
+      geometryVersion: 1,
+      ...extra,
+    },
+  });
+
+  it("a link to a replaced enlarged page (same label, other source) is stale and confirms nothing", () => {
+    const r = enlargedPkg([
+      linkTo(src(3, "AMS-E701", "9".repeat(64)), src(2, "AMS-E201")),
+    ]);
+    expect(qtyOf(r, "F1")).toBeNull();
+    expect(r.decisions?.stale).toHaveLength(1);
+    expect(
+      r.flags.some(
+        (f) => f.topic === "Stale view link" && f.severity === "blocker",
+      ),
+    ).toBe(true);
+  });
+
+  it("a link to a replaced main page is stale too", () => {
+    const r = enlargedPkg([linkTo(src(3, "AMS-E701"), src(9, "AMS-E201"))]);
+    expect(qtyOf(r, "F1")).toBeNull();
+    expect(r.decisions?.stale).toHaveLength(1);
+  });
+
+  it("a legacy label-only link requires reconfirmation", () => {
+    const d = linkTo(src(3, "AMS-E701"), src(2, "AMS-E201"));
+    if (d.link) {
+      d.link.enlargedSource = undefined;
+      d.link.mainSource = undefined;
+    }
+    const r = enlargedPkg([d]);
+    expect(qtyOf(r, "F1")).toBeNull();
+    expect(r.flags.find((f) => f.topic === "Stale view link")?.message).toMatch(
+      /exact source/,
+    );
+  });
+
+  it("a newer link supersedes an older one; both stay recorded", () => {
+    const old = linkTo(src(3, "AMS-E701", "9".repeat(64)), src(2, "AMS-E201"));
+    old.id = "old";
+    const r = enlargedPkg([
+      old,
+      linkTo(src(3, "AMS-E701"), src(2, "AMS-E201")),
+    ]);
+    expect(qtyOf(r, "F1")).toBe(2);
   });
 });
 

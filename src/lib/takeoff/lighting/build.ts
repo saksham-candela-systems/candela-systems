@@ -41,6 +41,7 @@ import {
   reconcileEnlarged,
   reconcileTextPicture,
   type ViewLink,
+  viewLinkStaleReason,
 } from "../evidence/observations";
 import { PSEUDO_TAG_LABEL, TRACK_HEAD, UNTAGGED, issueStatus } from "./types";
 
@@ -531,9 +532,10 @@ export function buildLightingResult(input: {
   projectName: string | null;
   decisions?: TakeoffDecision[];
 }): LightingResult {
-  // Saved estimator view links (enlarged view ↔ main-plan area).
-  const viewLinks: ViewLink[] = (input.decisions ?? []).flatMap((d) =>
-    d.kind === "link_view" && d.link ? [d.link] : [],
+  // Saved estimator view links (enlarged view ↔ main-plan area); every
+  // decision is kept for audit, the latest per enlarged sheet applies.
+  const linkDecisions = (input.decisions ?? []).filter(
+    (d) => d.kind === "link_view" && !!d.link,
   );
   const flags: ReviewFlag[] = [];
   const log: string[] = [];
@@ -910,11 +912,53 @@ export function buildLightingResult(input: {
     // Instance-level correspondence: an explicit saved view link maps
     // enlarged positions onto the main plan; each enlarged instance is then
     // matched one-to-one. Without a link, an overlapping type is ambiguous.
-    const link = viewLinks.find(
-      (l) =>
-        l.enlargedSheet === s.sheet &&
-        linked.some((m) => m.sheet === l.mainSheet),
-    );
+    const linkDecision = linkDecisions
+      .filter((d) => d.link?.enlargedSheet === s.sheet)
+      .at(-1);
+    let link: ViewLink | undefined;
+    let staleLink: string | null = null;
+    if (linkDecision?.link) {
+      const l = linkDecision.link;
+      const main =
+        linked.find(
+          (m) =>
+            m.sheet === l.mainSheet &&
+            (!l.mainSource ||
+              (m.fileSha === l.mainSource.fileSha &&
+                m.page === l.mainSource.page)),
+        ) ?? linked.find((m) => m.sheet === l.mainSheet);
+      staleLink = viewLinkStaleReason(
+        l,
+        {
+          fileSha: s.fileSha,
+          page: s.page,
+          building: s.building ?? null,
+          version: p.version ?? null,
+        },
+        main
+          ? {
+              fileSha: main.fileSha,
+              page: main.page,
+              building: main.building ?? null,
+              version: pageOf(pages, main)?.version ?? null,
+            }
+          : null,
+      );
+      if (staleLink) {
+        decisionLog.stale.push(linkDecision);
+        flag({
+          severity: "blocker",
+          topic: "Stale view link",
+          message: `The saved view link ${s.sheet} → ${l.mainSheet} no longer applies (${staleLink}). Overlapping quantities stay unresolved until the link is reconfirmed.`,
+          sheet: s.sheet,
+          fileName: s.fileName,
+          page: s.page,
+        });
+      } else {
+        link = l;
+        decisionLog.applied.push(linkDecision);
+      }
+    }
     for (const [tag, boxes] of byTag) {
       const mainGroups = linked.length
         ? groups.filter(
@@ -969,7 +1013,12 @@ export function buildLightingResult(input: {
       }
       if (link) {
         const mainBoxes = mainGroups
-          .filter((g) => g.sheet === link.mainSheet)
+          .filter(
+            (g) =>
+              g.sheet === link.mainSheet &&
+              g.fileSha === link.mainSource?.fileSha &&
+              g.page === link.mainSource?.page,
+          )
           .flatMap((g) => g.boxes);
         const c = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
         const r = matchInstances(
@@ -986,6 +1035,14 @@ export function buildLightingResult(input: {
             why: `${r.matched} enlarged ${tag} match main-plan instances on ${link.mainSheet} through the saved view link — counted once, on the main plan`,
           });
         if (r.extraEnlarged.length)
+          observations.push({
+            sheet: s.sheet,
+            tag,
+            qty: r.extraEnlarged.length,
+            kind: "linked_extra",
+            why: `${r.extraEnlarged.length} enlarged ${tag} have no main-plan instance at the linked position on ${link.mainSheet} — additional physical fixtures`,
+          });
+        if (r.extraEnlarged.length)
           push(
             r.extraEnlarged.length,
             r.extraEnlarged.map((i) => boxes[i]),
@@ -999,7 +1056,7 @@ export function buildLightingResult(input: {
         tag,
         qty: null,
         kind: "ambiguous_view",
-        why: `enlarged plan shows ${boxes.length} ${tag}; linked main plan(s) ${linked.map((m) => m.sheet).join(", ")} show ${onMain}. Which instances repeat is unproven — physical count between ${Math.max(onMain, boxes.length)} and ${onMain + boxes.length}. Save a view link to match them.`,
+        why: `enlarged plan shows ${boxes.length} ${tag}; linked main plan(s) ${linked.map((m) => m.sheet).join(", ")} show ${onMain}. Which instances repeat is unproven — physical count between ${Math.max(onMain, boxes.length)} and ${onMain + boxes.length}. ${staleLink ? `The saved view link is stale (${staleLink}); reconfirm it.` : "Save a view link to match them."}`,
       });
       push(
         null,

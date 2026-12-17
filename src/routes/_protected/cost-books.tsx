@@ -13,12 +13,25 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  ChangeHistoryDialog,
+  RowHistoryButton,
+  TableHistoryButton,
+} from "@/components/editable/change-history";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { EDITABLE_TABLES } from "@/lib/editableFields";
+import { evaluateCell } from "@/lib/numericExpression";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -92,6 +105,10 @@ function CostBooksPage() {
     enabled: enabled && activeId !== null,
   });
   const [open, setOpen] = useState<CostBookEntryView | null>(null);
+  const [historyRow, setHistoryRow] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   const seed = useMutation({
     mutationFn: () => importLumenStarter(),
@@ -198,6 +215,11 @@ function CostBooksPage() {
             <CardDescription>
               Click a row to see its source, company versions and history.
             </CardDescription>
+            <CardAction>
+              <TableHistoryButton
+                target={{ table: "cost_book_company_rates", setId: active.id }}
+              />
+            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2">
@@ -249,6 +271,9 @@ function CostBooksPage() {
                     <TableHead className="text-right">Hours / unit</TableHead>
                     <TableHead>Package</TableHead>
                     <TableHead className="text-right">Budget</TableHead>
+                    <TableHead className="w-8">
+                      <span className="sr-only">History</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -287,6 +312,17 @@ function CostBooksPage() {
                           </span>
                         )}
                       </TableCell>
+                      <TableCell>
+                        <RowHistoryButton
+                          label={e.key}
+                          onClick={() =>
+                            setHistoryRow({
+                              id: `${active.id}:co:${e.key}`,
+                              label: e.key,
+                            })
+                          }
+                        />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -302,6 +338,15 @@ function CostBooksPage() {
 
       {active && <MatchPreview setId={active.id} />}
       <FileImport />
+
+      {historyRow && active && (
+        <ChangeHistoryDialog
+          target={{ table: "cost_book_company_rates", setId: active.id }}
+          row={historyRow}
+          open={!!historyRow}
+          onOpenChange={(o) => !o && setHistoryRow(null)}
+        />
+      )}
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -409,18 +454,32 @@ function EntryDetail({
   const [hours, setHours] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState("");
+  const F = EDITABLE_TABLES.cost_book_company_rates.fields;
+  const mEval = evaluateCell(material, F.material);
+  const hEval = evaluateCell(hours, F.laborHours);
   const save = useMutation({
-    mutationFn: () =>
-      saveCompanyRate({
+    mutationFn: () => {
+      if (!mEval.ok) throw new Error(`Material: ${mEval.error}`);
+      if (!hEval.ok) throw new Error(`Hours: ${hEval.error}`);
+      const current = (history.data ?? []).filter(
+        (h) => h.rateKey === `co:${entry.key}`,
+      );
+      return saveCompanyRate({
         data: {
           setId,
           seedKey: entry.key,
-          material: material === "" ? null : Number(material),
-          laborHours: hours === "" ? null : Number(hours),
+          // The server evaluates the raw entries; these are not trusted.
+          material: null,
+          laborHours: null,
+          materialRaw: material,
+          laborHoursRaw: hours,
+          baseVersion: current.reduce((n, h) => Math.max(n, h.version), 0),
+          requestId: crypto.randomUUID().replace(/-/g, ""),
           effectiveDate: date,
           reason,
         },
-      }),
+      });
+    },
     onSuccess: (r) => {
       toast.success(
         `Saved company rate v${r.version}. The starter row is unchanged.`,
@@ -499,8 +558,34 @@ function EntryDetail({
                       <Badge>active</Badge>
                     )}
                   </TableCell>
-                  <TableCell>{money(h.material)}</TableCell>
-                  <TableCell>{num(h.laborHours)}</TableCell>
+                  <TableCell
+                    title={
+                      h.materialRaw
+                        ? `Calculated: ${money(h.material)}`
+                        : undefined
+                    }
+                  >
+                    {h.materialRaw ?? money(h.material)}
+                    {h.materialRaw && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        = {money(h.material)}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell
+                    title={
+                      h.laborHoursRaw
+                        ? `Calculated: ${num(h.laborHours)}`
+                        : undefined
+                    }
+                  >
+                    {h.laborHoursRaw ?? num(h.laborHours)}
+                    {h.laborHoursRaw && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        = {num(h.laborHours)}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>{h.effectiveDate}</TableCell>
                   <TableCell className="whitespace-normal text-xs">
                     {h.author}: {h.reason}
@@ -521,7 +606,17 @@ function EntryDetail({
               value={material}
               onChange={(e) => setMaterial(e.target.value)}
               placeholder="blank = missing"
+              aria-invalid={!mEval.ok || undefined}
             />
+            <FieldDescription>
+              {!mEval.ok ? (
+                <span className="text-destructive">{mEval.error}</span>
+              ) : mEval.isExpression ? (
+                `Calculated: ${money(mEval.stored)}`
+              ) : (
+                "You can type arithmetic, e.g. 12.5+3"
+              )}
+            </FieldDescription>
           </Field>
           <Field>
             <FieldLabel>Hours/{entry.unit}</FieldLabel>
@@ -530,7 +625,15 @@ function EntryDetail({
               value={hours}
               onChange={(e) => setHours(e.target.value)}
               placeholder="blank = missing"
+              aria-invalid={!hEval.ok || undefined}
             />
+            <FieldDescription>
+              {!hEval.ok ? (
+                <span className="text-destructive">{hEval.error}</span>
+              ) : hEval.isExpression ? (
+                `Calculated: ${num(hEval.stored)} h`
+              ) : null}
+            </FieldDescription>
           </Field>
         </div>
         <Field>
@@ -550,7 +653,7 @@ function EntryDetail({
           />
         </Field>
         <Button
-          disabled={!reason.trim() || save.isPending}
+          disabled={!reason.trim() || save.isPending || !mEval.ok || !hEval.ok}
           onClick={() => save.mutate()}
         >
           Save company version

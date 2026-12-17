@@ -146,6 +146,37 @@ export type PageRecord = {
   /** Picture reader said the sheet was not completely read. */
   visionComplete?: boolean | null;
   visionUnread?: string[];
+  /**
+   * Selected-system (non-lighting) picture reading: devices drawn as graphic
+   * symbols (cameras, data outlets, AV, fire alarm…), read with their own
+   * legends. Absent = not read; an error/unread region keeps the system
+   * unresolved — never zero.
+   */
+  deviceVision?: DeviceObservation[];
+  deviceVisionSystems?: import("../evidence/scope").SystemKey[];
+  deviceVisionComplete?: boolean;
+  deviceVisionUnread?: string[];
+  deviceVisionError?: string;
+  deviceVisionVersion?: number;
+};
+
+/** One graphic device observation from the selected-system picture reader. */
+export type DeviceObservation = {
+  system: import("../evidence/scope").SystemKey;
+  category: import("../itemCategory").ItemCategory;
+  /** Symbol / tag as defined by the applicable legend or schedule. */
+  symbol: string;
+  /** Legend/schedule definition text; null = no applicable definition. */
+  definition: string | null;
+  definitionSheet: string | null;
+  action: "new" | "remove" | "relocate" | "remain";
+  /** "BASE", an alternate id ("EC-1") or "UNRESOLVED". */
+  viewScope: string;
+  qty: number | null;
+  /** Physical-page coordinates (0–1, top-left origin). */
+  box: Box | null;
+  ambiguous: boolean;
+  note: string | null;
 };
 
 export type CompactItem = [string, number, number, number, number];
@@ -427,6 +458,7 @@ export type LightingResult = {
     kind:
       | "unknown_tag"
       | "duplicate_view"
+      | "linked_extra"
       | "unlinked_enlarged"
       | "ambiguous_view"
       | "text_picture_disagreement";

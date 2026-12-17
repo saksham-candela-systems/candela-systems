@@ -5,6 +5,7 @@ import {
   classifyError,
   drain,
   type ErrorKind,
+  LeaseLostError,
   type JobRow,
   type JobStore,
   runOneStep,
@@ -65,6 +66,13 @@ function memStore(clock: { now: number }) {
       );
       if (r) r.leaseUntil = clock.now + leaseMs;
       return !!r;
+    },
+    async guard(id, owner, write) {
+      const r = rows.find(
+        (x) => x.id === id && x.leaseOwner === owner && x.status === "running",
+      );
+      if (!r) throw new LeaseLostError();
+      return await write;
     },
     async completeStep(id, owner, res) {
       const r = rows.find((x) => x.id === id && x.leaseOwner === owner);

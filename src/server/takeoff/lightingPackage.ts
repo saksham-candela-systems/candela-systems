@@ -258,9 +258,11 @@ export async function singlePagePdf(
 
 async function deps() {
   const { getDb } = await import("@/lib/db");
+  const { fenced } = await import("@/server/jobs/fence");
   const S = await import("@/server/db/schema");
   const o = await import("drizzle-orm");
-  return { db: await getDb(), S, ...o };
+  // Inside a background job every write is conditional on the job lease.
+  return { db: fenced(await getDb()), S, ...o };
 }
 
 export async function loadPages(takeoffId: number): Promise<PageRecord[]> {
@@ -411,6 +413,12 @@ export async function advanceLightingTakeoff(
       const msg = await tradesStep(takeoffId, files);
       await commit({ files: JSON.stringify(files) });
       if (msg) return { done: false, message: msg };
+      // Selected non-lighting systems drawn as graphic symbols (needs the
+      // stored text layer for system evidence and legends).
+      if (run.useVision) {
+        const dm = await deviceVisionPass(takeoffId, files, run.projectId);
+        if (dm) return { done: false, message: dm };
+      }
       await commit({ status: "building" });
       return { done: false, message: "Trade sheets read." };
     }
@@ -429,6 +437,11 @@ export async function advanceLightingTakeoff(
         "@/server/jobs/core"
       );
       if (err instanceof LeaseLostError) throw err;
+      const { currentLease } = await import("@/server/jobs/fence");
+      // A stale worker must not stamp an error over the newer owner's work;
+      // the error write below is itself lease-guarded.
+      if (currentLease() && opts.fence && !(await opts.fence()))
+        throw new LeaseLostError();
       const kind = classifyError(err);
       if (kind === "configuration")
         await update(takeoffId, { error: `Blocked: ${message}` });
@@ -725,7 +738,12 @@ async function tradesStep(
       p.sheet &&
       p.hasText &&
       !p.textItems &&
-      (p.fileKind === "addendum" || ENRICH_PREFIXES.has(sheetPrefix(p.sheet))),
+      // Every drawing's text is stored: selected systems are detected from
+      // page content regardless of drawing prefix (FA on E sheets, security
+      // on E-SEC, devices on architectural series…).
+      (p.fileKind === "addendum" ||
+        p.fileKind === "drawings" ||
+        ENRICH_PREFIXES.has(sheetPrefix(p.sheet))),
   );
   if (todo.length) {
     const sha = todo[0].fileSha;
@@ -924,7 +942,7 @@ async function tradeLegendStep(
 async function visionStep(
   takeoffId: number,
   files: PackageFile[],
-  _projectId: number,
+  projectId: number,
 ): Promise<string | null> {
   const pages = await loadPages(takeoffId);
   const { aiKeyPresent } = await import("./ai");
@@ -954,7 +972,7 @@ async function visionStep(
     );
     return done.join(" ");
   }
-  return visionSchedulesAndPlans(takeoffId, files, pages);
+  return visionSchedulesAndPlans(takeoffId, files, pages, projectId);
 }
 
 const VISION_PARALLEL = 3;
@@ -995,6 +1013,7 @@ async function visionSchedulesAndPlans(
   takeoffId: number,
   files: PackageFile[],
   pages: PageRecord[],
+  _projectId: number | null = null,
 ): Promise<string | null> {
   const { aiKeyPresent } = await import("./ai");
   const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
@@ -1187,6 +1206,187 @@ async function readPlanByPicture(
   }
   await savePage(takeoffId, page);
   return `Picture-read ${target.sheet}.`;
+}
+
+// ─── selected-system (non-lighting) picture reading ───────────────────────
+
+export const DEVICE_VISION_VERSION = 1;
+const NON_LIGHTING = [
+  "fire_alarm",
+  "communications",
+  "security",
+  "av",
+  "theatrical",
+  "rigging",
+] as const;
+type NonLighting = (typeof NON_LIGHTING)[number];
+
+/**
+ * Pages (any drawing prefix) whose own text evidences a SELECTED, not
+ * excluded, non-lighting system: their graphic device symbols are read by
+ * picture with the applicable legends. Legend/schedule sheets are never
+ * read as installed instances.
+ */
+export function deviceVisionTargets(
+  provisional: import("@/lib/takeoff/lighting/types").LightingResult,
+  pages: PageRecord[],
+  scope: { system: string; included: boolean }[],
+  systemsOnPage: (t: string) => string[],
+) {
+  const excluded = new Set(
+    scope.filter((x) => !x.included).map((x) => x.system),
+  );
+  const explicit = scope.filter((x) => x.included).map((x) => x.system);
+  const pageOf = (s: { fileSha: string; page: number }) =>
+    pages.find((x) => x.fileSha === s.fileSha && x.page === s.page);
+  const text = (p: PageRecord) =>
+    [p.title ?? "", ...(p.textItems ?? []).map((i) => i[0])].join(" ");
+  return provisional.sheets
+    .filter(
+      (s) =>
+        (s.status ?? (s.superseded ? "superseded" : "current")) === "current" &&
+        !["fixture_schedule", "legend", "panel_schedule"].includes(s.kind),
+    )
+    .map((s) => {
+      const p = pageOf(s);
+      const systems = p
+        ? (systemsOnPage(text(p)).filter(
+            (k) =>
+              (NON_LIGHTING as readonly string[]).includes(k) &&
+              !excluded.has(k) &&
+              (!explicit.length || explicit.includes(k)),
+          ) as NonLighting[])
+        : [];
+      return { s, p, systems };
+    })
+    .filter(
+      (t): t is { s: typeof t.s; p: PageRecord; systems: NonLighting[] } =>
+        !!t.p &&
+        t.systems.length > 0 &&
+        (t.p.fileKind === "drawings" || t.p.fileKind === "addendum") &&
+        t.p.deviceVisionVersion !== DEVICE_VISION_VERSION,
+    );
+}
+
+/** Runs after the trade text layer is stored; bounded per call (checkpointed per page). */
+async function deviceVisionPass(
+  takeoffId: number,
+  files: PackageFile[],
+  projectId: number | null,
+): Promise<string | null> {
+  const pages = await loadPages(takeoffId);
+  // The builder may annotate page objects; keep the records we save pristine.
+  const provisional = buildLightingResult({
+    files,
+    pages: structuredClone(pages),
+    projectName: null,
+  });
+  return deviceVisionStep(takeoffId, files, pages, provisional, projectId);
+}
+
+async function deviceVisionStep(
+  takeoffId: number,
+  files: PackageFile[],
+  pages: PageRecord[],
+  provisional: import("@/lib/takeoff/lighting/types").LightingResult,
+  projectId: number | null,
+): Promise<string | null> {
+  const { systemsOnPage } = await import("@/lib/takeoff/evidence/scope");
+  const scope = projectId
+    ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
+    : [];
+  const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
+  const targets = deviceVisionTargets(
+    provisional,
+    pages,
+    scope,
+    systemsOnPage,
+  ).filter((t) => fileOf(t.p.fileSha));
+  if (!targets.length) return null;
+  const ai = await import("./ai");
+  if (!ai.aiKeyPresent()) {
+    // Unavailable reading stays unresolved (system incomplete), never zero.
+    for (const t of targets) {
+      t.p.deviceVisionSystems = t.systems;
+      t.p.deviceVisionError = "The picture reader (AI) is not configured.";
+      t.p.deviceVisionVersion = DEVICE_VISION_VERSION;
+      await savePage(takeoffId, t.p);
+    }
+    return "Picture reader is not configured; selected device systems stay unresolved.";
+  }
+  const legends = provisional.sheets.filter(
+    (s) => s.kind === "legend" && (s.status ?? "current") === "current",
+  );
+  const batch = targets.slice(0, VISION_PARALLEL);
+  // Reads run in parallel; the page writes are committed one by one.
+  const done = await Promise.all(
+    batch.map((t) =>
+      readDevicesByPicture(
+        ai.callStage,
+        takeoffId,
+        t.s,
+        t.p,
+        fileOf(t.p.fileSha) as PackageFile,
+        t.systems,
+        legends
+          .filter((l) => (l.building ?? null) === (t.s.building ?? null))
+          .map((l) => l.sheet),
+      ),
+    ),
+  );
+  for (const t of batch) await savePage(takeoffId, t.p);
+  return done.join(" ");
+}
+
+async function readDevicesByPicture(
+  callStage: typeof import("./ai").callStage,
+  takeoffId: number,
+  target: { sheet: string; building?: string | null },
+  page: PageRecord,
+  f: PackageFile,
+  systems: NonLighting[],
+  legendSheets: string[],
+): Promise<string> {
+  page.deviceVisionSystems = systems;
+  page.deviceVisionVersion = DEVICE_VISION_VERSION;
+  try {
+    const { deviceVisionSchema } = await import("@/lib/takeoff/aiSchemas");
+    const one = await singlePagePdf(await packageFileBytes(f), page.page);
+    const label = systems.map((x) => x.replace("_", " ")).join(", ");
+    const instruction = `Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. Do NOT count lighting fixtures or any other system. Identify each symbol using the legend/schedule that applies to this sheet (legend sheets: ${legendSheets.join(", ") || "on this sheet"}); give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend or schedule as installed devices (context "legend"/"schedule" if you mention them). Do not infer counts from general notes unrelated to this view. Give each device its "system", "category", "action" (new / remove / relocate / remain per the legend or notes), "scope" ("BASE" or the alternate id when the view is an alternate), one count per located device (qty 1) with "box" in page coordinates (0–1, top-left origin). If a device or group cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false.`;
+    const { data } = await callStage({
+      promptKey: "takeoff_plan",
+      pdfBase64: Buffer.from(one).toString("base64"),
+      instruction,
+      schema: deviceVisionSchema,
+      refId: `lighting-${takeoffId}-devices-${target.sheet}`,
+    });
+    const allowed = new Set<string>(systems);
+    page.deviceVision = data.devices
+      .filter((d) => d.context === "plan" || d.context === "detail")
+      // A system the reader was not asked for (or that is excluded) is not counted.
+      .filter((d) => allowed.has(d.system))
+      .map((d) => ({
+        system: d.system,
+        category: d.category ?? d.system,
+        symbol: d.symbol.trim().toUpperCase(),
+        definition: d.definition,
+        definitionSheet: d.definitionSheet,
+        action: d.action,
+        viewScope: d.scope?.trim().toUpperCase() || "BASE",
+        qty: d.ambiguous ? null : d.qty,
+        box: d.box,
+        ambiguous: d.ambiguous,
+        note: d.note,
+      }));
+    page.deviceVisionUnread = data.unreadRegions;
+    page.deviceVisionComplete = data.complete && !data.unreadRegions.length;
+    page.deviceVisionError = undefined;
+  } catch (err) {
+    await rethrowIfRetryable(err);
+    page.deviceVisionError = err instanceof Error ? err.message : String(err);
+  }
+  return `Picture-read selected devices on ${target.sheet}.`;
 }
 
 async function markAllVisionUnavailable(

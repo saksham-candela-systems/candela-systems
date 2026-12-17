@@ -81,6 +81,38 @@ d("live DB: job leases", () => {
     expect(resumed.status).toBe("queued");
     expect(resumed.stepsDone).toBe(1);
   });
+
+  it("guarded writes apply only while the lease is held (same transaction)", async () => {
+    const { enqueueJob, dbJobStore } = await import("@/server/jobs/dbStore");
+    const { LeaseLostError } = await import("@/server/jobs/core");
+    const { getDb } = await import("@/lib/db");
+    const S = await import("@/server/db/schema");
+    const { eq } = await import("drizzle-orm");
+    const db = await getDb();
+    const job = await enqueueJob({
+      kind: "general",
+      targetId: -987655,
+      projectId: null,
+      idempotencyKey: `${key}:guard`,
+      createdBy: "itest",
+    });
+    const mine = await dbJobStore.claim("g-owner", 30_000, job.id);
+    expect(mine).not.toBeNull();
+    const msg = (m: string) =>
+      db
+        .update(S.backgroundJobs)
+        .set({ lastMessage: m })
+        .where(eq(S.backgroundJobs.id, job.id));
+    await dbJobStore.guard(job.id, "g-owner", msg("owner write"));
+    await expect(
+      dbJobStore.guard(job.id, "stale", msg("stale write")),
+    ).rejects.toBeInstanceOf(LeaseLostError);
+    const [row] = await db
+      .select()
+      .from(S.backgroundJobs)
+      .where(eq(S.backgroundJobs.id, job.id));
+    expect(row.lastMessage).toBe("owner write");
+  });
 });
 
 d("live DB: Lumen starter import", () => {

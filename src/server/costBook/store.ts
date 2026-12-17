@@ -267,6 +267,12 @@ export async function ensureLumenStarter(actor: string | null) {
 export async function saveCompanyRateVersion(
   data: import("@/services/db/costBookService").CompanyRateInput,
   actor: string,
+  audited?: {
+    actor: import("@/server/cellEdits").Actor;
+    requestId: string;
+    baseVersion: number | null;
+    raws: { material: string | null; laborHours: string | null };
+  },
 ) {
   const { db, S, and, eq, isNull, desc } = await deps();
 
@@ -337,6 +343,16 @@ export async function saveCompanyRateVersion(
     .orderBy(desc(S.costBookCompanyRates.version))
     .limit(1);
   const version = (prev?.version ?? 0) + 1;
+  if (audited)
+    return auditedCompanyVersion(
+      data,
+      actor,
+      audited,
+      base,
+      rateKey,
+      prev ?? null,
+      version,
+    );
   const [row] = await db
     .insert(S.costBookCompanyRates)
     .values({
@@ -372,4 +388,139 @@ export async function saveCompanyRateVersion(
         ),
       );
   return { rateKey, version, id: row.id };
+}
+
+/**
+ * Company version with arithmetic entry + change history in ONE transaction:
+ * the version insert (unique on set/key/version = the concurrency guard),
+ * superseding the earlier version, the raw entries and the change events.
+ */
+async function auditedCompanyVersion(
+  data: import("@/services/db/costBookService").CompanyRateInput,
+  author: string,
+  audited: NonNullable<Parameters<typeof saveCompanyRateVersion>[2]>,
+  base: Record<string, unknown>,
+  rateKey: string,
+  prev: {
+    version: number;
+    material: number | null;
+    laborHours: number | null;
+  } | null,
+  version: number,
+) {
+  const { db, S, and, eq, isNull, lt } = await deps();
+  const { StaleEditError, commitEdits, cellInputsFor } = await import(
+    "@/server/cellEdits"
+  );
+  if (
+    audited.baseVersion !== null &&
+    (prev?.version ?? 0) !== audited.baseVersion
+  )
+    throw new StaleEditError({
+      rowId: rateKey,
+      currentRevision: prev?.version ?? 0,
+      changedBy: null,
+      changedAt: null,
+    });
+  // Row identity = the company rate (stable across versions).
+  const rowId = `${data.setId}:${rateKey}`;
+  const prevRaw = prev
+    ? await cellInputsFor("cost_book_company_rates", [rowId])
+    : [];
+  const { liveRaw } = await import("@/lib/cellEditPlan");
+  const { typed } = await import("@/lib/editableFields");
+  const before = (f: "material" | "laborHours") => {
+    const v = prev ? (prev[f] as number | null) : null;
+    const c = prevRaw.find((x) => x.field === f);
+    return {
+      value: v,
+      raw: liveRaw(
+        c ? { raw: c.rawText, value: c.evaluatedValue } : undefined,
+        v,
+      ),
+    };
+  };
+  const after = { material: data.material, laborHours: data.laborHours };
+  const events = (["material", "laborHours"] as const).map((f) => ({
+    field: f,
+    operation: (prev ? "update" : "create") as "update" | "create",
+    beforeRaw: before(f).raw,
+    afterRaw: audited.raws[f],
+    beforeValue: typed(before(f).value),
+    afterValue: typed(after[f]),
+    unit: f === "material" ? "USD" : "h",
+  }));
+  const writes: PromiseLike<unknown>[] = [
+    db.insert(S.costBookCompanyRates).values({
+      setId: data.setId,
+      rateKey,
+      version,
+      ...(base as object),
+      material: data.material,
+      laborHours: data.laborHours,
+      projectId: data.projectId ?? null,
+      author,
+      effectiveDate: data.effectiveDate,
+      reason: data.reason.trim(),
+      fromLine: data.fromLine ?? null,
+    } as typeof S.costBookCompanyRates.$inferInsert),
+  ];
+  if (data.effectiveDate <= new Date().toISOString().slice(0, 10))
+    writes.push(
+      db
+        .update(S.costBookCompanyRates)
+        .set({ supersededAt: new Date() })
+        .where(
+          and(
+            eq(S.costBookCompanyRates.setId, data.setId),
+            eq(S.costBookCompanyRates.rateKey, rateKey),
+            isNull(S.costBookCompanyRates.supersededAt),
+            lt(S.costBookCompanyRates.version, version),
+          ),
+        ),
+    );
+  const r = await commitEdits({
+    entityTable: "cost_book_company_rates",
+    scopeKey: `cost_book:set:${data.setId}`,
+    projectId: data.projectId ?? null,
+    requestId: audited.requestId,
+    actor: audited.actor,
+    rows: [
+      {
+        rowId,
+        rowLabel: `${rateKey} v${version}`,
+        baseRevision: null,
+        domainWrite: writes,
+        cells: (["material", "laborHours"] as const)
+          .filter((f) => audited.raws[f] !== null)
+          .map((f) => ({
+            field: f,
+            raw: audited.raws[f],
+            value: after[f],
+            unit: f === "material" ? "USD" : "h",
+          })),
+        events,
+      },
+    ],
+  });
+  const [row] = await db
+    .select({
+      id: S.costBookCompanyRates.id,
+      version: S.costBookCompanyRates.version,
+    })
+    .from(S.costBookCompanyRates)
+    .where(
+      and(
+        eq(S.costBookCompanyRates.setId, data.setId),
+        eq(S.costBookCompanyRates.rateKey, rateKey),
+      ),
+    )
+    .orderBy((await import("drizzle-orm")).desc(S.costBookCompanyRates.version))
+    .limit(1);
+  return {
+    rateKey,
+    version: row?.version ?? version,
+    id: row?.id ?? 0,
+    status: r.status,
+  };
 }

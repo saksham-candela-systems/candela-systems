@@ -311,6 +311,15 @@ export type CompanyRateInput = {
   reason: string;
   projectId?: number | null;
   fromLine?: string | null;
+  /**
+   * Raw cell entries (e.g. "12.5+3"). When given, the SERVER evaluates them
+   * and ignores `material` / `laborHours` from the caller.
+   */
+  materialRaw?: string | null;
+  laborHoursRaw?: string | null;
+  /** Version the editor saw (stale saves are refused). */
+  baseVersion?: number | null;
+  requestId?: string | null;
 };
 
 function validateCompany(input: CompanyRateInput) {
@@ -348,7 +357,27 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
     );
     if (data.projectId) await requireProject(data.projectId);
     const { saveCompanyRateVersion } = await import("@/server/costBook/store");
-    return saveCompanyRateVersion(data, who(v));
+    if (data.materialRaw === undefined && data.laborHoursRaw === undefined)
+      return saveCompanyRateVersion(data, who(v));
+    // Arithmetic entry: evaluate on the server (authoritative).
+    const { evaluateCell } = await import("@/lib/numericExpression");
+    const { EDITABLE_TABLES } = await import("@/lib/editableFields");
+    const F = EDITABLE_TABLES.cost_book_company_rates.fields;
+    const m = evaluateCell(data.materialRaw ?? "", F.material);
+    const h = evaluateCell(data.laborHoursRaw ?? "", F.laborHours);
+    if (!m.ok) throw new Error(`Material: ${m.error}`);
+    if (!h.ok) throw new Error(`Hours: ${h.error}`);
+    const { sessionActor, validRequestId } = await import("@/server/cellEdits");
+    return saveCompanyRateVersion(
+      { ...data, material: m.stored, laborHours: h.stored },
+      who(v),
+      {
+        actor: await sessionActor("edit company rates"),
+        requestId: validRequestId(data.requestId),
+        baseVersion: data.baseVersion ?? null,
+        raws: { material: m.raw || null, laborHours: h.raw || null },
+      },
+    );
   });
 
 export const listCompanyRateHistory = createServerFn({ method: "GET" })
@@ -368,11 +397,32 @@ export const listCompanyRateHistory = createServerFn({ method: "GET" })
           : eq(S.costBookCompanyRates.setId, data.setId),
       )
       .orderBy(desc(S.costBookCompanyRates.createdAt));
-    return rows.map((r) => ({
-      ...r,
-      supersededAt: r.supersededAt?.toISOString() ?? null,
-      createdAt: r.createdAt.toISOString(),
-    }));
+    const { cellInputsFor } = await import("@/server/cellEdits");
+    const raws = await cellInputsFor("cost_book_company_rates", [
+      ...new Set(rows.map((r) => `${r.setId}:${r.rateKey}`)),
+    ]);
+    const latest = new Map<string, number>();
+    for (const r of rows)
+      latest.set(r.rateKey, Math.max(latest.get(r.rateKey) ?? 0, r.version));
+    return rows.map((r) => {
+      const rid = `${r.setId}:${r.rateKey}`;
+      // Only the latest version can carry the saved entry, and only while
+      // it still evaluates to the stored value.
+      const raw = (f: "material" | "laborHours") => {
+        if (latest.get(r.rateKey) !== r.version) return null;
+        const c = raws.find((x) => x.rowId === rid && x.field === f);
+        return c && (c.evaluatedValue ?? null) === (r[f] ?? null)
+          ? c.rawText
+          : null;
+      };
+      return {
+        ...r,
+        materialRaw: raw("material"),
+        laborHoursRaw: raw("laborHours"),
+        supersededAt: r.supersededAt?.toISOString() ?? null,
+        createdAt: r.createdAt.toISOString(),
+      };
+    });
   });
 
 // ─── file import / export ───────────────────────────────────────────────

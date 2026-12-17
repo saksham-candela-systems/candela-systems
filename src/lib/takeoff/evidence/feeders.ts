@@ -161,6 +161,12 @@ export function routeLength(input: {
 /** Persisted route evidence on a feeder (estimator-drawn vertices). */
 export type FeederRoute = {
   sheetLabel: string;
+  /** Stable takeoff-sheet id chosen by the user (preferred over the label). */
+  sheetId?: number | null;
+  /** Building the route is drawn in (disambiguates repeated labels). */
+  building?: string | null;
+  /** Filled by the server: the exact source the route was measured on. */
+  source?: RouteSource;
   /** Vertices in PDF points of the source sheet (coordinate contract). */
   vertices: { x: number; y: number }[];
   /** Which scale note of that sheet/view the route is measured under. */
@@ -169,6 +175,92 @@ export type FeederRoute = {
   feet?: number | null;
   why?: string;
 };
+
+export type RouteSource = {
+  sheetId: number;
+  building: string | null;
+  sheetLabel: string;
+  fileHash: string;
+  page: number;
+  scaleText: string | null;
+  scaleLabel: string | null;
+  widthPt: number | null;
+  heightPt: number | null;
+  /** Coordinate frame of the vertices. */
+  frame: "pdf-points";
+};
+
+export type RouteSheetRow = {
+  id: number;
+  sheetLabel: string | null;
+  building: string | null;
+  fileHash: string;
+  pageNumber: number;
+  scaleText: string | null;
+  scaleNone: boolean;
+  widthPt: number | null;
+  heightPt: number | null;
+};
+
+/**
+ * Exact source for a route. A stable sheet id wins; otherwise the label
+ * (bare "E311" or building-qualified "CRES-E311") plus optional building
+ * must identify exactly ONE sheet — two buildings' E311 are never resolved
+ * by row order.
+ */
+export function resolveRouteSheet(
+  route: FeederRoute,
+  sheets: RouteSheetRow[],
+): { sheet: RouteSheetRow } | { error: string } {
+  if (route.sheetId != null) {
+    const s = sheets.find((x) => x.id === route.sheetId);
+    if (!s) return { error: "That sheet is not part of this takeoff." };
+    if (route.building != null && (s.building ?? null) !== route.building)
+      return { error: "The chosen sheet belongs to a different building." };
+    return { sheet: s };
+  }
+  const norm = (v: string) => v.replace(/\s+/g, "").toUpperCase();
+  const want = norm(route.sheetLabel ?? "");
+  if (!want) return { error: "Choose the sheet the route is drawn on." };
+  const hits = sheets.filter((s) => {
+    if (!s.sheetLabel) return false;
+    const label = norm(s.sheetLabel);
+    const qualified = s.building ? norm(`${s.building}-${s.sheetLabel}`) : null;
+    if (label !== want && qualified !== want) return false;
+    if (route.building != null) return (s.building ?? null) === route.building;
+    return true;
+  });
+  if (!hits.length)
+    return { error: `Sheet ${route.sheetLabel} is not part of this takeoff.` };
+  if (hits.length > 1)
+    return {
+      error: `Sheet ${route.sheetLabel} is ambiguous: it exists in ${hits
+        .map((h) => h.building ?? "an unknown building")
+        .join(", ")}. Choose the building/sheet the route is on.`,
+    };
+  return { sheet: hits[0] };
+}
+
+/** Vertices must lie inside the source page (PDF points). */
+export function routeVerticesError(
+  vertices: { x: number; y: number }[],
+  sheet: { widthPt: number | null; heightPt: number | null },
+): string | null {
+  if (vertices.length < 2) return "A route needs at least two points.";
+  if (vertices.some((v) => !Number.isFinite(v.x) || !Number.isFinite(v.y)))
+    return "Route vertices must be numbers (PDF points).";
+  if (vertices.some((v) => v.x < 0 || v.y < 0))
+    return "Route points must be inside the sheet (no negative coordinates).";
+  if (
+    sheet.widthPt != null &&
+    sheet.heightPt != null &&
+    vertices.some(
+      (v) => v.x > sheet.widthPt! + 0.5 || v.y > sheet.heightPt! + 0.5,
+    )
+  )
+    return `Route points must be inside the sheet (${Math.round(sheet.widthPt)} × ${Math.round(sheet.heightPt)} points).`;
+  return null;
+}
 
 /**
  * Measure a persisted route under the sheet's own scale notes. With several

@@ -2526,3 +2526,99 @@ export const projectSystemScopes = pgTable(
     ),
   ],
 );
+
+// ─── Editable cell inputs + change history ────────────────────────────────
+
+/**
+ * Raw user entry for an expression-enabled numeric cell. The domain column
+ * (e.g. takeoff_rows.qty) keeps the evaluated NUMBER; this keeps what the
+ * user typed ("1+1") so the cell can show it again. One row per cell.
+ */
+export const cellInputs = pgTable(
+  "cell_inputs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id"),
+    entityTable: text("entity_table").notNull(),
+    rowId: text("row_id").notNull(),
+    field: text("field").notNull(),
+    rawText: text("raw_text").notNull(),
+    /** Evaluated value in the STORAGE contract (0.15 for 15%). */
+    evaluatedValue: numeric("evaluated_value", { mode: "number" }),
+    unit: text("unit").notNull(),
+    langVersion: integer("lang_version").notNull(),
+    updatedByKey: text("updated_by_key"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("cell_inputs_cell_uq").on(t.entityTable, t.rowId, t.field),
+  ],
+);
+
+/** Optimistic-concurrency revision per editable row. */
+export const editRevisions = pgTable(
+  "edit_revisions",
+  {
+    entityTable: text("entity_table").notNull(),
+    rowId: text("row_id").notNull(),
+    revision: integer("revision").notNull().default(0),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("edit_revisions_row_uq").on(t.entityTable, t.rowId)],
+);
+
+/**
+ * Append-only change history for editable tables. Written in the same
+ * transaction as the data change. Actor is resolved from the server session
+ * (or names the system/job/import source) — never from the request body.
+ */
+export const changeEvents = pgTable(
+  "change_events",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id"),
+    /** Table context, e.g. "takeoff_rows:run:12" or "cost_book:set:3". */
+    scopeKey: text("scope_key").notNull(),
+    entityTable: text("entity_table").notNull(),
+    rowId: text("row_id").notNull(),
+    /** Human row label at the time (kept for deleted rows). */
+    rowLabel: text("row_label"),
+    field: text("field"),
+    operation: text("operation")
+      .$type<"update" | "create" | "delete" | "status" | "bulk_update">()
+      .notNull(),
+    beforeRaw: text("before_raw"),
+    afterRaw: text("after_raw"),
+    /** JSON-typed values: {"n":2} / {"s":"EA"} / null (blank). */
+    beforeValue: text("before_value"),
+    afterValue: text("after_value"),
+    unit: text("unit"),
+    actorKind: text("actor_kind")
+      .$type<"user" | "system" | "ai" | "import" | "rebuild">()
+      .notNull(),
+    /** Stable account identifier (lower-cased email) or source id. */
+    actorId: text("actor_id"),
+    actorName: text("actor_name"),
+    actorEmail: text("actor_email"),
+    /** Job / import id for non-human sources. */
+    sourceRef: text("source_ref"),
+    sourceRevision: integer("source_revision"),
+    batchId: text("batch_id").notNull(),
+    requestId: text("request_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("change_events_scope_idx").on(t.scopeKey, t.createdAt),
+    index("change_events_row_idx").on(t.entityTable, t.rowId, t.createdAt),
+    uniqueIndex("change_events_request_uq").on(
+      t.requestId,
+      t.entityTable,
+      t.rowId,
+      t.field,
+    ),
+  ],
+);
+
+export type ChangeEvent = typeof changeEvents.$inferSelect;

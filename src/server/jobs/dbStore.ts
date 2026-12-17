@@ -4,7 +4,14 @@
  * the same job; every later write is conditional on still owning the lease.
  */
 import "@tanstack/react-start/server-only";
-import type { ErrorKind, JobKind, JobRow, JobStore } from "./core";
+import {
+  type ErrorKind,
+  type JobKind,
+  type JobRow,
+  type JobStore,
+  LeaseLostError,
+} from "./core";
+import { isLeaseGuardError } from "./fence";
 
 async function deps() {
   const { getDb } = await import("@/lib/db");
@@ -79,6 +86,32 @@ export const dbJobStore: JobStore = {
       WHERE id = ${jobId} AND lease_owner = ${owner}
       RETURNING id`);
     return (res as unknown as { rows: Raw[] }).rows.length > 0;
+  },
+
+  async guard(jobId, owner, write) {
+    const { db, sql } = await deps();
+    // One HTTP transaction: lock the job row and divide by the number of
+    // rows still leased to `owner` (0 → division_by_zero aborts the whole
+    // transaction, so the write is never applied after lease loss).
+    const check = db.execute(sql`
+      SELECT 1 / (
+        SELECT count(*)::int FROM (
+          SELECT id FROM background_jobs
+          WHERE id = ${jobId} AND lease_owner = ${owner}
+            AND status = 'running' AND lease_until > now()
+          FOR UPDATE
+        ) held
+      ) AS lease_ok`);
+    try {
+      const out = await db.batch([
+        check,
+        write as unknown as Parameters<typeof db.batch>[0][number],
+      ] as unknown as Parameters<typeof db.batch>[0]);
+      return (out as unknown as unknown[])[1] as Awaited<typeof write>;
+    } catch (e) {
+      if (isLeaseGuardError(e)) throw new LeaseLostError();
+      throw e;
+    }
   },
 
   async fail(

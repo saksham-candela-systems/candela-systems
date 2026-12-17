@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { BidReport } from "@/components/takeoff/bid-report";
 import { PageEvidence } from "@/components/takeoff/lighting-evidence";
 import { SystemScopeCard } from "@/components/takeoff/system-scope-card";
+import { ViewLinkPanel } from "@/components/takeoff/view-link-editor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -278,7 +279,7 @@ export function LightingTakeoffView({
           {r ? <ReviewTab view={v} /> : <NotYet />}
         </TabsContent>
         <TabsContent value="files">
-          <CoverageCard view={v} />
+          <CoverageCard view={v} projectId={projectId} />
           <SystemScopeCard projectId={projectId} />
           <FilesTab view={v} />
         </TabsContent>
@@ -704,7 +705,7 @@ const DISPOSITION_ORDER = [
   "unsupported",
 ] as const;
 
-function CoverageCard({ view }: { view: View }) {
+function CoverageCard({ view, projectId }: { view: View; projectId: number }) {
   const cov = view.result?.coverage;
   const systems = view.result?.bid?.systems ?? [];
   const obs = view.result?.observations ?? [];
@@ -778,6 +779,7 @@ function CoverageCard({ view }: { view: View }) {
             </div>
           </div>
         )}
+        <ViewLinkPanel view={view} projectId={projectId} />
         {obs.length > 0 && (
           <div className="flex flex-col gap-1">
             <p className="font-medium">

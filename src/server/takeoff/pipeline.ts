@@ -80,7 +80,9 @@ const DIAGNOSTICS_CAP = 25;
 
 async function db() {
   const { getDb } = await import("@/lib/db");
-  return getDb();
+  const { fenced } = await import("@/server/jobs/fence");
+  // Inside a background job every write is conditional on the job lease.
+  return fenced(await getDb());
 }
 
 export function sha256(bytes: Uint8Array | string): string {
@@ -228,7 +230,10 @@ async function setStatus(
 
 // ─── advance ────────────────────────────────────────────────────────────────
 
-export async function advanceRun(runId: number): Promise<AdvanceOutcome> {
+export async function advanceRun(
+  runId: number,
+  opts: { fence?: () => Promise<boolean> } = {},
+): Promise<AdvanceOutcome> {
   const d = await db();
   const schema = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
@@ -242,6 +247,8 @@ export async function advanceRun(runId: number): Promise<AdvanceOutcome> {
   ) {
     return { status: run.status, did: "Nothing to do.", done: true };
   }
+  const { LeaseLostError } = await import("@/server/jobs/core");
+  if (opts.fence && !(await opts.fence())) throw new LeaseLostError();
   if (!(await acquire(runId))) {
     return {
       status: run.status,
@@ -250,9 +257,15 @@ export async function advanceRun(runId: number): Promise<AdvanceOutcome> {
       busy: true,
     };
   }
+  let leaseLost = false;
   try {
     return await step(run);
   } catch (err) {
+    if (err instanceof LeaseLostError) {
+      // Never mark the newer owner's run failed or release its lock.
+      leaseLost = true;
+      throw err;
+    }
     const info = (err as { info?: TakeoffErrorInfo }).info;
     if (info && info.scope === "configuration") {
       const { invalidateAiCheck } = await import("./ai");
@@ -276,7 +289,10 @@ export async function advanceRun(runId: number): Promise<AdvanceOutcome> {
     await setStatus(runId, "failed", msg);
     return { status: "failed", did: msg, done: true };
   } finally {
-    await release(runId);
+    if (!leaseLost)
+      await release(runId).catch((e) => {
+        if (!(e instanceof LeaseLostError)) throw e;
+      });
   }
 }
 
@@ -1859,6 +1875,37 @@ async function upsertRows(
         .update(S.takeoffRows)
         .set({ ...p, updatedAt: new Date() })
         .where(eq(S.takeoffRows.id, p.id));
+      // Attributed to the rebuild (not to the last human editor).
+      if ((cur.qty ?? null) !== (p.qty ?? null))
+        await d
+          .insert(S.changeEvents)
+          .values({
+            projectId: run.projectId ?? null,
+            scopeKey: `takeoff_rows:run:${run.id}`,
+            entityTable: "takeoff_rows",
+            rowId: cur.id,
+            rowLabel: String(p.description ?? cur.description).slice(0, 300),
+            field: "qty",
+            operation: "update",
+            beforeRaw: null,
+            afterRaw: null,
+            beforeValue:
+              cur.qty === null ? null : JSON.stringify({ n: cur.qty }),
+            afterValue:
+              p.qty === null || p.qty === undefined
+                ? null
+                : JSON.stringify({ n: p.qty }),
+            unit: String(p.unit ?? cur.unit),
+            actorKind: "rebuild",
+            actorId: null,
+            actorName: null,
+            actorEmail: null,
+            sourceRef: `takeoff run #${run.id} rev ${run.revision}`,
+            sourceRevision: run.revision,
+            batchId: `rebuild_${run.id}_${run.revision}`,
+            requestId: `rebuild_${run.id}_${run.revision}`,
+          })
+          .onConflictDoNothing();
     } else {
       const curOrig = JSON.parse(cur.original) as { qty: number | null };
       if (curOrig.qty !== p.qty) {

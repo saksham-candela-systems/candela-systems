@@ -142,7 +142,9 @@ const f = (x: string, st?: CellStyle): Cell => ({ t: "f", f: x, s: st });
 const inp = (v: number | null, st: CellStyle) =>
   v === null ? b(st) : n(v, st);
 const guard = (refs: string[], expr: string) =>
-  `IF(AND(${refs.map((r) => `ISNUMBER(${r})`).join(",")}),${expr},"")`;
+  refs.length === 0
+    ? expr || "0"
+    : `IF(AND(${refs.map((r) => `ISNUMBER(${r})`).join(",")}),${expr},"")`;
 
 class Grid {
   rows: Cell[][] = [];

@@ -1006,9 +1006,9 @@ export function buildEstimateSheets(
   // manhours
   const mh = ab + 2;
   recap.put(mh, 1, s("MANHOUR ANALYSIS", "bold"));
-  const hrs = st.buildings
-    .map((bd) => `'${bd.tab}'!N${grand[bd.code].hrs}`)
-    .join("+");
+  const hrs =
+    st.buildings.map((bd) => `'${bd.tab}'!N${grand[bd.code].hrs}`).join("+") ||
+    "0";
   const man: [string, string, CellStyle][] = [
     ["Total manhours (priced portion)", hrs, "decimal"],
     [

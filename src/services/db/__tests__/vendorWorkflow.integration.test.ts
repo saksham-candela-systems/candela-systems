@@ -1,0 +1,457 @@
+// @vitest-environment node
+/**
+ * Part 4 vendor workflow through the REAL server functions against the live
+ * database (opt-in: RUN_DB_TESTS=1). One isolated synthetic project, deleted
+ * afterwards. Actors come from a mocked platform session (two distinct
+ * synthetic identities); nothing in a request body chooses the actor.
+ */
+import { config } from "dotenv";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+config({ path: ".env.local" });
+vi.mock("@tanstack/react-start/server-only", () => ({}));
+const session = vi.hoisted(() => ({
+  user: { name: "Alice Synthetic", email: "alice@synthetic.test" } as {
+    name: string | null;
+    email: string | null;
+  } | null,
+}));
+vi.mock("@/server/viewer", () => ({
+  requireViewer: async (action?: string) => {
+    if (!session.user)
+      throw new Error(`You need to be signed in to ${action}.`);
+    return { authenticated: true, ...session.user };
+  },
+  getViewerIdentity: async () =>
+    session.user
+      ? { authenticated: true, ...session.user }
+      : { authenticated: false, email: null, name: null },
+}));
+
+const enabled = process.env.RUN_DB_TESTS === "1" && !!process.env.DATABASE_URL;
+const d = enabled ? describe : describe.skip;
+const rid = () => crypto.randomUUID().replace(/-/g, "");
+const NAME = `SYNTHETIC P4 integration ${rid().slice(0, 8)} (test fixture)`;
+
+const line = (o: Record<string, unknown>) => ({
+  trade: "electrical",
+  csi: "260000",
+  csiTitle: "Electrical",
+  csiFromSpecs: false,
+  scope: "new",
+  code: null,
+  unit: "EA",
+  perSheet: {},
+  scheduleSource: null,
+  scheduleQty: null,
+  details: "",
+  notes: [],
+  rateSource: "synthetic test rate",
+  ...o,
+});
+const fx = (id: string, building: string, qty: number, viewScope = "BASE") =>
+  line({
+    id,
+    building,
+    viewScope,
+    qty,
+    dwg: `${building}-E201`,
+    description: "Type A 2x4 LED troffer",
+    category: "lighting_fixture",
+    system: "lighting_fixture",
+    csi: "265100",
+    materialRate: 5,
+    laborHours: 1,
+    definition: {
+      key: `${building}|sched|A|0`,
+      manufacturer: "Fictional Lighting Co",
+      model: "FL-24-40K",
+    },
+    awaitingQuote: { package: "lighting", budgetPerUnit: 70 },
+  });
+
+d("vendor workflow (live DB, synthetic)", () => {
+  let projectId = 0;
+  let takeoffId = 0;
+  const supplierIds: number[] = [];
+  const deps = async () => {
+    const { getDb } = await import("@/lib/db");
+    const S = await import("@/server/db/schema");
+    const o = await import("drizzle-orm");
+    return { db: await getDb(), S, ...o };
+  };
+  const svc = () => import("@/services/db/vendorService");
+  const view = async () =>
+    (await svc()).getProjectVendor({ data: { projectId, takeoffId } });
+
+  beforeAll(async () => {
+    const { db, S } = await deps();
+    const { defaultEstimating } = await import("@/lib/estimating/config");
+    const { policyFromPreset } = await import("@/lib/estimating/policy");
+    const p = policyFromPreset("candela");
+    p.wage = {
+      ...p.wage,
+      value: 100,
+      confirmed: true,
+      source: "synthetic wage",
+      confirmedBy: "test",
+      confirmedAt: new Date().toISOString(),
+    };
+    p.bond.required = true;
+    const bid = {
+      builtAt: new Date().toISOString(),
+      header: {
+        projectName: NAME,
+        client: "Synthetic",
+        bidDate: null,
+        addendaReviewed: null,
+        preparedDate: null,
+        sources: {},
+      },
+      prefixesFound: ["E"],
+      index: [],
+      unreadable: [],
+      specSections: [],
+      lines: [
+        fx("fxA-ams", "AMS", 10),
+        fx("fxA-cres", "CRES", 4),
+        fx("fxA-ec1", "AMS", 2, "EC-1"),
+      ],
+      alternates: [
+        {
+          label: "EC-1",
+          kind: "add",
+          description: "Synthetic add",
+          source: "synthetic",
+        },
+      ],
+      allowances: [],
+      checks: [],
+      openItems: [],
+      mismatches: [],
+      blockers: [],
+    };
+    const [proj] = await db
+      .insert(S.projects)
+      .values({
+        referenceCode: "SYN-P4-IT",
+        name: NAME,
+        customer: "Synthetic",
+        address: "1 Test Way",
+        city: "Testville",
+        state: "NY",
+        notes: "synthetic test fixture",
+      } as typeof S.projects.$inferInsert)
+      .returning({ id: S.projects.id });
+    projectId = proj.id;
+    const [run] = await db
+      .insert(S.lightingTakeoffs)
+      .values({
+        projectId,
+        status: "ready",
+        settings: JSON.stringify({
+          estimating: { ...defaultEstimating(), policy: p },
+        }),
+        result: JSON.stringify({
+          builtAt: bid.builtAt,
+          header: { projectName: NAME },
+          sheets: [],
+          fixtureTypes: [],
+          groups: [],
+          counts: [],
+          lines: [],
+          flags: [],
+          log: [],
+          bid,
+        }),
+      } as typeof S.lightingTakeoffs.$inferInsert)
+      .returning({ id: S.lightingTakeoffs.id });
+    takeoffId = run.id;
+  }, 60000);
+
+  afterAll(async () => {
+    if (!projectId) return;
+    const { db, S, eq, inArray } = await deps();
+    await db
+      .delete(S.vendorEvents)
+      .where(eq(S.vendorEvents.projectId, projectId));
+    await db
+      .delete(S.estimateSnapshots)
+      .where(eq(S.estimateSnapshots.projectId, projectId));
+    await db.delete(S.projects).where(eq(S.projects.id, projectId));
+    if (supplierIds.length) {
+      await db
+        .delete(S.vendorEvents)
+        .where(inArray(S.vendorEvents.supplierId, supplierIds));
+      await db
+        .delete(S.vendorSuppliers)
+        .where(inArray(S.vendorSuppliers.id, supplierIds));
+    }
+  }, 60000);
+
+  it("suppliers → package → competing quotes → concurrent accept → allocation → snapshot → supersede", async () => {
+    const v = await svc();
+    for (const [i, nm] of [
+      "Fictional Lumen Supply A (test)",
+      "Fictional Lumen Supply B (test)",
+    ].entries()) {
+      const r = await v.saveSupplier({
+        data: {
+          requestId: rid(),
+          supplier: {
+            name: `${nm} ${rid().slice(0, 6)}`,
+            packageTypes: ["lighting"],
+            contacts: [],
+            email: "rfq@example.test",
+            phone: null,
+            address: null,
+            notes: null,
+            preferredRank: i + 1,
+            fictional: true,
+          },
+        } as never,
+      });
+      supplierIds.push((r as { id: number }).id);
+    }
+    const pk = await v.createPackage({
+      data: {
+        projectId,
+        takeoffId,
+        requestId: rid(),
+        packageType: "lighting",
+        buildings: [],
+        scopes: [],
+        fictional: true,
+      },
+    });
+    expect(pk.lineCount).toBe(3);
+    const { db, S, eq } = await deps();
+    const [pkg] = await db
+      .select()
+      .from(S.vendorPackages)
+      .where(eq(S.vendorPackages.id, pk.id));
+    const lineIds = JSON.parse(pkg.lineIds) as string[];
+
+    const quote = (
+      supplierId: number,
+      amount: number,
+      allocations: { building: string; scope: string; amount: number }[],
+    ) => ({
+      supplierId,
+      supplierName: null,
+      contact: null,
+      quoteNumber: `Q-${amount}`,
+      quoteDate: "2026-12-01",
+      validUntil: "2027-06-30",
+      currency: "USD",
+      amountRaw: String(amount),
+      firm: true,
+      normalization: {
+        components: [{ component: "supply" as const, amount }],
+        taxStatus: "excluded" as const,
+      },
+      coverage: lineIds.map((lineId) => ({
+        lineId,
+        components: ["supply" as const],
+      })),
+      allocations,
+      included: "Fixtures per schedule",
+      excluded: null,
+      alternatives: null,
+      vendorItems: [],
+      subcontractTreatment: null,
+      status: "received" as const,
+    });
+    const alloc = [
+      { building: "AMS", scope: "BASE", amount: 6000 },
+      { building: "CRES", scope: "BASE", amount: 2000 },
+      { building: "AMS", scope: "EC-1", amount: 2000 },
+    ];
+    const qa = await v.saveQuote({
+      data: {
+        packageId: pk.id,
+        requestId: rid(),
+        quote: quote(supplierIds[0], 10000, alloc),
+      },
+    });
+    const qb = await v.saveQuote({
+      data: {
+        packageId: pk.id,
+        requestId: rid(),
+        quote: quote(supplierIds[1], 11000, [
+          { building: "AMS", scope: "BASE", amount: 6600 },
+          { building: "CRES", scope: "BASE", amount: 2200 },
+          { building: "AMS", scope: "EC-1", amount: 2200 },
+        ]),
+      },
+    });
+    const rev = async (id: number) =>
+      (
+        await db.select().from(S.vendorQuotes).where(eq(S.vendorQuotes.id, id))
+      )[0];
+    for (const id of [qa.id, qb.id]) {
+      const r = await rev(id);
+      await v.transitionQuote({
+        data: {
+          quoteId: id,
+          requestId: rid(),
+          baseRevision: r.revision,
+          to: "under_review",
+        },
+      });
+    }
+    // Received/under review ≠ accepted; competing quotes are not summed.
+    let vw = await view();
+    expect(vw.report?.acceptedRefs ?? []).toHaveLength(0);
+
+    // Two concurrent acceptances of competing quotes over the same scope.
+    const [ra, rb] = [await rev(qa.id as number), await rev(qb.id as number)];
+    const accReq = rid();
+    const results = await Promise.allSettled([
+      v.acceptQuote({
+        data: {
+          quoteId: ra.id,
+          requestId: accReq,
+          baseRevision: ra.revision,
+          reason: "lowest compliant",
+        },
+      }),
+      v.acceptQuote({
+        data: {
+          quoteId: rb.id,
+          requestId: rid(),
+          baseRevision: rb.revision,
+          reason: "race",
+        },
+      }),
+    ]);
+    const ok = results.filter((r) => r.status === "fulfilled");
+    expect(ok).toHaveLength(1);
+    const accepted = (
+      await db
+        .select()
+        .from(S.vendorQuotes)
+        .where(eq(S.vendorQuotes.packageId, pk.id))
+    ).filter((q) => q.status === "accepted");
+    expect(accepted).toHaveLength(1);
+    const winner = accepted[0];
+    const loser = winner.id === qa.id ? rb : ra;
+
+    // Retry of the same request is idempotent.
+    if (winner.id === qa.id) {
+      const again = await v.acceptQuote({
+        data: {
+          quoteId: ra.id,
+          requestId: accReq,
+          baseRevision: ra.revision,
+          reason: "retry",
+        },
+      });
+      expect(again.status).toBe("duplicate");
+    }
+    // Actor is the session user.
+    const [ev] = await db
+      .select()
+      .from(S.vendorEvents)
+      .where(eq(S.vendorEvents.quoteId, winner.id));
+    expect(JSON.stringify(ev)).toContain("alice@synthetic.test");
+
+    vw = await view();
+    expect(vw.report?.acceptedRefs.map((r) => r.quoteId)).toEqual([winner.id]);
+    const rows = (vw.report?.rows ?? []).filter((r) => r.quoteId === winner.id);
+    const by = (b: string, sc: string) =>
+      rows
+        .filter((r) => r.building === b && r.scope === sc)
+        .reduce((t, r) => t + r.amount, 0);
+    const total = winner.id === qa.id ? [6000, 2000, 2000] : [6600, 2200, 2200];
+    expect([by("AMS", "BASE"), by("CRES", "BASE"), by("AMS", "EC-1")]).toEqual(
+      total,
+    );
+    expect(rows.reduce((t, r) => t + r.amount, 0)).toBe(winner.amount);
+    expect(vw.report?.unallocated ?? []).toEqual([]);
+
+    // Issue a snapshot, then a different user replaces the accepted quote.
+    const est = await import("@/services/db/estimatingService");
+    const snap = await est.issueEstimateSnapshot({
+      data: {
+        projectId,
+        takeoffId,
+        requestId: rid(),
+        label: "P4 synthetic issue",
+      },
+    });
+    const [s0] = await db
+      .select()
+      .from(S.estimateSnapshots)
+      .where(eq(S.estimateSnapshots.id, snap.id));
+    expect(s0.vendor).toContain(`"quoteId":${winner.id}`);
+
+    session.user = { name: "Bob Synthetic", email: "bob@synthetic.test" };
+    const lr = await rev(loser.id);
+    await v.acceptQuote({
+      data: {
+        quoteId: lr.id,
+        requestId: rid(),
+        baseRevision: lr.revision,
+        reason: "replacement",
+        replaceQuoteIds: [winner.id],
+      },
+    });
+    const after = await db
+      .select()
+      .from(S.vendorQuotes)
+      .where(eq(S.vendorQuotes.packageId, pk.id));
+    expect(after.find((q) => q.id === winner.id)?.status).toBe("superseded");
+    expect(
+      after.filter((q) => q.status === "accepted").map((q) => q.id),
+    ).toEqual([lr.id]);
+    expect(after.find((q) => q.id === lr.id)?.reviewerKey).toBe(
+      "bob@synthetic.test",
+    );
+    vw = await view();
+    expect(vw.report?.acceptedRefs.map((r) => r.quoteId)).toEqual([lr.id]);
+
+    // Issued snapshot is unchanged by later quote decisions.
+    const [s1] = await db
+      .select()
+      .from(S.estimateSnapshots)
+      .where(eq(S.estimateSnapshots.id, snap.id));
+    expect(s1.vendor).toBe(s0.vendor);
+    expect(s1.baseBid).toBe(s0.baseBid);
+
+    // RFQ preparation records a workbook but sends nothing.
+    const rfq = await v.prepareRfq({
+      data: { projectId, takeoffId, requestId: rid(), packageIds: [pk.id] },
+    });
+    expect(rfq.sent).toBe(false);
+    expect(rfq.rows).toBeGreaterThanOrEqual(3);
+    const XLSX = await import("xlsx");
+    const wb = XLSX.read(Buffer.from(rfq.base64, "base64"), {
+      type: "buffer",
+      cellFormula: true,
+      cellStyles: true,
+    });
+    let text = "";
+    for (const n of wb.SheetNames) {
+      const ws = wb.Sheets[n];
+      for (const [k, c] of Object.entries(ws)) {
+        if (k.startsWith("!")) continue;
+        const cell = c as { v?: unknown; f?: string; c?: unknown };
+        if (cell.f) throw new Error(`formula in vendor RFQ: ${n}!${k}`);
+        if (cell.c) throw new Error(`comment in vendor RFQ: ${n}!${k}`);
+        text += ` ${String(cell.v ?? "")}`;
+      }
+    }
+    expect(text).toContain("FL-24-40K");
+    expect(text).not.toMatch(
+      /wage|markup|margin|contingency|budget|overhead|profit|\$100|10,?000|6,?000/i,
+    );
+    const events = await db
+      .select()
+      .from(S.vendorEvents)
+      .where(eq(S.vendorEvents.projectId, projectId));
+    expect(events.filter((e) => e.action === "rfq.prepare")).toHaveLength(1);
+    expect(events.some((e) => /send|deliver/.test(e.action))).toBe(false);
+    session.user = { name: "Alice Synthetic", email: "alice@synthetic.test" };
+  }, 180000);
+});

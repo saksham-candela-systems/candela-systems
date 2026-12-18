@@ -2648,6 +2648,8 @@ export const estimateSnapshots = pgTable(
     settings: text("settings").notNull(),
     config: text("config").notNull(),
     trace: text("trace"),
+    vendor: text("vendor"),
+    requestId: text("request_id"),
     calcVersion: text("calc_version").notNull(),
     costBookRef: text("cost_book_ref"),
     baseBid: numeric("base_bid", { mode: "number" }),
@@ -2657,6 +2659,267 @@ export const estimateSnapshots = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("estimate_snapshots_project_idx").on(t.projectId, t.createdAt)],
+  (t) => [
+    index("estimate_snapshots_project_idx").on(t.projectId, t.createdAt),
+    uniqueIndex("estimate_snapshots_request_idx").on(t.requestId),
+  ],
 );
 export type EstimateSnapshot = typeof estimateSnapshots.$inferSelect;
+
+// ─── Vendor packages, suppliers, quotes, RFQs (Part 4) ────────────────────
+// Additive. Quote amounts are numbers (never strings); JSON columns hold the
+// reviewed coverage/normalization/allocation records. Accepted coverage is
+// locked per (project, lock key) so two concurrent acceptances cannot both
+// hold the same line/component or building/scope bucket.
+
+export const vendorSuppliers = pgTable(
+  "vendor_suppliers",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    workspaceKey: text("workspace_key").notNull().default("default"),
+    name: text("name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    packageTypes: text("package_types").notNull().default("[]"),
+    contacts: text("contacts").notNull().default("[]"),
+    email: text("email"),
+    phone: text("phone"),
+    address: text("address"),
+    notes: text("notes"),
+    preferredRank: integer("preferred_rank"),
+    fictional: boolean("fictional").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+    revision: integer("revision").notNull().default(1),
+    createdByKey: text("created_by_key"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("vendor_suppliers_name_idx").on(
+      t.workspaceKey,
+      t.normalizedName,
+    ),
+  ],
+);
+
+export const vendorPackages = pgTable(
+  "vendor_packages",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    packageType: text("package_type").notNull(),
+    label: text("label").notNull(),
+    csi: text("csi").notNull(),
+    csiTitle: text("csi_title"),
+    csiSource: text("csi_source").notNull().default("suggested"),
+    buildings: text("buildings").notNull().default("[]"),
+    scopes: text("scopes").notNull().default("[]"),
+    lineIds: text("line_ids").notNull().default("[]"),
+    responsibility: text("responsibility").notNull().default("{}"),
+    requirements: text("requirements"),
+    lifecycle: text("lifecycle")
+      .$type<
+        | "not_required"
+        | "needs_quote"
+        | "rfq_prepared"
+        | "requested"
+        | "received"
+        | "under_review"
+        | "accepted"
+      >()
+      .notNull()
+      .default("needs_quote"),
+    budget: text("budget"),
+    budgetException: text("budget_exception"),
+    smallFa: text("small_fa"),
+    resolutions: text("resolutions").notNull().default("[]"),
+    fictional: boolean("fictional").notNull().default(false),
+    revision: integer("revision").notNull().default(1),
+    createdByKey: text("created_by_key"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("vendor_packages_project_idx").on(t.projectId)],
+);
+
+export const vendorPackageSuppliers = pgTable(
+  "vendor_package_suppliers",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    packageId: integer("package_id")
+      .notNull()
+      .references(() => vendorPackages.id, { onDelete: "cascade" }),
+    supplierId: integer("supplier_id").references(() => vendorSuppliers.id),
+    customName: text("custom_name"),
+    role: text("role").$type<"preferred" | "alternate">().notNull(),
+    createdByKey: text("created_by_key"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("vendor_package_suppliers_pkg_idx").on(t.packageId)],
+);
+
+export const vendorQuotes = pgTable(
+  "vendor_quotes",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    packageId: integer("package_id")
+      .notNull()
+      .references(() => vendorPackages.id, { onDelete: "cascade" }),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    supplierId: integer("supplier_id").references(() => vendorSuppliers.id),
+    supplierName: text("supplier_name").notNull(),
+    contact: text("contact"),
+    quoteGroup: text("quote_group").notNull(),
+    revisionNo: integer("revision_no").notNull().default(1),
+    status: text("status")
+      .$type<
+        | "rfq_prepared"
+        | "requested"
+        | "received"
+        | "under_review"
+        | "accepted"
+        | "superseded"
+        | "declined"
+      >()
+      .notNull()
+      .default("received"),
+    quoteNumber: text("quote_number"),
+    quoteDate: text("quote_date"),
+    validUntil: text("valid_until"),
+    currency: text("currency").notNull().default("USD"),
+    amount: numeric("amount", { mode: "number" }),
+    amountRaw: text("amount_raw"),
+    firm: boolean("firm").notNull().default(true),
+    normalization: text("normalization").notNull().default("{}"),
+    coverage: text("coverage").notNull().default("[]"),
+    allocations: text("allocations").notNull().default("[]"),
+    included: text("included"),
+    excluded: text("excluded"),
+    alternatives: text("alternatives"),
+    vendorItems: text("vendor_items").notNull().default("[]"),
+    evidence: text("evidence").notNull().default("[]"),
+    subcontractTreatment: text("subcontract_treatment"),
+    reviewerKey: text("reviewer_key"),
+    decisionReason: text("decision_reason"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    revision: integer("revision").notNull().default(1),
+    createdByKey: text("created_by_key"),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("vendor_quotes_pkg_idx").on(t.packageId),
+    uniqueIndex("vendor_quotes_group_rev_idx").on(t.quoteGroup, t.revisionNo),
+  ],
+);
+
+export const vendorCoverageLocks = pgTable(
+  "vendor_coverage_locks",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    lockKey: text("lock_key").notNull(),
+    quoteId: integer("quote_id")
+      .notNull()
+      .references(() => vendorQuotes.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("vendor_coverage_locks_key_idx").on(t.projectId, t.lockKey),
+  ],
+);
+
+export const vendorEvents = pgTable(
+  "vendor_events",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    requestId: text("request_id").notNull(),
+    projectId: integer("project_id"),
+    packageId: integer("package_id"),
+    quoteId: integer("quote_id"),
+    supplierId: integer("supplier_id"),
+    action: text("action").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status"),
+    reason: text("reason"),
+    payload: text("payload"),
+    actorKey: text("actor_key"),
+    actorName: text("actor_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("vendor_events_request_idx").on(t.requestId),
+    index("vendor_events_project_idx").on(t.projectId, t.createdAt),
+  ],
+);
+
+export const vendorProjectSettings = pgTable("vendor_project_settings", {
+  projectId: integer("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  legacySubcontracts: text("legacy_subcontracts"),
+  alternateSharedCosts: text("alternate_shared_costs"),
+  revision: integer("revision").notNull().default(1),
+  decidedByKey: text("decided_by_key"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});
+
+export const vendorRfqs = pgTable(
+  "vendor_rfqs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    takeoffId: integer("takeoff_id"),
+    packageIds: text("package_ids").notNull(),
+    version: integer("version").notNull(),
+    draft: boolean("draft").notNull(),
+    scopeHash: text("scope_hash").notNull(),
+    fileSha256: text("file_sha256").notNull(),
+    rows: text("rows").notNull(),
+    createdByKey: text("created_by_key"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("vendor_rfqs_project_idx").on(t.projectId)],
+);
+
+export const vendorPackagesRelations = relations(
+  vendorPackages,
+  ({ many }) => ({ quotes: many(vendorQuotes) }),
+);
+export const vendorQuotesRelations = relations(vendorQuotes, ({ one }) => ({
+  package: one(vendorPackages, {
+    fields: [vendorQuotes.packageId],
+    references: [vendorPackages.id],
+  }),
+}));
+export type VendorSupplier = typeof vendorSuppliers.$inferSelect;
+export type VendorPackage = typeof vendorPackages.$inferSelect;
+export type VendorQuote = typeof vendorQuotes.$inferSelect;

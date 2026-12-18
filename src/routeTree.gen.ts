@@ -14,6 +14,7 @@ import { Route as IframeAuthRouteImport } from './routes/iframe-auth'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as ProtectedIndexRouteImport } from './routes/_protected/index'
 import { Route as ApiFileBytesRouteImport } from './routes/api.file-bytes'
+import { Route as ProtectedVendorsRouteImport } from './routes/_protected/vendors'
 import { Route as ProtectedSettingsRouteImport } from './routes/_protected/settings'
 import { Route as ProtectedRateCatalogueRouteImport } from './routes/_protected/rate-catalogue'
 import { Route as ProtectedPromptConfigsRouteImport } from './routes/_protected/prompt-configs'
@@ -62,6 +63,11 @@ const ApiFileBytesRoute = ApiFileBytesRouteImport.update({
   id: '/api/file-bytes',
   path: '/api/file-bytes',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ProtectedVendorsRoute = ProtectedVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
+  getParentRoute: () => ProtectedRoute,
 } as any)
 const ProtectedSettingsRoute = ProtectedSettingsRouteImport.update({
   id: '/settings',
@@ -204,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/prompt-configs': typeof ProtectedPromptConfigsRoute
   '/rate-catalogue': typeof ProtectedRateCatalogueRoute
   '/settings': typeof ProtectedSettingsRoute
+  '/vendors': typeof ProtectedVendorsRoute
   '/api/file-bytes': typeof ApiFileBytesRoute
   '/library/installation-time': typeof ProtectedLibraryInstallationTimeRoute
   '/library/prices': typeof ProtectedLibraryPricesRoute
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/prompt-configs': typeof ProtectedPromptConfigsRoute
   '/rate-catalogue': typeof ProtectedRateCatalogueRoute
   '/settings': typeof ProtectedSettingsRoute
+  '/vendors': typeof ProtectedVendorsRoute
   '/api/file-bytes': typeof ApiFileBytesRoute
   '/': typeof ProtectedIndexRoute
   '/library/installation-time': typeof ProtectedLibraryInstallationTimeRoute
@@ -265,6 +273,7 @@ export interface FileRoutesById {
   '/_protected/prompt-configs': typeof ProtectedPromptConfigsRoute
   '/_protected/rate-catalogue': typeof ProtectedRateCatalogueRoute
   '/_protected/settings': typeof ProtectedSettingsRoute
+  '/_protected/vendors': typeof ProtectedVendorsRoute
   '/api/file-bytes': typeof ApiFileBytesRoute
   '/_protected/': typeof ProtectedIndexRoute
   '/_protected/library/installation-time': typeof ProtectedLibraryInstallationTimeRoute
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/prompt-configs'
     | '/rate-catalogue'
     | '/settings'
+    | '/vendors'
     | '/api/file-bytes'
     | '/library/installation-time'
     | '/library/prices'
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/prompt-configs'
     | '/rate-catalogue'
     | '/settings'
+    | '/vendors'
     | '/api/file-bytes'
     | '/'
     | '/library/installation-time'
@@ -358,6 +369,7 @@ export interface FileRouteTypes {
     | '/_protected/prompt-configs'
     | '/_protected/rate-catalogue'
     | '/_protected/settings'
+    | '/_protected/vendors'
     | '/api/file-bytes'
     | '/_protected/'
     | '/_protected/library/installation-time'
@@ -421,6 +433,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/file-bytes'
       preLoaderRoute: typeof ApiFileBytesRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_protected/vendors': {
+      id: '/_protected/vendors'
+      path: '/vendors'
+      fullPath: '/vendors'
+      preLoaderRoute: typeof ProtectedVendorsRouteImport
+      parentRoute: typeof ProtectedRoute
     }
     '/_protected/settings': {
       id: '/_protected/settings'
@@ -607,6 +626,7 @@ interface ProtectedRouteChildren {
   ProtectedPromptConfigsRoute: typeof ProtectedPromptConfigsRoute
   ProtectedRateCatalogueRoute: typeof ProtectedRateCatalogueRoute
   ProtectedSettingsRoute: typeof ProtectedSettingsRoute
+  ProtectedVendorsRoute: typeof ProtectedVendorsRoute
   ProtectedIndexRoute: typeof ProtectedIndexRoute
   ProtectedLibraryInstallationTimeRoute: typeof ProtectedLibraryInstallationTimeRoute
   ProtectedLibraryPricesRoute: typeof ProtectedLibraryPricesRoute
@@ -630,6 +650,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedPromptConfigsRoute: ProtectedPromptConfigsRoute,
   ProtectedRateCatalogueRoute: ProtectedRateCatalogueRoute,
   ProtectedSettingsRoute: ProtectedSettingsRoute,
+  ProtectedVendorsRoute: ProtectedVendorsRoute,
   ProtectedIndexRoute: ProtectedIndexRoute,
   ProtectedLibraryInstallationTimeRoute: ProtectedLibraryInstallationTimeRoute,
   ProtectedLibraryPricesRoute: ProtectedLibraryPricesRoute,

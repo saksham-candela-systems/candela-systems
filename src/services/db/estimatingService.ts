@@ -95,6 +95,7 @@ export const getEstimating = createServerFn({ method: "GET" })
             rules: prep.rules,
             assemblies: prep.assemblies,
             costBookRef: prep.costBookRef,
+            vendor: prep.vendor,
             summary: summarizeEstimate(prep.lines, prep.st),
           }
         : null,
@@ -228,7 +229,24 @@ export const issueEstimateSnapshot = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { sessionActor, validRequestId } = await import("@/server/cellEdits");
     const actor = await sessionActor("issue an estimate");
-    validRequestId(data.requestId);
+    const requestId = validRequestId(data.requestId);
+    {
+      const { db, S, eq } = await deps();
+      const [prior] = await db
+        .select({
+          id: S.estimateSnapshots.id,
+          baseBid: S.estimateSnapshots.baseBid,
+          takeoffId: S.estimateSnapshots.takeoffId,
+        })
+        .from(S.estimateSnapshots)
+        .where(eq(S.estimateSnapshots.requestId, requestId));
+      // Retried issue request: return the snapshot already issued.
+      if (prior) {
+        if (prior.takeoffId !== data.takeoffId)
+          throw new Error("That request id belongs to another estimate.");
+        return { id: prior.id, baseBid: prior.baseBid, duplicate: true };
+      }
+    }
     const label = String(data.label ?? "")
       .trim()
       .slice(0, 120);
@@ -254,12 +272,26 @@ export const issueEstimateSnapshot = createServerFn({ method: "POST" })
         settings: JSON.stringify(prep.st),
         config: JSON.stringify(prep.config),
         trace: prep.trace ? JSON.stringify(prep.trace) : null,
-        calcVersion: `${POLICY_CALC_VERSION}; ${ADJUSTMENT_PROFILE}; ${ASSEMBLY_PROFILE}`,
+        vendor: prep.vendor ? JSON.stringify(prep.vendor) : null,
+        requestId,
+        calcVersion: `${POLICY_CALC_VERSION}; ${ADJUSTMENT_PROFILE}; ${ASSEMBLY_PROFILE}${prep.vendor ? `; ${prep.vendor.version}` : ""}`,
         costBookRef: prep.costBookRef,
         baseBid: sum.baseBid,
         createdByKey: actor.id,
         createdByName: actor.name,
       })
+      .onConflictDoNothing({ target: S.estimateSnapshots.requestId })
       .returning({ id: S.estimateSnapshots.id });
-    return { id: row.id, baseBid: sum.baseBid };
+    if (!row) {
+      const { eq } = await import("drizzle-orm");
+      const [again] = await db
+        .select({
+          id: S.estimateSnapshots.id,
+          baseBid: S.estimateSnapshots.baseBid,
+        })
+        .from(S.estimateSnapshots)
+        .where(eq(S.estimateSnapshots.requestId, requestId));
+      return { id: again.id, baseBid: again.baseBid, duplicate: true };
+    }
+    return { id: row.id, baseBid: sum.baseBid, duplicate: false };
   });

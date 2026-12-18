@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "estimate_snapshots_request_idx" ON "estimate_snapshots" USING btree ("request_id");

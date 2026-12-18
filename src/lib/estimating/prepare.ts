@@ -20,6 +20,11 @@ import {
 } from "./assemblies";
 import { adaptEstimating, type EstimatingConfig } from "./config";
 import { computePolicy, type PolicyResult } from "./policy";
+import {
+  applyVendor,
+  type VendorInput,
+  type VendorReport,
+} from "../vendor/apply";
 
 export type PreparedEstimate = {
   lines: EstimateLine[];
@@ -28,6 +33,10 @@ export type PreparedEstimate = {
   rules: RuleReport[];
   assemblies: AssemblyReport[];
   trace: PolicyResult | null;
+  /** Vendor quote/budget allocations applied (null = no vendor records). */
+  vendor: VendorReport | null;
+  /** The reviewed scope lines the RFQ and pricing both start from. */
+  scopeLines: EstimateLine[];
 };
 
 export function prepareEstimateLines(
@@ -35,6 +44,7 @@ export function prepareEstimateLines(
   st0: EstimateSettings,
   savedSettings: unknown,
   lookup: RateLookup,
+  vendorInput: VendorInput | null = null,
 ): PreparedEstimate {
   const config = adaptEstimating(
     (savedSettings as { estimating?: unknown } | null)?.estimating,
@@ -53,8 +63,32 @@ export function prepareEstimateLines(
         };
   }
   const asm = generateAssemblies(baseLines, config.assemblies, lookup);
+  const vend =
+    vendorInput && (vendorInput.packages.length || vendorInput.accepted.length)
+      ? applyVendor([...baseLines, ...asm.lines], vendorInput, {
+          materialTaxRate: p ? p.materialTax.rate : st.materialTax.value,
+          legacySubcontracts: st.subcontracts.value,
+          alternates: st.alternates.map((a) => a.id),
+          hasJobCostAdjustments: config.rules.some(
+            (r) => r.state === "enabled",
+          ),
+        })
+      : null;
+  if (vend) {
+    st.blockers = [...(st.blockers ?? []), ...vend.blockers];
+    if (vend.legacySubcontractsOverride)
+      st.subcontracts = vend.legacySubcontractsOverride;
+    if (!p && (vend.costAdjustments.length || vend.additional.length))
+      st.blockers.push({
+        kind: "quote",
+        building: null,
+        message:
+          "A subcontract quote treatment other than 'material base' needs a selected pricing policy — choose a policy or change the treatment",
+        source: null,
+      });
+  }
   const adj = applyAdjustments(
-    [...baseLines, ...asm.lines],
+    vend ? vend.lines : [...baseLines, ...asm.lines],
     config.rules,
     st.laborRate.value,
   );
@@ -80,7 +114,11 @@ export function prepareEstimateLines(
         amount: st.subcontracts.value,
       },
     ];
-    const costAdjustments = [...adj.costAdjustments];
+    additional.push(...(vend?.additional ?? []));
+    const costAdjustments = [
+      ...adj.costAdjustments,
+      ...(vend?.costAdjustments ?? []),
+    ];
     const refMissing: string[] = [];
     if (ra?.enabled) {
       if (
@@ -165,6 +203,8 @@ export function prepareEstimateLines(
     rules: adj.report,
     assemblies: asm.report,
     trace,
+    vendor: vend?.report ?? null,
+    scopeLines: baseLines,
   };
 }
 
@@ -172,11 +212,13 @@ export function prepareEstimate(
   bid: BidResult,
   savedSettings: unknown,
   lookup: RateLookup,
+  vendorInput: VendorInput | null = null,
 ): PreparedEstimate {
   return prepareEstimateLines(
     estimateLinesFromBid(bid),
     estimateSettingsFromBid(bid, savedSettings, []),
     savedSettings,
     lookup,
+    vendorInput,
   );
 }

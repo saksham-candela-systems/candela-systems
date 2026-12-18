@@ -470,6 +470,20 @@
       "when": 1797502955324,
       "tag": "0066_damp_runaways",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797510644843,
+      "tag": "0067_petite_jamie_braddock",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797510698245,
+      "tag": "0068_striped_kat_farrell",
+      "breakpoints": true
     }
   ]
 }

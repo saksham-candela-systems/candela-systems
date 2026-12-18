@@ -53,5 +53,11 @@ export async function preparedForRun(run: {
   const saved = JSON.parse(run.settings || "{}");
   const { lookup, ref } = await rateLookupFor(run.projectId);
   const { prepareEstimate } = await import("@/lib/estimating/prepare");
-  return { ...prepareEstimate(result.bid, saved, lookup), costBookRef: ref };
+  const vendor = await (await import("@/server/vendor/store")).loadVendorInput(
+    run.projectId,
+  );
+  return {
+    ...prepareEstimate(result.bid, saved, lookup, vendor),
+    costBookRef: ref,
+  };
 }

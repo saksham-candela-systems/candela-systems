@@ -5,6 +5,7 @@
  * xlsx with the shared writer.
  */
 import { EstimatingPanel } from "@/components/takeoff/estimating-panel";
+import { VendorPackagesPanel } from "@/components/vendor/vendor-packages-panel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -266,6 +267,7 @@ export function LightingTakeoffView({
           {r?.bid && (
             <TabsTrigger value="policy">Estimating policy</TabsTrigger>
           )}
+          {r?.bid && <TabsTrigger value="vendors">Vendor quotes</TabsTrigger>}
         </TabsList>
         {r?.bid && (
           <TabsContent value="bid">
@@ -296,6 +298,11 @@ export function LightingTakeoffView({
         {r?.bid && (
           <TabsContent value="policy">
             <EstimatingPanel projectId={projectId} takeoffId={v.id} />
+          </TabsContent>
+        )}
+        {r?.bid && (
+          <TabsContent value="vendors">
+            <VendorPackagesPanel projectId={projectId} takeoffId={v.id} />
           </TabsContent>
         )}
       </Tabs>

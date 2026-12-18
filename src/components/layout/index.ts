@@ -13,6 +13,7 @@ import {
   IconCurrencyDollar,
   IconClockHour4,
   IconBook2,
+  IconTruckDelivery,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -93,6 +94,12 @@ export const navGroups: NavGroup[] = [
         title: "Installation Time",
         url: "/library/installation-time",
         icon: IconClockHour4,
+        group: "main",
+      },
+      {
+        title: "Vendors & Packages",
+        url: "/vendors",
+        icon: IconTruckDelivery,
         group: "main",
       },
       {

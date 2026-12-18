@@ -1,0 +1,69 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Vendors & Packages" [ref=e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=e57]:
+              - link "Approvals" [ref=e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e63]:
+              - link "Settings" [ref=e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e68]:
+              - link "Profile" [ref=e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e74]:
+          - generic: Tools
+          - list [ref=e76]:
+            - listitem [ref=e77]:
+              - link "Lumen AI" [ref=e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e86]:
+              - link "Background jobs" [ref=e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=e92]:
+              - link "Rate Catalogue" [ref=e93] [cursor=pointer]:
+                - /url: /rate-catalogue
+            - listitem [ref=e97]:
+              - link "Cost Books" [ref=e98] [cursor=pointer]:
+                - /url: /cost-books
+      - button "U" [ref=e104]
+    - main [ref=e107]:
+      - generic [ref=e108]:
+        - generic [ref=e109]:
+          - generic [ref=e110]:
+            - button "Toggle Sidebar" [ref=e111]
+            - separator [ref=e113]
+            - navigation "breadcrumb" [ref=e114]:
+              - list [ref=e115]:
+                - listitem [ref=e116]:
+                  - generic [ref=e117]: Candela Systems
+                - listitem [ref=e118]
+                - listitem [ref=e121]:
+                  - link "Vendors & Packages" [disabled] [ref=e122]
+          - textbox "Search projects…" [ref=e124]
+        - main [ref=e125]
+  - region "Notifications alt+T"

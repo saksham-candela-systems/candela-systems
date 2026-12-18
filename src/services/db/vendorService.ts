@@ -1571,6 +1571,17 @@ export const prepareRfq = createServerFn({ method: "POST" })
               `"${l.description}" ${l.qty === null ? "quantity unknown" : "BASE/alternate unresolved"}`,
           ),
       ),
+      ...pkgs
+        .filter((p) => {
+          const r = JSON.parse(p.responsibility) as Record<string, unknown>;
+          return ["furnish", "install", "connect", "program"].some(
+            (k) => !r?.[k],
+          );
+        })
+        .map(
+          (p) =>
+            `${p.label}: furnish/install/connect/program responsibility not yet confirmed`,
+        ),
     ];
     const [project] = await db
       .select({ name: S.projects.name })

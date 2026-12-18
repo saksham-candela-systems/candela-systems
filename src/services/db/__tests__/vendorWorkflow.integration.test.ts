@@ -225,11 +225,12 @@ d("vendor workflow (live DB, synthetic)", () => {
       },
     });
     expect(pk.lineCount).toBe(3);
+    const pkId = Number(pk.id);
     const { db, S, eq } = await deps();
     const [pkg] = await db
       .select()
       .from(S.vendorPackages)
-      .where(eq(S.vendorPackages.id, pk.id));
+      .where(eq(S.vendorPackages.id, pkId));
     const lineIds = JSON.parse(pkg.lineIds) as string[];
 
     const quote = (
@@ -269,14 +270,14 @@ d("vendor workflow (live DB, synthetic)", () => {
     ];
     const qa = await v.saveQuote({
       data: {
-        packageId: pk.id,
+        packageId: pkId,
         requestId: rid(),
         quote: quote(supplierIds[0], 10000, alloc),
       },
     });
     const qb = await v.saveQuote({
       data: {
-        packageId: pk.id,
+        packageId: pkId,
         requestId: rid(),
         quote: quote(supplierIds[1], 11000, [
           { building: "AMS", scope: "BASE", amount: 6600 },
@@ -285,11 +286,13 @@ d("vendor workflow (live DB, synthetic)", () => {
         ]),
       },
     });
+    const qaId = Number(qa.id);
+    const qbId = Number(qb.id);
     const rev = async (id: number) =>
       (
         await db.select().from(S.vendorQuotes).where(eq(S.vendorQuotes.id, id))
       )[0];
-    for (const id of [qa.id, qb.id]) {
+    for (const id of [qaId, qbId]) {
       const r = await rev(id);
       await v.transitionQuote({
         data: {
@@ -305,7 +308,7 @@ d("vendor workflow (live DB, synthetic)", () => {
     expect(vw.report?.acceptedRefs ?? []).toHaveLength(0);
 
     // Two concurrent acceptances of competing quotes over the same scope.
-    const [ra, rb] = [await rev(qa.id as number), await rev(qb.id as number)];
+    const [ra, rb] = [await rev(qaId as number), await rev(qbId as number)];
     const accReq = rid();
     const results = await Promise.allSettled([
       v.acceptQuote({
@@ -331,14 +334,14 @@ d("vendor workflow (live DB, synthetic)", () => {
       await db
         .select()
         .from(S.vendorQuotes)
-        .where(eq(S.vendorQuotes.packageId, pk.id))
+        .where(eq(S.vendorQuotes.packageId, pkId))
     ).filter((q) => q.status === "accepted");
     expect(accepted).toHaveLength(1);
     const winner = accepted[0];
-    const loser = winner.id === qa.id ? rb : ra;
+    const loser = winner.id === qaId ? rb : ra;
 
     // Retry of the same request is idempotent.
-    if (winner.id === qa.id) {
+    if (winner.id === qaId) {
       const again = await v.acceptQuote({
         data: {
           quoteId: ra.id,
@@ -363,7 +366,7 @@ d("vendor workflow (live DB, synthetic)", () => {
       rows
         .filter((r) => r.building === b && r.scope === sc)
         .reduce((t, r) => t + r.amount, 0);
-    const total = winner.id === qa.id ? [6000, 2000, 2000] : [6600, 2200, 2200];
+    const total = winner.id === qaId ? [6000, 2000, 2000] : [6600, 2200, 2200];
     expect([by("AMS", "BASE"), by("CRES", "BASE"), by("AMS", "EC-1")]).toEqual(
       total,
     );
@@ -400,7 +403,7 @@ d("vendor workflow (live DB, synthetic)", () => {
     const after = await db
       .select()
       .from(S.vendorQuotes)
-      .where(eq(S.vendorQuotes.packageId, pk.id));
+      .where(eq(S.vendorQuotes.packageId, pkId));
     expect(after.find((q) => q.id === winner.id)?.status).toBe("superseded");
     expect(
       after.filter((q) => q.status === "accepted").map((q) => q.id),
@@ -421,7 +424,7 @@ d("vendor workflow (live DB, synthetic)", () => {
 
     // RFQ preparation records a workbook but sends nothing.
     const rfq = await v.prepareRfq({
-      data: { projectId, takeoffId, requestId: rid(), packageIds: [pk.id] },
+      data: { projectId, takeoffId, requestId: rid(), packageIds: [pkId] },
     });
     expect(rfq.sent).toBe(false);
     expect(rfq.rows).toBeGreaterThanOrEqual(3);

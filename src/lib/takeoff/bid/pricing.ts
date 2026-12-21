@@ -4,6 +4,7 @@
  * with a "NO RATE" note — rates are never invented.
  */
 import { categoryOf, systemOfCategory } from "../itemCategory";
+import { categoryOfItemType, familyOfItemType } from "../itemTypes";
 import type { BidLine } from "./types";
 
 export const NO_PRICE_BOOK_NOTE =
@@ -69,16 +70,21 @@ export function applyCostBookRates(
     // back to their recorded system (fixtures were tagged "lighting_fixture").
     const category =
       l.category ??
+      categoryOfItemType(l.itemType) ??
       (l.system === "lighting_fixture"
         ? "lighting_fixture"
         : categoryOf({ trade: l.trade, description: l.description }));
     const system = systemOfCategory(category);
     const isLightingFixture = category === "lighting_fixture";
-    const installFamily = resolve.familyFor({
-      description: l.description,
-      unit: l.unit,
-      category,
-    });
+    // A reader-supplied glossary type is the typed crosswalk to the Book;
+    // description matching is only the fallback.
+    const installFamily =
+      familyOfItemType(l.itemType) ??
+      resolve.familyFor({
+        description: l.description,
+        unit: l.unit,
+        category,
+      });
     const family = action
       ? resolve.actionFamilyFor({
           action,

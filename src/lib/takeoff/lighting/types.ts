@@ -158,6 +158,9 @@ export type PageRecord = {
   deviceVisionUnread?: string[];
   deviceVisionError?: string;
   deviceVisionVersion?: number;
+  /** Failed picture attempts since the last explicit retry (auto-retry is bounded). */
+  visionAttempts?: number;
+  deviceVisionAttempts?: number;
 };
 
 /** One graphic device observation from the selected-system picture reader. */
@@ -177,6 +180,8 @@ export type DeviceObservation = {
   box: Box | null;
   ambiguous: boolean;
   note: string | null;
+  /** Glossary item type (see itemTypes.ts) — drives Price Book matching. */
+  itemType?: string | null;
 };
 
 export type CompactItem = [string, number, number, number, number];

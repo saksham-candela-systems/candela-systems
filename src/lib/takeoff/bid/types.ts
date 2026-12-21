@@ -58,6 +58,8 @@ export type BidLine = {
    * the mere presence of a definition or tag.
    */
   category?: import("../itemCategory").ItemCategory;
+  /** Glossary item type from the reader; preferred over description matching. */
+  itemType?: string | null;
   /** Price Book rate trace (set:key[+company@vN]) and match reasons. */
   costRef?: {
     ref: string | null;

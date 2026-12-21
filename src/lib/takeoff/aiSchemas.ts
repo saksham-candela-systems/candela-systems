@@ -5,6 +5,7 @@
  * never patched up with defaults that would look like real data.
  */
 import { z } from "zod";
+import { ITEM_TYPE_KEYS } from "./itemTypes";
 
 const str = z.string().trim().max(2000);
 const nstr = str.nullable();
@@ -152,6 +153,8 @@ export const deviceVisionSchema = z.object({
     .array(
       z.object({
         system: z.enum([
+          "electrical",
+          "lighting",
           "fire_alarm",
           "communications",
           "security",
@@ -161,6 +164,11 @@ export const deviceVisionSchema = z.object({
         ]),
         category: z
           .enum([
+            "wiring_device",
+            "lighting_control",
+            "gear",
+            "equipment_connection",
+            "raceway_wire",
             "fire_alarm",
             "communications",
             "security",
@@ -169,6 +177,7 @@ export const deviceVisionSchema = z.object({
             "rigging",
           ])
           .nullable(),
+        itemType: z.enum(ITEM_TYPE_KEYS).nullable().optional(),
         symbol: str.min(1),
         definition: nstr,
         definitionSheet: nstr,

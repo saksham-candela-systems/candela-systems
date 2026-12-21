@@ -393,8 +393,9 @@ function ProjectSelection({ setId }: { setId: number }) {
         },
       }),
     onSuccess: () => {
-      toast.success("Saved. Rebuild the project's takeoff to reprice it.");
+      toast.success("Saved. The project's takeoffs were repriced.");
       qc.invalidateQueries({ queryKey: ["project-cost-book", projectId] });
+      qc.invalidateQueries({ queryKey: ["lighting-takeoff"] });
     },
     onError: (e) =>
       toast.error(e instanceof Error ? e.message : "Could not save."),

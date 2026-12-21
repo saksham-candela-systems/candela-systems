@@ -146,7 +146,9 @@ export function LightingPackageSetup({
         <CardDescription>
           Choose or drag in the whole folder, or a .zip of it. Zips inside are
           opened, identical copies are read once, and bonds, letters and adverts
-          are skipped. Only lighting fixtures are counted.
+          are skipped. All selected electrical systems are counted — power
+          devices, lighting, fire alarm, technology, security, AV, theatrical
+          and rigging — and priced from the project's Price Book.
         </CardDescription>
       </CardHeader>
       <CardContent>{body}</CardContent>

@@ -111,3 +111,17 @@ export async function tiledPagePdf(
     );
   }
 }
+
+/** Appends whole pages (e.g. applicable legend sheets) after a tiled PDF. */
+export async function appendPages(
+  base: Uint8Array,
+  extra: Uint8Array[],
+): Promise<Uint8Array> {
+  const out = await PDFDocument.load(base);
+  for (const bytes of extra) {
+    const src = await PDFDocument.load(bytes);
+    const copied = await out.copyPages(src, src.getPageIndices());
+    for (const p of copied) out.addPage(p);
+  }
+  return out.save();
+}

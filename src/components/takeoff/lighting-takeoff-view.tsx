@@ -100,6 +100,7 @@ import {
 import {
   decideSheetIssue,
   rebuildLightingTakeoff,
+  repriceLightingTakeoff,
   updateLightingSettings,
   type LightingTakeoffView as View,
 } from "@/services/db/lightingTakeoffService";
@@ -126,6 +127,20 @@ export function LightingTakeoffView({
       }),
     onError: (e) =>
       toast.error(e instanceof Error ? e.message : "Could not rebuild"),
+  });
+  const reprice = useMutation({
+    mutationFn: () =>
+      repriceLightingTakeoff({ data: { projectId, takeoffId } }),
+    onSuccess: (r) => {
+      toast.success(
+        `Repriced ${r.priced} of ${r.lines} line(s) from the selected Price Book — drawings were not re-read.`,
+      );
+      qc.invalidateQueries({
+        queryKey: lightingTakeoffKey(projectId, takeoffId),
+      });
+    },
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not reprice"),
   });
 
   if (q.isLoading) return <Skeleton className="h-64 w-full" />;
@@ -189,7 +204,18 @@ export function LightingTakeoffView({
               onClick={() => rebuild.mutate()}
             >
               <IconRefresh className="size-4" />{" "}
-              {v.status === "failed" || v.error ? "Resume" : "Rebuild"}
+              {v.status === "failed" || v.error
+                ? "Resume / retry failed reads"
+                : "Retry failed reads"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={v.status !== "ready" || reprice.isPending}
+              onClick={() => reprice.mutate()}
+              title="Apply the current Price Book and company rates to the saved quantities"
+            >
+              <IconRefresh className="size-4" /> Reprice
             </Button>
             {r ? (
               <a

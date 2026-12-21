@@ -1688,7 +1688,7 @@ export function deviceVisionLines(
       const trade = TRADES.find(
         (t) => t.key === (VISION_TRADE[o.system] ?? "electrical"),
       ) as TradeDef;
-      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${scope}:${o.viewScope}`;
+      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${o.itemType ?? "-"}:${scope}:${o.viewScope}`;
       let line = byKey.get(id);
       if (!line) {
         const csi = csiFor(trade, what, scope, specs);
@@ -1722,6 +1722,7 @@ export function deviceVisionLines(
           notes: [],
           building,
           category: o.category,
+          itemType: o.itemType ?? null,
           system: o.system,
           viewScope: o.viewScope,
           definition: o.definition

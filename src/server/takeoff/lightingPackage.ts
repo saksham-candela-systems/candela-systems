@@ -1077,8 +1077,74 @@ async function visionSchedulesAndPlans(
     return `Picture-read the fixture schedule on ${sched.s.sheet}.`;
   }
 
+  // 2b) Schedule the native parser found NO rows in (scanned, graphic or an
+  //     unrecognised layout): discover the fixture types by picture. Plan
+  //     reading must never depend on text-created fixture types.
+  const blank = provisional.sheets
+    .filter((s) => !s.superseded && s.kind === "fixture_schedule")
+    .map((s) => ({ s, p: pageOf(s) }))
+    .find(
+      ({ p }) =>
+        p &&
+        !(p.schedule ?? []).length &&
+        p.scheduleSource !== "vision" &&
+        p.scheduleSource !== "vision_failed",
+    );
+  if (blank?.p) {
+    const page = blank.p;
+    const f = fileOf(page.fileSha);
+    if (!aiKeyPresent() || !f) {
+      page.scheduleSource = "vision_failed";
+      page.visionError ??= "The picture reader (AI) is not configured.";
+      await savePage(takeoffId, page);
+      return `Fixture schedule on ${blank.s.sheet} has no readable text and could not be picture-read.`;
+    }
+    try {
+      const { callStage } = await import("./ai");
+      const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+      const { tiledPagePdf } = await import("./tiles");
+      const one = await singlePagePdf(await packageFileBytes(f), page.page);
+      const tiled = await tiledPagePdf(one, 1);
+      const { data } = await callStage({
+        promptKey: "takeoff_legend",
+        pdfBase64: tiled?.b64 ?? Buffer.from(one).toString("base64"),
+        instruction: `${tiled ? `Page 1 is the whole sheet; pages 2-${tiled.tiles + 1} are zoomed overlapping tiles. List each row once. ` : ""}Read the LIGHTING FIXTURE SCHEDULE (and any luminaire legend) on sheet ${blank.s.sheet}. Ignore panelboard schedules. Return one symbol per fixture type row with "tag" exactly as printed, description, manufacturer, model, rating (voltage / wattage / lumens), mounting and notes. sourceKind "fixture_schedule", discipline "electrical", condition "new" unless the row says existing. If there is no fixture schedule, return no symbols.`,
+        schema: legendResponseSchema,
+        refId: `lighting-${takeoffId}-schedule-discover-${page.page}`,
+      });
+      page.schedule = data.symbols
+        .filter(
+          (x) =>
+            x.sourceKind === "fixture_schedule" || x.sourceKind === "legend",
+        )
+        .map((x) => ({
+          tag: x.tag.toUpperCase().replace(/\s+/g, ""),
+          description: x.description,
+          manufacturer: x.manufacturer,
+          model: x.model,
+          mounting: x.mounting,
+          voltage: null,
+          wattage: x.rating,
+          notes: x.notes,
+          statedQty: null,
+          box: null,
+        }));
+      page.scheduleSource = page.schedule.length ? "vision" : "vision_failed";
+      if (!page.schedule.length)
+        page.visionError = "No fixture schedule rows could be read by picture.";
+    } catch (err) {
+      await rethrowIfRetryable(err);
+      page.scheduleSource = "vision_failed";
+      page.visionError = err instanceof Error ? err.message : String(err);
+    }
+    await savePage(takeoffId, page);
+    return `Picture-read the fixture schedule rows on ${blank.s.sheet}.`;
+  }
+
   // 3) Plans: every removals plan (dashed removals are never tagged) and
-  //    lighting plans where the text layer gave no fixture tags.
+  //    lighting plans where the text layer gave no fixture tags. With no
+  //    known fixture types the plan is STILL read: located fixtures are kept
+  //    as unresolved types (no guessed product or price), never zero.
   const tags = provisional.fixtureTypes.map((t) => t.tag);
   const counted = new Set(
     provisional.groups.filter((g) => g.basis === "text").map((g) => g.sheet),
@@ -1086,9 +1152,14 @@ async function visionSchedulesAndPlans(
   const targets = provisional.sheets.filter((s) => {
     if (s.superseded) return false;
     const p = pageOf(s);
-    if (!p || p.vision || p.visionError) return false;
+    if (!p || p.vision) return false;
+    // A failed read is retried a bounded number of times automatically;
+    // after that it waits for the explicit Retry action.
+    if (p.visionError && (p.visionAttempts ?? 1) >= MAX_AUTO_VISION_ATTEMPTS)
+      return false;
     if (s.kind === "removal_plan") return true;
-    if (!tags.length) return false;
+    if (!p.hasText)
+      return s.kind === "lighting_plan" || s.kind === "enlarged_plan";
     // Region-level eligibility: one searchable tag does not prove every
     // symbol is searchable. Graphic-only drawing cells need the picture
     // reader even when the page has text hits.
@@ -1139,7 +1210,9 @@ async function readPlanByPicture(
       : "";
     const instruction = removal
       ? `Sheet ${target.sheet} is an ELECTRICAL REMOVALS plan. ${view} Count ONLY existing LIGHT FIXTURES drawn DASHED (to be removed). Do NOT count fixtures marked ERL or EXR, and ignore receptacles, switches, sensors, devices, panels, fire alarm, data, security, AV, theatrical and rigging items. Report condition "demolish". Use tag "TRACK HEAD" for track lighting heads; use the fixture's type tag only if one is printed next to it (types: ${tags.join(", ") || "none"}); otherwise tag "EXISTING". One count per room or area. If a group can't be counted reliably give qty null and ambiguous true.`
-      : `Sheet ${target.sheet} — LIGHTING plan. ${view} Count ONLY lighting fixtures, using ONLY these schedule types: ${tags.join(", ")}. Ignore controls, sensors, devices, panels and all other trades. "ERL" next to a fixture = condition "relocated". "EXR" = condition "existing". Untagged fixtures: use the type only when certain; otherwise qty null and ambiguous true.`;
+      : tags.length
+        ? `Sheet ${target.sheet} — LIGHTING plan. ${view} Count ONLY lighting fixtures, using ONLY these schedule types: ${tags.join(", ")}. Ignore controls, sensors, devices, panels and all other trades. "ERL" next to a fixture = condition "relocated". "EXR" = condition "existing". Untagged fixtures: use the type only when certain; otherwise tag "UNKNOWN" (qty 1 with its box).`
+        : `Sheet ${target.sheet} — LIGHTING plan. ${view} No fixture schedule is available. Locate and count EVERY lighting fixture: report the type tag only if it is printed beside the fixture, otherwise tag "UNKNOWN". qty 1 per fixture with its box. Ignore controls, sensors, devices, panels and all other trades; ignore legend/schedule samples and the title block. "ERL" = condition "relocated", "EXR" = "existing".`;
     const { data } = await callStage({
       promptKey: "takeoff_plan",
       pdfBase64: tiled?.b64 ?? Buffer.from(one).toString("base64"),
@@ -1199,9 +1272,12 @@ async function readPlanByPicture(
           };
         }),
     );
+    page.visionError = null;
+    page.visionAttempts = 0;
   } catch (err) {
     await rethrowIfRetryable(err);
     page.visionError = err instanceof Error ? err.message : String(err);
+    page.visionAttempts = (page.visionAttempts ?? 0) + 1;
   }
   await savePage(takeoffId, page);
   return `Picture-read ${target.sheet}.`;
@@ -1209,8 +1285,16 @@ async function readPlanByPicture(
 
 // ─── selected-system (non-lighting) picture reading ───────────────────────
 
-export const DEVICE_VISION_VERSION = 1;
-const NON_LIGHTING = [
+export const DEVICE_VISION_VERSION = 2;
+/** Automatic retries of a failed picture read before an explicit Retry is needed. */
+export const MAX_AUTO_VISION_ATTEMPTS = 2;
+/**
+ * Systems read as graphic device symbols. Electrical covers receptacles,
+ * switches, lighting controls, disconnects and equipment connections — the
+ * lighting FIXTURE pass ignores those, so they must be read here.
+ */
+const DEVICE_SYSTEMS = [
+  "electrical",
   "fire_alarm",
   "communications",
   "security",
@@ -1218,13 +1302,16 @@ const NON_LIGHTING = [
   "theatrical",
   "rigging",
 ] as const;
-type NonLighting = (typeof NON_LIGHTING)[number];
+type DeviceSystem = (typeof DEVICE_SYSTEMS)[number];
 
 /**
- * Pages (any drawing prefix) whose own text evidences a SELECTED, not
- * excluded, non-lighting system: their graphic device symbols are read by
- * picture with the applicable legends. Legend/schedule sheets are never
- * read as installed instances.
+ * Drawing pages to read for SELECTED, not excluded, device systems. Systems
+ * come from the page's own text when it names them; a scanned page or one
+ * whose text names no system is NOT silently excluded — it is read for every
+ * selected device system (the reader reports none where none are drawn).
+ * Legend/schedule sheets are context, never instance sheets. A failed read
+ * stays eligible for a bounded number of automatic retries; after that it
+ * waits for an explicit Retry (`resetFailedVision`).
  */
 export function deviceVisionTargets(
   provisional: import("@/lib/takeoff/lighting/types").LightingResult,
@@ -1236,6 +1323,10 @@ export function deviceVisionTargets(
     scope.filter((x) => !x.included).map((x) => x.system),
   );
   const explicit = scope.filter((x) => x.included).map((x) => x.system);
+  const selected = (k: string) =>
+    (DEVICE_SYSTEMS as readonly string[]).includes(k) &&
+    !excluded.has(k) &&
+    (!explicit.length || explicit.includes(k));
   const pageOf = (s: { fileSha: string; page: number }) =>
     pages.find((x) => x.fileSha === s.fileSha && x.page === s.page);
   const text = (p: PageRecord) =>
@@ -1248,23 +1339,37 @@ export function deviceVisionTargets(
     )
     .map((s) => {
       const p = pageOf(s);
-      const systems = p
-        ? (systemsOnPage(text(p)).filter(
-            (k) =>
-              (NON_LIGHTING as readonly string[]).includes(k) &&
-              !excluded.has(k) &&
-              (!explicit.length || explicit.includes(k)),
-          ) as NonLighting[])
-        : [];
-      return { s, p, systems };
+      if (!p) return { s, p, systems: [] as DeviceSystem[] };
+      const named = systemsOnPage(text(p)).filter(selected) as DeviceSystem[];
+      // Lighting plans also carry switches/sensors/receptacles.
+      if (
+        (s.kind === "lighting_plan" || s.kind === "enlarged_plan") &&
+        selected("electrical") &&
+        !named.includes("electrical")
+      )
+        named.push("electrical");
+      const unclassified =
+        !p.hasText || !(p.textItems ?? []).length || named.length === 0;
+      const systems = unclassified
+        ? ((explicit.length
+            ? explicit.filter(selected)
+            : ["electrical"]) as DeviceSystem[])
+        : named;
+      return { s, p, systems: [...new Set(systems)] };
     })
     .filter(
-      (t): t is { s: typeof t.s; p: PageRecord; systems: NonLighting[] } =>
+      (t): t is { s: typeof t.s; p: PageRecord; systems: DeviceSystem[] } =>
         !!t.p &&
         t.systems.length > 0 &&
         (t.p.fileKind === "drawings" || t.p.fileKind === "addendum") &&
-        t.p.deviceVisionVersion !== DEVICE_VISION_VERSION,
+        !deviceVisionDone(t.p),
     );
+}
+
+function deviceVisionDone(p: PageRecord) {
+  if (p.deviceVisionVersion !== DEVICE_VISION_VERSION) return false;
+  if (!p.deviceVisionError) return true;
+  return (p.deviceVisionAttempts ?? 1) >= MAX_AUTO_VISION_ATTEMPTS;
 }
 
 /** Runs after the trade text layer is stored; bounded per call (checkpointed per page). */
@@ -1309,12 +1414,16 @@ async function deviceVisionStep(
       t.p.deviceVisionSystems = t.systems;
       t.p.deviceVisionError = "The picture reader (AI) is not configured.";
       t.p.deviceVisionVersion = DEVICE_VISION_VERSION;
+      // Blocked, not attempted: a later Retry after configuring makes it eligible.
+      t.p.deviceVisionAttempts = MAX_AUTO_VISION_ATTEMPTS;
       await savePage(takeoffId, t.p);
     }
     return "Picture reader is not configured; selected device systems stay unresolved.";
   }
   const legends = provisional.sheets.filter(
-    (s) => s.kind === "legend" && (s.status ?? "current") === "current",
+    (s) =>
+      (s.kind === "legend" || s.kind === "fixture_schedule") &&
+      (s.status ?? "current") === "current",
   );
   const batch = targets.slice(0, VISION_PARALLEL);
   // Reads run in parallel; the page writes are committed one by one.
@@ -1328,8 +1437,17 @@ async function deviceVisionStep(
         fileOf(t.p.fileSha) as PackageFile,
         t.systems,
         legends
-          .filter((l) => (l.building ?? null) === (t.s.building ?? null))
-          .map((l) => l.sheet),
+          .filter(
+            (l) =>
+              (l.building ?? null) === (t.s.building ?? null) ||
+              (l.building ?? null) === null,
+          )
+          .slice(0, MAX_LEGEND_PAGES)
+          .map((l) => ({
+            sheet: l.sheet,
+            page: l.page,
+            file: fileOf(l.fileSha) ?? null,
+          })),
       ),
     ),
   );
@@ -1337,55 +1455,132 @@ async function deviceVisionStep(
   return done.join(" ");
 }
 
+const MAX_LEGEND_PAGES = 3;
+
 async function readDevicesByPicture(
   callStage: typeof import("./ai").callStage,
   takeoffId: number,
   target: { sheet: string; building?: string | null },
   page: PageRecord,
   f: PackageFile,
-  systems: NonLighting[],
-  legendSheets: string[],
+  systems: DeviceSystem[],
+  legendPages: { sheet: string; page: number; file: PackageFile | null }[],
 ): Promise<string> {
   page.deviceVisionSystems = systems;
   page.deviceVisionVersion = DEVICE_VISION_VERSION;
   try {
     const { deviceVisionSchema } = await import("@/lib/takeoff/aiSchemas");
+    const { ITEM_TYPES } = await import("@/lib/takeoff/itemTypes");
+    const { tiledPagePdf, appendPages } = await import("./tiles");
     const one = await singlePagePdf(await packageFileBytes(f), page.page);
+    // Same detail as the fixture reader: overview + overlapping zoomed tiles.
+    const tiled = await tiledPagePdf(one, 1);
+    const planPages = tiled ? tiled.tiles + 1 : 1;
+    // The applicable legends are ATTACHED, not just named.
+    const attached: { sheet: string; at: number }[] = [];
+    const extra: Uint8Array[] = [];
+    for (const l of legendPages) {
+      if (!l.file || l.sheet === target.sheet) continue;
+      extra.push(await singlePagePdf(await packageFileBytes(l.file), l.page));
+      attached.push({ sheet: l.sheet, at: planPages + attached.length + 1 });
+    }
+    const base = tiled ? Buffer.from(tiled.b64, "base64") : one;
+    const pdf = extra.length ? await appendPages(base, extra) : base;
     const label = systems.map((x) => x.replace("_", " ")).join(", ");
-    const instruction = `Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. Do NOT count lighting fixtures or any other system. Identify each symbol using the legend/schedule that applies to this sheet (legend sheets: ${legendSheets.join(", ") || "on this sheet"}); give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend or schedule as installed devices (context "legend"/"schedule" if you mention them). Do not infer counts from general notes unrelated to this view. Give each device its "system", "category", "action" (new / remove / relocate / remain per the legend or notes), "scope" ("BASE" or the alternate id when the view is an alternate), one count per located device (qty 1) with "box" in page coordinates (0–1, top-left origin). If a device or group cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false.`;
+    const view = tiled
+      ? `PDF page 1 is the whole sheet ${target.sheet}; pages 2-${planPages} are overlapping zoomed tiles of it (${tiled.cols} across, ${tiled.rows} down, reading order). Count from the tiles; a symbol seen on two tiles is ONE device. `
+      : `PDF page 1 is sheet ${target.sheet}. `;
+    const legendText = attached.length
+      ? `Applicable legend/schedule sheets are attached as PDF page(s) ${attached.map((a) => `${a.at} (${a.sheet})`).join(", ")}; use them ONLY to identify symbols — never count symbols on those pages. `
+      : "Use any legend printed on this sheet to identify symbols. ";
+    const types = Object.entries(ITEM_TYPES)
+      .map(([k, v]) => `${k}=${v}`)
+      .join("; ");
+    const instruction = `${view}${legendText}Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each device its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id), one count per located device (qty 1) with "box" in PAGE 1 coordinates (0–1 of the whole sheet, top-left origin). If a device cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false.`;
     const { data } = await callStage({
       promptKey: "takeoff_plan",
-      pdfBase64: Buffer.from(one).toString("base64"),
+      pdfBase64: Buffer.from(pdf).toString("base64"),
       instruction,
       schema: deviceVisionSchema,
       refId: `lighting-${takeoffId}-devices-${target.sheet}`,
     });
     const allowed = new Set<string>(systems);
-    page.deviceVision = data.devices
-      .filter((d) => d.context === "plan" || d.context === "detail")
-      // A system the reader was not asked for (or that is excluded) is not counted.
-      .filter((d) => allowed.has(d.system))
-      .map((d) => ({
-        system: d.system,
-        category: d.category ?? d.system,
-        symbol: d.symbol.trim().toUpperCase(),
-        definition: d.definition,
-        definitionSheet: d.definitionSheet,
-        action: d.action,
-        viewScope: d.scope?.trim().toUpperCase() || "BASE",
-        qty: d.ambiguous ? null : d.qty,
-        box: d.box,
-        ambiguous: d.ambiguous,
-        note: d.note,
-      }));
+    const { categoryOfItemType } = await import("@/lib/takeoff/itemTypes");
+    const { mergeDeviceDuplicates } = await import(
+      "@/lib/takeoff/evidence/deviceMerge"
+    );
+    page.deviceVision = mergeDeviceDuplicates(
+      data.devices
+        .filter((d) => d.context === "plan" || d.context === "detail")
+        // A system the reader was not asked for (or that is excluded) is not counted.
+        .filter((d) => allowed.has(d.system))
+        .map((d) => ({
+          system: d.system,
+          category:
+            d.category ??
+            categoryOfItemType(d.itemType) ??
+            (d.system === "electrical" || d.system === "lighting"
+              ? "unknown"
+              : d.system),
+          itemType: d.itemType ?? null,
+          symbol: d.symbol.trim().toUpperCase(),
+          definition: d.definition,
+          definitionSheet: d.definitionSheet,
+          action: d.action,
+          viewScope: d.scope?.trim().toUpperCase() || "BASE",
+          qty: d.ambiguous ? null : d.qty,
+          box: d.box,
+          ambiguous: d.ambiguous,
+          note: d.note,
+        })),
+    );
     page.deviceVisionUnread = data.unreadRegions;
     page.deviceVisionComplete = data.complete && !data.unreadRegions.length;
     page.deviceVisionError = undefined;
+    page.deviceVisionAttempts = 0;
   } catch (err) {
     await rethrowIfRetryable(err);
     page.deviceVisionError = err instanceof Error ? err.message : String(err);
+    page.deviceVisionAttempts = (page.deviceVisionAttempts ?? 0) + 1;
   }
   return `Picture-read selected devices on ${target.sheet}.`;
+}
+
+/**
+ * Explicit Retry: clears ONLY failed/blocked picture reads so the next job
+ * pass reruns them with the current configuration. Successful reads, text
+ * and decisions are untouched.
+ */
+export async function resetFailedVision(takeoffId: number): Promise<number> {
+  const pages = await loadPages(takeoffId);
+  let n = 0;
+  for (const p of pages) {
+    let changed = false;
+    if (p.visionError) {
+      p.visionError = null;
+      p.vision = null;
+      p.visionAttempts = 0;
+      if (p.scheduleSource === "vision_failed") p.scheduleSource = undefined;
+      changed = true;
+    }
+    if (p.deviceVisionError) {
+      p.deviceVisionError = undefined;
+      p.deviceVisionVersion = undefined;
+      p.deviceVision = undefined;
+      p.deviceVisionAttempts = 0;
+      changed = true;
+    }
+    if (p.legendError) {
+      p.legendSymbols = undefined;
+      p.legendError = null;
+      changed = true;
+    }
+    if (changed) {
+      n++;
+      await savePage(takeoffId, p);
+    }
+  }
+  return n;
 }
 
 async function markAllVisionUnavailable(
@@ -1402,7 +1597,29 @@ async function markAllVisionUnavailable(
       !p.visionError
     ) {
       p.visionError = "The picture reader (AI) is not configured.";
+      p.visionAttempts = MAX_AUTO_VISION_ATTEMPTS;
       await savePage(takeoffId, p);
     }
   }
+}
+
+/**
+ * Re-applies pricing to every finished (draft) takeoff of a project from its
+ * stored quantities — run after a Price Book selection or a company rate
+ * changes. No PDF reading, no model calls. Issued estimates are separate
+ * immutable snapshots and are not touched.
+ */
+export async function repriceProjectTakeoffs(projectId: number) {
+  const { db, S, eq } = await deps();
+  const runs = await db
+    .select({ id: S.lightingTakeoffs.id, status: S.lightingTakeoffs.status })
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.projectId, projectId));
+  let n = 0;
+  for (const r of runs) {
+    if (r.status !== "ready") continue;
+    await buildAndStoreResult(r.id);
+    n++;
+  }
+  return n;
 }

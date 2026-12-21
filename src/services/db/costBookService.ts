@@ -220,7 +220,8 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
       await db
         .delete(S.projectCostBooks)
         .where(eq(S.projectCostBooks.projectId, data.projectId));
-      return { ok: true };
+      await repriceAfterRateChange(data.projectId);
+      return { ok: true, repriced: true };
     }
     const [set] = await db
       .select()
@@ -244,7 +245,9 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
           selectedAt: new Date(),
         },
       });
-    return { ok: true };
+    // Saved takeoffs are repriced now from their stored quantities.
+    await repriceAfterRateChange(data.projectId);
+    return { ok: true, repriced: true };
   });
 
 /** Shows exactly how a description would resolve, with match reasons. */
@@ -357,8 +360,11 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
     );
     if (data.projectId) await requireProject(data.projectId);
     const { saveCompanyRateVersion } = await import("@/server/costBook/store");
-    if (data.materialRaw === undefined && data.laborHoursRaw === undefined)
-      return saveCompanyRateVersion(data, who(v));
+    if (data.materialRaw === undefined && data.laborHoursRaw === undefined) {
+      const saved = await saveCompanyRateVersion(data, who(v));
+      await repriceAfterRateChange(data.projectId ?? null);
+      return saved;
+    }
     // Arithmetic entry: evaluate on the server (authoritative).
     const { evaluateCell } = await import("@/lib/numericExpression");
     const { EDITABLE_TABLES } = await import("@/lib/editableFields");
@@ -368,7 +374,7 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
     if (!m.ok) throw new Error(`Material: ${m.error}`);
     if (!h.ok) throw new Error(`Hours: ${h.error}`);
     const { sessionActor, validRequestId } = await import("@/server/cellEdits");
-    return saveCompanyRateVersion(
+    const saved = await saveCompanyRateVersion(
       { ...data, material: m.stored, laborHours: h.stored },
       who(v),
       {
@@ -378,7 +384,36 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
         raws: { material: m.raw || null, laborHours: h.raw || null },
       },
     );
+    await repriceAfterRateChange(data.projectId ?? null);
+    return saved;
   });
+
+/**
+ * Draft takeoffs priced from a Price Book pick up a changed company rate at
+ * once (stored quantities, no re-reading). A repricing failure never undoes
+ * the saved rate.
+ */
+async function repriceAfterRateChange(projectId: number | null) {
+  try {
+    const { repriceProjectTakeoffs } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    if (projectId) {
+      await repriceProjectTakeoffs(projectId);
+      return;
+    }
+    const { db, S } = await deps();
+    const rows = await db
+      .select({ projectId: S.projectCostBooks.projectId })
+      .from(S.projectCostBooks);
+    for (const r of rows) await repriceProjectTakeoffs(r.projectId);
+  } catch (e) {
+    console.error(
+      "Reprice after rate change failed:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+}
 
 export const listCompanyRateHistory = createServerFn({ method: "GET" })
   .inputValidator((input: { setId: number; rateKey?: string }) => input)

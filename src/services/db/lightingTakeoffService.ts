@@ -640,15 +640,51 @@ export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
       (f) =>
         f.kind === null || (f.pageCount !== null && f.pagesDone < f.pageCount),
     );
+    // Failed/blocked picture reads become eligible again (successful reads
+    // are kept), and the picture stage is revisited — not skipped.
+    const { resetFailedVision } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    const retried = stale ? 0 : await resetFailedVision(run.id);
     await db
       .update(S.lightingTakeoffs)
       .set({
-        status: reading ? "extracting" : "trades",
+        status: reading ? "extracting" : run.useVision ? "vision" : "trades",
         error: null,
         updatedAt: new Date(),
       })
       .where(eq(S.lightingTakeoffs.id, run.id));
     // Explicit resume: continue from the stored checkpoints.
     await acceptLightingJob(run.id, run.projectId, true);
-    return { ok: true, reread: stale };
+    return { ok: true, reread: stale, retried };
+  });
+
+/**
+ * Reprice: rebuilds the stored result from the saved quantities with the
+ * CURRENT Price Book selection, company rates and settings. Never re-reads a
+ * PDF or calls the picture reader.
+ */
+export const repriceLightingTakeoff = createServerFn({ method: "POST" })
+  .inputValidator((input: { projectId: number; takeoffId: number }) => input)
+  .handler(async ({ data }) => {
+    await (await import("@/server/viewer")).requireViewer("reprice a takeoff");
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    if (run.status !== "ready")
+      throw new Error(
+        "The drawings are still being read; reprice when reading finishes.",
+      );
+    const { buildAndStoreResult } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    const r = await buildAndStoreResult(run.id);
+    const lines = r.bid?.lines ?? [];
+    return {
+      ok: true,
+      lines: lines.length,
+      priced: lines.filter(
+        (l) => l.materialRate !== null || l.laborHours !== null,
+      ).length,
+    };
   });

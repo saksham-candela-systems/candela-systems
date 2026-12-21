@@ -432,10 +432,18 @@ describe("selected-system picture reading through the package worker", () => {
     ]);
     installReader();
     await run();
-    expect(deviceCalls()).toHaveLength(0);
+    // Electrical is selected, so its graphic devices ARE read — but the
+    // excluded systems are never requested nor counted.
+    for (const c of deviceCalls()) {
+      const ins = (c[0] as { instruction: string }).instruction;
+      expect(ins).toMatch(/selected systems: electrical\./);
+    }
     const bid = result().bid;
     expect(
-      bid.lines.some((l: { id: string }) => l.id.startsWith("vision:")),
+      bid.lines.some(
+        (l: { id: string }) =>
+          l.id.startsWith("vision:") && !l.id.startsWith("vision:electrical:"),
+      ),
     ).toBe(false);
     expect(
       bid.systems.find((s: { system: string }) => s.system === "security"),

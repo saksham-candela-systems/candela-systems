@@ -156,13 +156,15 @@ describe("configuration validation", () => {
       "model-takeoff_index",
       "model-takeoff_legend",
       "model-takeoff_plan",
+      "model-takeoff_devices",
     ]);
     expect(result.ok).toBe(false);
     expect(result.stages[2].error).toMatchObject({
       category: "model_unavailable",
       stage: "takeoff_plan",
     });
-    expect(create).toHaveBeenCalledTimes(2);
+    // Smoke call per stage whose model is available (index, legend, devices).
+    expect(create).toHaveBeenCalledTimes(3);
   });
   it("checks all three stages and a real PDF-shaped Messages call", async () => {
     const r = await ai.checkTakeoffAi({ force: true });
@@ -171,6 +173,7 @@ describe("configuration validation", () => {
       "takeoff_index",
       "takeoff_legend",
       "takeoff_plan",
+      "takeoff_devices",
     ]);
     expect(
       create.mock.calls[0][0].messages[0].content[0].source.media_type,

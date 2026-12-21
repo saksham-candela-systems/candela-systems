@@ -905,6 +905,7 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
       "@/lib/takeoff/lighting/pageAnalysis"
     );
     const { mapLimit } = await import("@/lib/concurrency");
+    const trades = await import("@/lib/takeoff/bid/trades");
     const nums = Array.from({ length: to - from + 1 }, (_, i) => from + i);
     const kind = f.kind;
     const recs = await mapLimit(
@@ -941,16 +942,29 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
           items,
           geometry: await pageGeometry(doc, p),
         };
+        // The native text is extracted ONCE: drawing pages keep it so the
+        // trade/system readers don't re-open and re-read the page.
+        const withText = (rec: PageRecord): PageRecord =>
+          (kind === "drawings" || kind === "addendum") &&
+          rec.sheet &&
+          rec.hasText &&
+          !rec.textItems
+            ? {
+                ...rec,
+                textItems: trades.compactItems(items),
+                drawingList: kind === "addendum" && trades.isDrawingList(items),
+              }
+            : rec;
         const rec = analyzePage(input);
         // The linework scan only feeds plan coverage; skip it elsewhere.
-        if (!PLAN_KINDS.has(rec.kind)) return rec;
+        if (!PLAN_KINDS.has(rec.kind)) return withText(rec);
         let graphics: number[] | null = null;
         try {
           graphics = await pageGraphicsGrid(doc, p, COVERAGE_GRID);
         } catch {
           graphics = null; // coverage then treats text-free cells as unverified
         }
-        return analyzePage({ ...input, graphics });
+        return withText(analyzePage({ ...input, graphics }));
       },
     );
     await savePages(

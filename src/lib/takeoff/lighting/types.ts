@@ -183,6 +183,8 @@ export type PageRecord = {
       failures: number;
       lastError: string | null;
       retryAt: string | null;
+      startedAt?: string | null;
+      interrupted?: number;
     }
   >;
   /** Relevance triage for the selected-system device reader. */

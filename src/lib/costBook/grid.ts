@@ -33,5 +33,5 @@ export async function gridFromUpload(
     }
     return out;
   }
-  throw new Error("Only .csv and .xlsx cost-book files are supported.");
+  throw new Error("Only .csv and .xlsx Price Book files are supported.");
 }

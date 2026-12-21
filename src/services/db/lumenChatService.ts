@@ -68,7 +68,7 @@ async function keyFilter(key: ChatKey) {
 export const loadChatHistory = createServerFn({ method: "GET" })
   .inputValidator((key: ChatKey) => key)
   .handler(async ({ data: key }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenMessages } = await import("@/server/db/schema");
     const { asc } = await import("drizzle-orm");
     const where = await keyFilter(key);
@@ -98,7 +98,7 @@ export const saveChatMessages = createServerFn({ method: "POST" })
      * to be storable too. What stays gated is staging a change, which is
      * checked where changes are staged.
      */
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenMessages } = await import("@/server/db/schema");
     const db = await getDb();
 
@@ -127,7 +127,7 @@ export const saveChatMessages = createServerFn({ method: "POST" })
 export const clearChatHistory = createServerFn({ method: "POST" })
   .inputValidator((key: ChatKey) => key)
   .handler(async ({ data: key }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenMessages } = await import("@/server/db/schema");
     const where = await keyFilter(key);
     if (!where) return;
@@ -149,7 +149,7 @@ export async function adoptDraftChat(input: {
   projectId: number;
 }): Promise<void> {
   try {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenMessages } = await import("@/server/db/schema");
     const { and, eq, isNull } = await import("drizzle-orm");
     const db = await getDb();

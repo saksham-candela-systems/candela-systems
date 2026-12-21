@@ -15,7 +15,7 @@ import type { Discipline } from "@/lib/takeoff/types";
 const MAX_TEMPLATE_BYTES = 15 * 1024 * 1024;
 
 async function deps() {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const S = await import("@/server/db/schema");
   const o = await import("drizzle-orm");
   return { db: await getDb(), S, ...o };
@@ -164,7 +164,7 @@ export type CreateTakeoffInput = {
   drawingFileIds: number[];
   disciplines: Discipline[];
   templateFileId: number | null;
-  rateSource: "template" | "catalogue" | "none";
+  rateSource: "template" | "none";
   baseRunId: number | null;
   laborRate: number | null;
 };
@@ -1357,123 +1357,8 @@ export const chooseTakeoffRate = createServerFn({ method: "POST" })
   });
 
 /**
- * Copy one catalogue rate onto a takeoff row (rates are already per ONE
- * unit), record the correction, bump the revision and write the crosswalk.
- */
-async function applyCatalogueItem(
-  run: Awaited<ReturnType<typeof loadRun>>,
-  row: Awaited<ReturnType<typeof loadRow>>,
-  catalogueItemId: number,
-  who: string | null,
-): Promise<{
-  rateSource: string;
-  materialRate: number | null;
-  laborHours: number | null;
-  editionYear: number | null;
-}> {
-  const { db, S, eq } = await deps();
-  const [item] = await db
-    .select()
-    .from(S.rateCatalogue)
-    .where(eq(S.rateCatalogue.id, catalogueItemId));
-  if (!item) throw new Error("That catalogue rate no longer exists.");
-  const [source] = await db
-    .select()
-    .from(S.rateSources)
-    .where(eq(S.rateSources.id, item.sourceId));
-  const { catalogueRateSourceString, catalogueUnitCompatible } = await import(
-    "@/lib/takeoff/catalogueRates"
-  );
-  const reasons = new Set<string>(JSON.parse(row.reviewReasons));
-  reasons.delete("ambiguous_rate");
-  reasons.delete("missing_rate");
-  reasons.delete("unit_mismatch");
-  if (!catalogueUnitCompatible(row.unit, item.unit))
-    reasons.add("unit_mismatch");
-  if (item.materialRate === null || item.laborHours === null)
-    reasons.add("missing_rate");
-  const rateSource = catalogueRateSourceString({
-    itemCode: item.itemCode,
-    sourceCode: source?.code ?? item.itemCode.split("-")[0],
-    editionYear: item.editionYear ?? source?.editionYear ?? null,
-    rateType: item.rateType ?? source?.rateType ?? null,
-    pageRef: item.pageRef,
-  });
-  await db
-    .update(S.takeoffRows)
-    .set({
-      materialRate: item.materialRate,
-      laborHours: item.laborHours,
-      rateSource,
-      rateStatus: "matched",
-      reviewReasons: JSON.stringify([...reasons]),
-      reviewStatus: "edited",
-      updatedAt: new Date(),
-    })
-    .where(eq(S.takeoffRows.id, row.id));
-  await record(
-    run.id,
-    row.id,
-    "choose_catalogue_rate",
-    "rate",
-    row.materialRate,
-    item.itemCode,
-    who,
-  );
-  await bumpRevision(run.id);
-  await db.insert(S.rateCrosswalk).values({
-    projectId: run.projectId,
-    takeoffRowId: row.id,
-    sampleDescription: row.description,
-    catalogueItemId: item.id,
-    matchClass: "unreviewed",
-    note: `Chosen in takeoff run ${run.id}`,
-    reviewedBy: who,
-    reviewedAt: new Date(),
-  });
-  return {
-    rateSource,
-    materialRate: item.materialRate,
-    laborHours: item.laborHours,
-    editionYear: item.editionYear ?? source?.editionYear ?? null,
-  };
-}
-
-/**
- * Choose a candidate from the shared rate catalogue. Copies the per-unit
- * rates (already per ONE unit — never divided again), records the correction,
- * bumps the revision and writes a `rate_crosswalk` row. Catalogue rates are
- * historical/sample estimating inputs, not supplier quotes.
- */
-export const chooseCatalogueRate = createServerFn({ method: "POST" })
-  .inputValidator(
-    (input: {
-      projectId: number;
-      runId: number;
-      rowId: string;
-      catalogueItemId: number;
-    }) => input,
-  )
-  .handler(async ({ data }) => {
-    const { requireViewer } = await import("@/server/viewer");
-    const viewer = await requireViewer("choose a rate");
-    const run = await loadRun(data.runId);
-    if (runScope(run) !== data.projectId)
-      throw new Error("That takeoff belongs to another project.");
-    const row = await loadRow(run.id, data.rowId);
-    const applied = await applyCatalogueItem(
-      run,
-      row,
-      data.catalogueItemId,
-      viewer.name ?? viewer.email ?? null,
-    );
-    return { ok: true, ...applied };
-  });
-
-/**
- * Evidence and rate candidates for one drawing row, for the Estimate grid:
- * the drawing sheets and detections behind its quantity, and its ranked
- * catalogue candidates (re-ranked live when the row has none stored).
+ * Evidence for one drawing row, for the Estimate grid: the drawing sheets and
+ * detections behind its quantity.
  */
 export const getTakeoffRowEvidence = createServerFn({ method: "GET" })
   .inputValidator(
@@ -1509,27 +1394,6 @@ export const getTakeoffRowEvidence = createServerFn({ method: "GET" })
           .from(S.takeoffSheets)
           .where(inArray(S.takeoffSheets.id, sheetIds))
       : [];
-    const { matchCatalogueRate } = await import("@/lib/takeoff/catalogueRates");
-    let candidates = JSON.parse(row.rateCandidates) as {
-      catalogue?: unknown;
-    }[];
-    if (!candidates.some((c) => c.catalogue)) {
-      const { loadCatalogueIndex } = await import(
-        "@/server/takeoff/catalogueIndex"
-      );
-      const index = await loadCatalogueIndex();
-      candidates = matchCatalogueRate(
-        {
-          tab: row.tab,
-          description: row.description,
-          unit: row.unit,
-          manufacturer: row.manufacturer,
-          model: row.model,
-          spec: row.spec,
-        },
-        index,
-      ).candidates;
-    }
     return {
       row: {
         id: row.id,
@@ -1550,186 +1414,7 @@ export const getTakeoffRowEvidence = createServerFn({ method: "GET" })
         locator: d.locator,
         excludedReason: d.excludedReason,
       })),
-      candidates: candidates.filter(
-        (c) => c.catalogue,
-      ) as import("@/lib/takeoff/catalogueRates").CatalogueCandidate[],
     };
-  });
-
-/**
- * Ranked rate-catalogue candidates for a line typed on the sheet (not from a
- * drawing). Historical/sample estimating inputs, not supplier quotes.
- */
-export const searchCatalogueCandidates = createServerFn({ method: "GET" })
-  .inputValidator(
-    (input: { description: string; unit: string | null; tab: string }) => input,
-  )
-  .handler(async ({ data }) => {
-    const { requireViewer } = await import("@/server/viewer");
-    await requireViewer("search the rate catalogue");
-    const description = data.description.trim().slice(0, 500);
-    if (!description) return [];
-    const { loadCatalogueIndex } = await import(
-      "@/server/takeoff/catalogueIndex"
-    );
-    const { matchCatalogueRate } = await import("@/lib/takeoff/catalogueRates");
-    const index = await loadCatalogueIndex();
-    return matchCatalogueRate(
-      { tab: data.tab, description, unit: data.unit ?? "EA" },
-      index,
-    ).candidates;
-  });
-
-/** Top catalogue candidates scoring at least this are used by the bulk action. */
-const BEST_MATCH_MIN_SCORE = 0.6;
-
-/**
- * Reviewer action: for every row still waiting on a rate, use its top-ranked
- * catalogue candidate when that candidate's unit fits and it scores at least
- * BEST_MATCH_MIN_SCORE. Weaker matches are left for the reviewer to choose.
- */
-export const applyBestCatalogueRates = createServerFn({ method: "POST" })
-  .inputValidator((input: { projectId: number; runId: number }) => input)
-  .handler(async ({ data }) => {
-    const { requireViewer } = await import("@/server/viewer");
-    const viewer = await requireViewer("choose rates");
-    const run = await loadRun(data.runId);
-    if (runScope(run) !== data.projectId)
-      throw new Error("That takeoff belongs to another project.");
-    if (run.rateSource !== "catalogue")
-      throw new Error("This takeoff does not use the rate catalogue.");
-    const { db, S, eq } = await deps();
-    const rows = await db
-      .select()
-      .from(S.takeoffRows)
-      .where(eq(S.takeoffRows.runId, run.id));
-    const who = viewer.name ?? viewer.email ?? null;
-    let applied = 0;
-    let left = 0;
-    for (const row of rows) {
-      if (row.rateStatus !== "ambiguous" || row.reviewStatus === "merged")
-        continue;
-      const [best] = JSON.parse(row.rateCandidates) as {
-        rateId: number;
-        score: number;
-        unitCompatible: boolean;
-        recommended?: boolean;
-        catalogue?: unknown;
-      }[];
-      if (
-        !best?.catalogue ||
-        !best.unitCompatible ||
-        (!best.recommended && best.score < BEST_MATCH_MIN_SCORE)
-      ) {
-        left++;
-        continue;
-      }
-      try {
-        await applyCatalogueItem(run, row, best.rateId, who);
-        applied++;
-      } catch {
-        left++;
-      }
-    }
-    return { applied, left };
-  });
-
-/**
- * Switch a finished run to the shared rate catalogue and offer ranked
- * catalogue candidates on every row that has no chosen or hand-entered rate.
- * Nothing is applied — the reviewer still chooses.
- */
-export const matchRunToCatalogue = createServerFn({ method: "POST" })
-  .inputValidator((input: { projectId: number; runId: number }) => input)
-  .handler(async ({ data }) => {
-    const { requireViewer } = await import("@/server/viewer");
-    await requireViewer("match rates from the catalogue");
-    const run = await loadRun(data.runId);
-    if (runScope(run) !== data.projectId)
-      throw new Error("That takeoff belongs to another project.");
-    const { db, S, eq } = await deps();
-    const { loadCatalogueIndex } = await import(
-      "@/server/takeoff/catalogueIndex"
-    );
-    const { matchCatalogueRate } = await import("@/lib/takeoff/catalogueRates");
-    const index = await loadCatalogueIndex();
-    if (index.records.length === 0)
-      throw new Error(
-        "The rate catalogue is empty — import it on the Rate Catalogue page first.",
-      );
-    if (run.rateSource !== "catalogue")
-      await db
-        .update(S.takeoffRuns)
-        .set({ rateSource: "catalogue", updatedAt: new Date() })
-        .where(eq(S.takeoffRuns.id, run.id));
-    const rows = await db
-      .select()
-      .from(S.takeoffRows)
-      .where(eq(S.takeoffRows.runId, run.id));
-    let offered = 0;
-    let none = 0;
-    for (const row of rows) {
-      if (row.rateStatus === "manual" || row.rateStatus === "matched") continue;
-      const m = matchCatalogueRate(
-        {
-          tab: row.tab,
-          description: row.description,
-          unit: row.unit,
-          manufacturer: row.manufacturer,
-          model: row.model,
-          spec: row.spec,
-        },
-        index,
-      );
-      const reasons = new Set<string>(JSON.parse(row.reviewReasons));
-      reasons.delete("ambiguous_rate");
-      reasons.delete("missing_rate");
-      reasons.delete("unit_mismatch");
-      for (const r of m.reasons) reasons.add(r);
-      await db
-        .update(S.takeoffRows)
-        .set({
-          rateStatus: m.status,
-          rateCandidates: JSON.stringify(m.candidates),
-          reviewReasons: JSON.stringify([...reasons]),
-          updatedAt: new Date(),
-        })
-        .where(eq(S.takeoffRows.id, row.id));
-      if (m.candidates.length) offered++;
-      else none++;
-    }
-    return { offered, none };
-  });
-
-/**
- * Edition years of the catalogue rates currently chosen on this run's rows
- * (latest choice per row). More than one year means mixed editions.
- */
-export const getRunCatalogueEditions = createServerFn({ method: "GET" })
-  .inputValidator((input: { projectId: number; runId: number }) => input)
-  .handler(async ({ data }) => {
-    const { requireViewer } = await import("@/server/viewer");
-    await requireViewer("view this takeoff");
-    const run = await loadRun(data.runId);
-    if (runScope(run) !== data.projectId)
-      throw new Error("That takeoff belongs to another project.");
-    const { db, S, eq, inArray } = await deps();
-    const rows = await db
-      .select({ id: S.takeoffRows.id, rateSource: S.takeoffRows.rateSource })
-      .from(S.takeoffRows)
-      .where(eq(S.takeoffRows.runId, run.id));
-    const codes = new Set<string>();
-    for (const r of rows) {
-      const m = r.rateSource?.match(/^(\S+-\d+) · /);
-      if (m) codes.add(m[1]);
-    }
-    if (!codes.size) return { editions: [] as number[] };
-    const items = await db
-      .select({ editionYear: S.rateCatalogue.editionYear })
-      .from(S.rateCatalogue)
-      .where(inArray(S.rateCatalogue.itemCode, [...codes]));
-    const { mixedEditions } = await import("@/lib/takeoff/catalogueRates");
-    return { editions: mixedEditions(items.map((i) => i.editionYear)) };
   });
 
 /** Edit a feeder's typed inputs; all its rows are recalculated in code. */

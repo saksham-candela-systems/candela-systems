@@ -4,9 +4,14 @@
  * Every mutation: session actor (never the request body), validated input,
  * idempotency key (vendor_events.request_id is unique — a retried request is
  * reported as a duplicate, not applied twice), and an append-only event.
- * Accept/supersede run as ONE Neon batch transaction with a revision guard;
- * accepted coverage is locked per (project, line|component) by a unique
- * index, so two concurrent acceptances cannot both hold the same scope.
+ * Every mutation writes its domain rows, its vendor_events row AND the
+ * result returned to the caller in ONE Neon batch transaction. Revision
+ * checks are conditional writes: a `SELECT … FOR UPDATE` guard (division by
+ * zero → rollback) plus `WHERE revision = expected` on the UPDATE, so a
+ * concurrent writer waits, re-checks and fails instead of overwriting.
+ * A retried request id returns the original stored result. Accepted
+ * coverage is locked per (project, line|component) by a unique index, so
+ * two concurrent acceptances cannot both hold the same scope.
  *
  * Quote PDFs/text are untrusted evidence: stored and hashed, never parsed
  * as instructions. Pricing only ever uses the reviewed normalized record.
@@ -30,7 +35,7 @@ import type {
 } from "@/lib/vendor/packages";
 
 async function deps() {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const S = await import("@/server/db/schema");
   const o = await import("drizzle-orm");
   return { db: await getDb(), S, ...o };
@@ -68,10 +73,73 @@ async function alreadyDone(requestId: string) {
       quoteId: S.vendorEvents.quoteId,
       packageId: S.vendorEvents.packageId,
       supplierId: S.vendorEvents.supplierId,
+      result: S.vendorEvents.result,
     })
     .from(S.vendorEvents)
     .where(eq(S.vendorEvents.requestId, requestId));
-  return e ?? null;
+  if (!e) return null;
+  let result: Record<string, unknown> = {};
+  try {
+    result = e.result ? (JSON.parse(e.result) as Record<string, unknown>) : {};
+  } catch {
+    result = {};
+  }
+  return { ...e, result };
+}
+
+/**
+ * The original result of an applied request, re-labelled "duplicate" (the
+ * ids/versions are the original ones; nothing is applied twice).
+ */
+async function duplicateResult<T extends Record<string, unknown>>(
+  requestId: string,
+  fallback: T,
+): Promise<T & { status: "duplicate" }> {
+  const done = await alreadyDone(requestId);
+  return {
+    ...fallback,
+    ...(done?.result ?? {}),
+    status: "duplicate" as const,
+  };
+}
+
+/** Id just inserted into `table` in this same transaction (batch). */
+async function newId(
+  table: "vendor_suppliers" | "vendor_packages" | "vendor_quotes",
+) {
+  const { sql } = await deps();
+  return sql<number>`currval(pg_get_serial_sequence(${table}, 'id'))`;
+}
+/** Result JSON computed inside the transaction (includes the new id). */
+async function savedWithNewId(
+  table: "vendor_suppliers" | "vendor_packages" | "vendor_quotes",
+  extra: Record<string, string | number | boolean | null> = {},
+) {
+  const { sql } = await deps();
+  const fields = Object.entries(extra).flatMap(([k, v]) => [
+    sql`, ${k}::text, ${v === null ? sql`null` : typeof v === "number" ? sql`${v}::numeric` : typeof v === "boolean" ? sql`${v}::boolean` : sql`${v}::text`}`,
+  ]);
+  return sql<string>`json_build_object('status', 'saved', 'id', currval(pg_get_serial_sequence(${table}, 'id'))${sql.join(fields, sql``)})::text`;
+}
+
+type Guarded = "vendor_packages" | "vendor_quotes" | "vendor_suppliers";
+/**
+ * Conditional-write guard: locks the row and fails the whole batch unless
+ * it still has the expected revision (and optional extra condition). A
+ * concurrent transaction blocks on the lock, then re-evaluates and fails.
+ */
+type Deps = Awaited<ReturnType<typeof deps>>;
+function guardRev(
+  { db, sql }: Pick<Deps, "db" | "sql">,
+  table: Guarded,
+  id: number,
+  revision: number,
+  extra?: { status: string },
+) {
+  // Not awaited: a drizzle query is a thenable and would run immediately.
+  return db.execute(
+    sql`SELECT 1 / (SELECT count(*)::int FROM (SELECT 1 FROM ${sql.raw(table)} WHERE id = ${id} AND revision = ${revision}${extra ? sql` AND status = ${extra.status}` : sql``} FOR UPDATE) g) AS ok`,
+  );
 }
 
 function eventRow(o: {
@@ -86,6 +154,7 @@ function eventRow(o: {
   toStatus?: string | null;
   reason?: string | null;
   payload?: unknown;
+  result?: unknown;
 }) {
   return {
     requestId: o.requestId,
@@ -103,13 +172,20 @@ function eventRow(o: {
         : JSON.stringify(o.payload).slice(0, 20_000),
     actorKey: o.actor.id,
     actorName: o.actor.name,
+    result: o.result === undefined ? null : JSON.stringify(o.result),
   };
 }
 
-async function runBatch(stmts: unknown[]) {
+/**
+ * One transaction. Returns the batch results, or "duplicate" when the same
+ * request id committed concurrently (the caller returns its stored result).
+ */
+async function runBatch(stmts: unknown[]): Promise<unknown[] | "duplicate"> {
   const { db } = await deps();
   try {
-    await db.batch(stmts as unknown as Parameters<typeof db.batch>[0]);
+    return (await db.batch(
+      stmts as unknown as Parameters<typeof db.batch>[0],
+    )) as unknown as unknown[];
   } catch (e) {
     const msg = String((e as { message?: string })?.message ?? e);
     const cause = String(
@@ -123,8 +199,7 @@ async function runBatch(stmts: unknown[]) {
       throw new Error(
         "Another accepted quote already covers part of this scope (possibly accepted at the same moment). Nothing was saved — reload, then choose which quote replaces which.",
       );
-    if (/vendor_events_request_idx/.test(msg + cause))
-      throw new Error("This request was already applied.");
+    if (/vendor_events_request_idx/.test(msg + cause)) return "duplicate";
     if (/vendor_suppliers_name_idx/.test(msg + cause))
       throw new Error("A supplier with that name already exists.");
     throw e;
@@ -161,6 +236,25 @@ async function ownedRun(projectId: number, takeoffId: number) {
   if (run.projectId !== projectId)
     throw new Error("That takeoff belongs to another project.");
   return run;
+}
+
+/** Latest takeoff of a project (the one the dashboard and pricing use). */
+async function latestRun(projectId: number) {
+  const { db, S, eq, desc } = await deps();
+  const [run] = await db
+    .select()
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.projectId, projectId))
+    .orderBy(desc(S.lightingTakeoffs.id))
+    .limit(1);
+  return run ?? null;
+}
+/** The prepared estimate's vendor report for the project's latest run. */
+async function currentReport(projectId: number) {
+  const run = await latestRun(projectId);
+  if (!run) return null;
+  const prep = await (await import("@/server/estimating")).preparedForRun(run);
+  return prep?.vendor ?? null;
 }
 
 // ─── suppliers ─────────────────────────────────────────────────────────────
@@ -265,7 +359,11 @@ export const saveSupplier = createServerFn({ method: "POST" })
     const { a, validRequestId } = await sessionActorFor("change suppliers");
     const requestId = validRequestId(data.requestId);
     const done = await alreadyDone(requestId);
-    if (done) return { status: "duplicate" as const, id: done.supplierId };
+    if (done)
+      return {
+        status: "duplicate" as const,
+        id: (done.result.id as number | undefined) ?? done.supplierId,
+      };
     await loadPk();
     const v = validSupplier(data.supplier);
     const { db, S, eq, and, ne, sql } = await deps();
@@ -283,19 +381,25 @@ export const saveSupplier = createServerFn({ method: "POST" })
         `A supplier named "${v.name}" already exists — select it instead.`,
       );
     if (!data.id) {
-      const [row] = await db
-        .insert(S.vendorSuppliers)
-        .values({ ...v, createdByKey: a.id })
-        .returning({ id: S.vendorSuppliers.id });
-      await db.insert(S.vendorEvents).values(
-        eventRow({
-          requestId,
-          actor: a,
-          action: "supplier.create",
-          supplierId: row.id,
-          payload: v,
+      const res = await runBatch([
+        db
+          .insert(S.vendorSuppliers)
+          .values({ ...v, createdByKey: a.id })
+          .returning({ id: S.vendorSuppliers.id }),
+        db.insert(S.vendorEvents).values({
+          ...eventRow({
+            requestId,
+            actor: a,
+            action: "supplier.create",
+            payload: v,
+          }),
+          supplierId: await newId("vendor_suppliers"),
+          result: await savedWithNewId("vendor_suppliers"),
         }),
-      );
+      ]);
+      if (res === "duplicate")
+        return duplicateResult(requestId, { id: null as number | null });
+      const [row] = res[0] as { id: number }[];
       return { status: "saved" as const, id: row.id };
     }
     const [before] = await db
@@ -303,14 +407,18 @@ export const saveSupplier = createServerFn({ method: "POST" })
       .from(S.vendorSuppliers)
       .where(eq(S.vendorSuppliers.id, data.id));
     if (!before) throw new Error("That supplier no longer exists.");
-    await runBatch([
-      db.execute(
-        sql`SELECT 1 / (SELECT count(*)::int FROM vendor_suppliers WHERE id = ${data.id} AND revision = ${data.baseRevision ?? -1}) AS ok`,
-      ),
+    const expected = data.baseRevision ?? -1;
+    const res = await runBatch([
+      guardRev({ db, sql }, "vendor_suppliers", data.id, expected),
       db
         .update(S.vendorSuppliers)
-        .set({ ...v, revision: before.revision + 1, updatedAt: new Date() })
-        .where(eq(S.vendorSuppliers.id, data.id)),
+        .set({ ...v, revision: expected + 1, updatedAt: new Date() })
+        .where(
+          and(
+            eq(S.vendorSuppliers.id, data.id),
+            eq(S.vendorSuppliers.revision, expected),
+          ),
+        ),
       db.insert(S.vendorEvents).values(
         eventRow({
           requestId,
@@ -321,10 +429,13 @@ export const saveSupplier = createServerFn({ method: "POST" })
             before: { ...before, createdAt: undefined, updatedAt: undefined },
             after: v,
           },
+          result: { status: "saved", id: data.id },
         }),
       ),
     ]);
-    return { status: "saved" as const, id: data.id };
+    if (res === "duplicate")
+      return duplicateResult(requestId, { id: data.id as number | null });
+    return { status: "saved" as const, id: data.id as number | null };
   });
 
 // ─── packages ─────────────────────────────────────────────────────────────
@@ -347,7 +458,12 @@ export const createPackage = createServerFn({ method: "POST" })
     );
     const requestId = validRequestId(data.requestId);
     const done = await alreadyDone(requestId);
-    if (done) return { status: "duplicate" as const, id: done.packageId };
+    if (done)
+      return {
+        status: "duplicate" as const,
+        id: (done.result.id as number | undefined) ?? done.packageId,
+        lineCount: (done.result.lineCount as number | undefined) ?? 0,
+      };
     const pk = await loadPk();
     if (!pk.isPackageType(data.packageType))
       throw new Error("Unknown package type.");
@@ -371,39 +487,54 @@ export const createPackage = createServerFn({ method: "POST" })
       .filter(Boolean);
     const def = pk.PACKAGE_DEFS[data.packageType];
     const { db, S } = await deps();
-    const [row] = await db
-      .insert(S.vendorPackages)
-      .values({
-        projectId: run.projectId,
-        packageType: data.packageType,
-        label: def.label,
-        csi: def.csi,
-        csiTitle: null,
-        csiSource: "suggested",
-        buildings: JSON.stringify(buildings),
-        scopes: JSON.stringify(scopes),
-        lineIds: JSON.stringify(lineIds),
-        responsibility: JSON.stringify(pk.EMPTY_RESPONSIBILITY),
-        fictional: data.fictional === true,
-        createdByKey: a.id,
-      })
-      .returning({ id: S.vendorPackages.id });
-    await db.insert(S.vendorEvents).values(
-      eventRow({
-        requestId,
-        actor: a,
-        action: "package.create",
-        projectId: run.projectId,
-        packageId: row.id,
-        payload: {
+    const res = await runBatch([
+      db
+        .insert(S.vendorPackages)
+        .values({
+          projectId: run.projectId,
           packageType: data.packageType,
-          buildings,
-          scopes,
-          lineIds,
-        },
+          label: def.label,
+          csi: def.csi,
+          csiTitle: null,
+          csiSource: "suggested",
+          buildings: JSON.stringify(buildings),
+          scopes: JSON.stringify(scopes),
+          lineIds: JSON.stringify(lineIds),
+          responsibility: JSON.stringify(pk.EMPTY_RESPONSIBILITY),
+          fictional: data.fictional === true,
+          createdByKey: a.id,
+        })
+        .returning({ id: S.vendorPackages.id }),
+      db.insert(S.vendorEvents).values({
+        ...eventRow({
+          requestId,
+          actor: a,
+          action: "package.create",
+          projectId: run.projectId,
+          payload: {
+            packageType: data.packageType,
+            buildings,
+            scopes,
+            lineIds,
+          },
+        }),
+        packageId: await newId("vendor_packages"),
+        result: await savedWithNewId("vendor_packages", {
+          lineCount: lineIds.length,
+        }),
       }),
-    );
-    return { status: "saved" as const, id: row.id, lineCount: lineIds.length };
+    ]);
+    if (res === "duplicate")
+      return duplicateResult(requestId, {
+        id: null as number | null,
+        lineCount: lineIds.length,
+      });
+    const [row] = res[0] as { id: number }[];
+    return {
+      status: "saved" as const,
+      id: row.id as number | null,
+      lineCount: lineIds.length,
+    };
   });
 
 export type PackagePatch = Partial<{
@@ -477,9 +608,18 @@ export const updatePackage = createServerFn({ method: "POST" })
     if (x.requirements !== undefined)
       set.requirements = str(x.requirements, 4000);
     if (x.notRequired !== undefined) {
-      if (x.notRequired && !str(data.reason, 500))
+      const why = str(data.reason, 500);
+      if (x.notRequired && !why)
         throw new Error("Give a reason for marking the package not required.");
       set.lifecycle = x.notRequired ? "not_required" : "needs_quote";
+      set.disposition = x.notRequired
+        ? JSON.stringify({
+            kind: "not_required",
+            reason: why,
+            by: a.name ?? a.id,
+            at: new Date().toISOString(),
+          })
+        : null;
     }
     if (x.budget !== undefined)
       set.budget =
@@ -504,19 +644,24 @@ export const updatePackage = createServerFn({ method: "POST" })
           supplyRatePerDevice: rate,
           reviewedBy: a.name ?? a.id,
           reviewedAt: new Date().toISOString(),
+          systemId: str(s.systemId, 80),
+          systemReviewedBy: str(s.systemId, 80) ? (a.name ?? a.id) : null,
         });
       }
     }
     if (!Object.keys(set).length) return { status: "noop" as const };
-    const { db, S, eq, sql } = await deps();
-    await runBatch([
-      db.execute(
-        sql`SELECT 1 / (SELECT count(*)::int FROM vendor_packages WHERE id = ${p.id} AND revision = ${data.baseRevision}) AS ok`,
-      ),
+    const { db, S, eq, and, sql } = await deps();
+    const res = await runBatch([
+      guardRev({ db, sql }, "vendor_packages", p.id, data.baseRevision),
       db
         .update(S.vendorPackages)
-        .set({ ...set, revision: p.revision + 1, updatedAt: new Date() })
-        .where(eq(S.vendorPackages.id, p.id)),
+        .set({ ...set, revision: data.baseRevision + 1, updatedAt: new Date() })
+        .where(
+          and(
+            eq(S.vendorPackages.id, p.id),
+            eq(S.vendorPackages.revision, data.baseRevision),
+          ),
+        ),
       db.insert(S.vendorEvents).values(
         eventRow({
           requestId,
@@ -526,9 +671,11 @@ export const updatePackage = createServerFn({ method: "POST" })
           packageId: p.id,
           reason: str(data.reason, 500),
           payload: { changed: Object.keys(set), after: set },
+          result: { status: "saved" },
         }),
       ),
     ]);
+    if (res === "duplicate") return duplicateResult(requestId, {});
     return { status: "saved" as const };
   });
 
@@ -598,16 +745,18 @@ export const setPackageSuppliers = createServerFn({ method: "POST" })
     });
     if (entries.filter((e) => e.role === "preferred").length > 1)
       throw new Error("Choose one preferred supplier; others are alternates.");
-    const { db, S, eq } = await deps();
-    const { sql } = await import("drizzle-orm");
+    const { db, S, eq, and, sql } = await deps();
     const stmts: unknown[] = [
-      db.execute(
-        sql`SELECT 1 / (SELECT count(*)::int FROM vendor_packages WHERE id = ${p.id} AND revision = ${data.baseRevision}) AS ok`,
-      ),
+      guardRev({ db, sql }, "vendor_packages", p.id, data.baseRevision),
       db
         .update(S.vendorPackages)
-        .set({ revision: p.revision + 1, updatedAt: new Date() })
-        .where(eq(S.vendorPackages.id, p.id)),
+        .set({ revision: data.baseRevision + 1, updatedAt: new Date() })
+        .where(
+          and(
+            eq(S.vendorPackages.id, p.id),
+            eq(S.vendorPackages.revision, data.baseRevision),
+          ),
+        ),
       db
         .delete(S.vendorPackageSuppliers)
         .where(eq(S.vendorPackageSuppliers.packageId, p.id)),
@@ -623,10 +772,12 @@ export const setPackageSuppliers = createServerFn({ method: "POST" })
           projectId: p.projectId,
           packageId: p.id,
           payload: entries,
+          result: { status: "saved" },
         }),
       ),
     );
-    await runBatch(stmts);
+    if ((await runBatch(stmts)) === "duplicate")
+      return duplicateResult(requestId, {});
     return { status: "saved" as const };
   });
 
@@ -639,6 +790,8 @@ export const recordPackageDecision = createServerFn({ method: "POST" })
       issueId?: string | null;
       decision?: string | null;
       reason: string;
+      /** Optional; the server always guards on the revision it read. */
+      baseRevision?: number | null;
     }) => input,
   )
   .handler(async ({ data }) => {
@@ -665,6 +818,15 @@ export const recordPackageDecision = createServerFn({ method: "POST" })
       const issueId = str(data.issueId, 40);
       if (!issueId || !/^vi_[a-z0-9]+$/.test(issueId))
         throw new Error("Unknown issue.");
+      // Only acknowledgeable (non-financial) issues of the CURRENT
+      // prepared estimate can be resolved; money issues need data repair.
+      const report = await currentReport(p.projectId);
+      const found = report?.issues.find((i) => i.id === issueId);
+      if (!found) throw new Error("That issue is no longer current — reload.");
+      if (!found.acknowledgeable)
+        throw new Error(
+          "This issue affects the priced amount and cannot be acknowledged — fix the quote allocation, normalization, coverage or responsibility instead.",
+        );
       const list = JSON.parse(p.resolutions) as Resolution[];
       set.resolutions = JSON.stringify([
         ...list.filter((r) => r.issueId !== issueId),
@@ -677,12 +839,19 @@ export const recordPackageDecision = createServerFn({ method: "POST" })
         },
       ]);
     }
-    const { db, S, eq } = await deps();
-    await runBatch([
+    const { db, S, eq, and, sql } = await deps();
+    const expected = data.baseRevision ?? p.revision;
+    const res = await runBatch([
+      guardRev({ db, sql }, "vendor_packages", p.id, expected),
       db
         .update(S.vendorPackages)
-        .set({ ...set, revision: p.revision + 1, updatedAt: new Date() })
-        .where(eq(S.vendorPackages.id, p.id)),
+        .set({ ...set, revision: expected + 1, updatedAt: new Date() })
+        .where(
+          and(
+            eq(S.vendorPackages.id, p.id),
+            eq(S.vendorPackages.revision, expected),
+          ),
+        ),
       db.insert(S.vendorEvents).values(
         eventRow({
           requestId,
@@ -692,9 +861,11 @@ export const recordPackageDecision = createServerFn({ method: "POST" })
           packageId: p.id,
           reason,
           payload: { issueId: data.issueId ?? null },
+          result: { status: "saved" },
         }),
       ),
     ]);
+    if (res === "duplicate") return duplicateResult(requestId, {});
     return { status: "saved" as const };
   });
 
@@ -749,6 +920,7 @@ export const saveVendorProjectSettings = createServerFn({ method: "POST" })
           action: "project.vendor_settings",
           projectId: data.projectId,
           payload: { legacySubcontracts: ls, alternateSharedCosts: alt },
+          result: { status: "saved" },
         }),
       ),
     ]);
@@ -894,10 +1066,15 @@ export const saveQuote = createServerFn({ method: "POST" })
     );
     const requestId = validRequestId(data.requestId);
     const done = await alreadyDone(requestId);
-    if (done) return { status: "duplicate" as const, id: done.quoteId };
+    if (done)
+      return {
+        status: "duplicate" as const,
+        id: (done.result.id as number | undefined) ?? done.quoteId,
+        revisionNo: (done.result.revisionNo as number | undefined) ?? null,
+      };
     const p = await ownedPackage(data.packageId);
     const v = await validQuote(data.quote);
-    const { db, S, eq, desc } = await deps();
+    const { db, S, eq, sql } = await deps();
     let supplierName = str(data.quote.supplierName, 160);
     if (v.supplierId) {
       const [s] = await db
@@ -912,19 +1089,11 @@ export const saveQuote = createServerFn({ method: "POST" })
         "Choose a supplier or enter a project-specific supplier name.",
       );
     let quoteGroup = `qg_${requestId}`;
-    let revisionNo = 1;
     if (data.reviseQuoteId) {
       const prev = await ownedQuote(data.reviseQuoteId);
       if (prev.packageId !== p.id)
         throw new Error("That quote belongs to another package.");
       quoteGroup = prev.quoteGroup;
-      const [last] = await db
-        .select({ r: S.vendorQuotes.revisionNo })
-        .from(S.vendorQuotes)
-        .where(eq(S.vendorQuotes.quoteGroup, quoteGroup))
-        .orderBy(desc(S.vendorQuotes.revisionNo))
-        .limit(1);
-      revisionNo = (last?.r ?? 0) + 1;
     }
     const status: QuoteStatus = [
       "rfq_prepared",
@@ -933,33 +1102,61 @@ export const saveQuote = createServerFn({ method: "POST" })
     ].includes(data.quote.status)
       ? data.quote.status
       : "received";
-    const [row] = await db
-      .insert(S.vendorQuotes)
-      .values({
-        ...v,
-        supplierName,
-        packageId: p.id,
-        projectId: p.projectId,
-        quoteGroup,
-        revisionNo,
-        status,
-        createdByKey: a.id,
-        createdByName: a.name,
-      })
-      .returning({ id: S.vendorQuotes.id });
-    await db.insert(S.vendorEvents).values(
-      eventRow({
-        requestId,
-        actor: a,
-        action: data.reviseQuoteId ? "quote.revise" : "quote.create",
-        projectId: p.projectId,
-        packageId: p.id,
-        quoteId: row.id,
-        toStatus: status,
-        payload: { ...v, supplierName, revisionNo },
-      }),
-    );
-    return { status: "saved" as const, id: row.id, revisionNo };
+    // Revision number assigned inside the transaction; the unique
+    // (group, revision) index turns a concurrent revision into a retry,
+    // never a duplicate version.
+    const newQuote = sql`currval(pg_get_serial_sequence('vendor_quotes', 'id'))`;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await runBatch([
+          db
+            .insert(S.vendorQuotes)
+            .values({
+              ...v,
+              supplierName,
+              packageId: p.id,
+              projectId: p.projectId,
+              quoteGroup,
+              revisionNo: sql`(SELECT coalesce(max(revision_no), 0) + 1 FROM vendor_quotes WHERE quote_group = ${quoteGroup})`,
+              status,
+              createdByKey: a.id,
+              createdByName: a.name,
+            })
+            .returning({
+              id: S.vendorQuotes.id,
+              revisionNo: S.vendorQuotes.revisionNo,
+            }),
+          db.insert(S.vendorEvents).values({
+            ...eventRow({
+              requestId,
+              actor: a,
+              action: data.reviseQuoteId ? "quote.revise" : "quote.create",
+              projectId: p.projectId,
+              packageId: p.id,
+              toStatus: status,
+              payload: { ...v, supplierName, quoteGroup },
+            }),
+            quoteId: sql<number>`${newQuote}`,
+            result: sql<string>`json_build_object('status', 'saved', 'id', ${newQuote}, 'revisionNo', (SELECT revision_no FROM vendor_quotes WHERE id = ${newQuote}))::text`,
+          }),
+        ]);
+        if (res === "duplicate")
+          return duplicateResult(requestId, {
+            id: null as number | null,
+            revisionNo: null as number | null,
+          });
+        const [row] = res[0] as { id: number; revisionNo: number }[];
+        return {
+          status: "saved" as const,
+          id: row.id as number | null,
+          revisionNo: row.revisionNo as number | null,
+        };
+      } catch (e) {
+        const m = `${(e as Error)?.message ?? ""} ${String((e as { cause?: { message?: string } })?.cause?.message ?? "")}`;
+        if (attempt < 4 && /vendor_quotes_group_rev_idx/.test(m)) continue;
+        throw e;
+      }
+    }
   });
 
 /** Edit a NOT-yet-accepted quote's reviewed record (accepted → revise). */
@@ -982,21 +1179,25 @@ export const updateQuote = createServerFn({ method: "POST" })
         "Accepted/superseded quotes are frozen — record a new revision instead.",
       );
     const v = await validQuote(data.quote);
-    const { db, S, eq, sql } = await deps();
+    const { db, S, eq, and, notInArray, sql } = await deps();
     const rest = v;
-    await runBatch([
-      db.execute(
-        sql`SELECT 1 / (SELECT count(*)::int FROM vendor_quotes WHERE id = ${q.id} AND revision = ${data.baseRevision}) AS ok`,
-      ),
+    const res = await runBatch([
+      guardRev({ db, sql }, "vendor_quotes", q.id, data.baseRevision),
       db
         .update(S.vendorQuotes)
         .set({
           ...rest,
           supplierId: q.supplierId,
-          revision: q.revision + 1,
+          revision: data.baseRevision + 1,
           updatedAt: new Date(),
         })
-        .where(eq(S.vendorQuotes.id, q.id)),
+        .where(
+          and(
+            eq(S.vendorQuotes.id, q.id),
+            eq(S.vendorQuotes.revision, data.baseRevision),
+            notInArray(S.vendorQuotes.status, ["accepted", "superseded"]),
+          ),
+        ),
       db.insert(S.vendorEvents).values(
         eventRow({
           requestId,
@@ -1014,9 +1215,11 @@ export const updateQuote = createServerFn({ method: "POST" })
             },
             after: rest,
           },
+          result: { status: "saved" },
         }),
       ),
     ]);
+    if (res === "duplicate") return duplicateResult(requestId, {});
     return { status: "saved" as const };
   });
 
@@ -1047,16 +1250,16 @@ export const transitionQuote = createServerFn({ method: "POST" })
     const reason = str(data.reason, 1000);
     if ((data.to === "declined" || data.to === "superseded") && !reason)
       throw new Error("Give a reason.");
-    const { db, S, eq, sql } = await deps();
+    const { db, S, eq, and, sql } = await deps();
     const stmts: unknown[] = [
-      db.execute(
-        sql`SELECT 1 / (SELECT count(*)::int FROM vendor_quotes WHERE id = ${q.id} AND revision = ${data.baseRevision} AND status = ${q.status}) AS ok`,
-      ),
+      guardRev({ db, sql }, "vendor_quotes", q.id, data.baseRevision, {
+        status: q.status,
+      }),
       db
         .update(S.vendorQuotes)
         .set({
           status: data.to,
-          revision: q.revision + 1,
+          revision: data.baseRevision + 1,
           updatedAt: new Date(),
           ...(data.to === "declined" || data.to === "superseded"
             ? {
@@ -1066,11 +1269,18 @@ export const transitionQuote = createServerFn({ method: "POST" })
               }
             : {}),
         })
-        .where(eq(S.vendorQuotes.id, q.id)),
+        .where(
+          and(
+            eq(S.vendorQuotes.id, q.id),
+            eq(S.vendorQuotes.revision, data.baseRevision),
+            eq(S.vendorQuotes.status, q.status),
+          ),
+        ),
       db.insert(S.vendorEvents).values(
         eventRow({
           requestId,
           actor: a,
+          result: { status: "saved" },
           action: "quote.status",
           projectId: q.projectId,
           packageId: q.packageId,
@@ -1087,7 +1297,8 @@ export const transitionQuote = createServerFn({ method: "POST" })
           .delete(S.vendorCoverageLocks)
           .where(eq(S.vendorCoverageLocks.quoteId, q.id)),
       );
-    await runBatch(stmts);
+    if ((await runBatch(stmts)) === "duplicate")
+      return duplicateResult(requestId, {});
     return { status: "saved" as const };
   });
 
@@ -1123,7 +1334,10 @@ export const acceptQuote = createServerFn({ method: "POST" })
     const requestId = validRequestId(data.requestId);
     const done = await alreadyDone(requestId);
     if (done)
-      return { status: "duplicate" as const, superseded: [] as number[] };
+      return {
+        status: "duplicate" as const,
+        superseded: (done.result.superseded as number[] | undefined) ?? [],
+      };
     const q = await ownedQuote(data.quoteId);
     if (q.status === "accepted")
       return { status: "noop" as const, superseded: [] as number[] };
@@ -1140,6 +1354,9 @@ export const acceptQuote = createServerFn({ method: "POST" })
       throw new Error(
         `Review the quote normalization first: ${probs.join("; ")}.`,
       );
+    // Freeze the covered scope (line identity, qty, unit, product, spec,
+    // takeoff version) so a later scope change is detected as stale.
+    const fingerprints = await freezeCoverage(q.projectId, q.coverage);
     const { db, S, eq, and, sql, inArray } = await deps();
     const accepted = await db
       .select()
@@ -1167,8 +1384,13 @@ export const acceptQuote = createServerFn({ method: "POST" })
         );
     }
     const stmts: unknown[] = [
-      db.execute(
-        sql`SELECT 1 / (SELECT count(*)::int FROM vendor_quotes WHERE id = ${q.id} AND revision = ${data.baseRevision} AND status = 'under_review') AS ok`,
+      guardRev({ db, sql }, "vendor_quotes", q.id, data.baseRevision, {
+        status: "under_review",
+      }),
+      ...supersede.map((o) =>
+        guardRev({ db, sql }, "vendor_quotes", o.id, o.revision, {
+          status: "accepted",
+        }),
       ),
       db.insert(S.vendorEvents).values(
         eventRow({
@@ -1186,7 +1408,9 @@ export const acceptQuote = createServerFn({ method: "POST" })
             amount: q.amount,
             allocations: JSON.parse(q.allocations),
             coverage: JSON.parse(q.coverage),
+            fingerprints: fingerprints.length,
           },
+          result: { status: "saved", superseded: supersede.map((s) => s.id) },
         }),
       ),
     ];
@@ -1206,7 +1430,12 @@ export const acceptQuote = createServerFn({ method: "POST" })
             updatedAt: new Date(),
             revision: sql`${S.vendorQuotes.revision} + 1`,
           })
-          .where(inArray(S.vendorQuotes.id, ids)),
+          .where(
+            and(
+              inArray(S.vendorQuotes.id, ids),
+              eq(S.vendorQuotes.status, "accepted"),
+            ),
+          ),
       );
       for (const s of supersede)
         stmts.push(
@@ -1240,17 +1469,132 @@ export const acceptQuote = createServerFn({ method: "POST" })
           reviewerKey: a.id,
           decisionReason: reason,
           decidedAt: new Date(),
-          revision: q.revision + 1,
+          revision: data.baseRevision + 1,
+          scopeFingerprints: JSON.stringify(fingerprints),
+          scopeConfirmation: null,
           updatedAt: new Date(),
         })
-        .where(eq(S.vendorQuotes.id, q.id)),
+        .where(
+          and(
+            eq(S.vendorQuotes.id, q.id),
+            eq(S.vendorQuotes.revision, data.baseRevision),
+            eq(S.vendorQuotes.status, "under_review"),
+          ),
+        ),
       db
         .update(S.vendorPackages)
         .set({ lifecycle: "accepted", updatedAt: new Date() })
         .where(eq(S.vendorPackages.id, q.packageId)),
     );
-    await runBatch(stmts);
+    if ((await runBatch(stmts)) === "duplicate")
+      return duplicateResult(requestId, { superseded: [] as number[] });
     return { status: "saved" as const, superseded: supersede.map((s) => s.id) };
+  });
+
+/**
+ * Current fingerprints of a quote's covered lines (latest takeoff of the
+ * project). Refuses coverage of lines no longer in the reviewed scope.
+ */
+async function freezeCoverage(projectId: number, coverageJson: string) {
+  const cov = JSON.parse(coverageJson) as { lineId: string }[];
+  if (!cov.length) return [];
+  const run = await latestRun(projectId);
+  const prep = run
+    ? await (await import("@/server/estimating")).preparedForRun(run)
+    : null;
+  const { fingerprintLine } = await import("@/lib/vendor/apply");
+  const byId = new Map((prep?.scopeLines ?? []).map((l) => [l.id ?? "", l]));
+  const version = run
+    ? `takeoff ${run.id}@${run.updatedAt.toISOString()}`
+    : null;
+  const missing = cov.filter((c) => !byId.has(c.lineId));
+  if (missing.length)
+    throw new Error(
+      `Coverage references ${missing.length} line(s) no longer in the reviewed scope (${missing
+        .slice(0, 3)
+        .map((m) => m.lineId)
+        .join(", ")}) — revise the quote coverage first.`,
+    );
+  return cov.map((c) =>
+    fingerprintLine(
+      byId.get(c.lineId) as NonNullable<ReturnType<typeof byId.get>>,
+      version,
+    ),
+  );
+}
+
+/**
+ * Re-confirm an accepted quote against the CURRENT scope after a scope
+ * change (persisted action with reason). The accepted amount is unchanged;
+ * re-freezing records that the estimator confirmed the vendor's price
+ * still covers the changed scope. Otherwise record a quote revision.
+ */
+export const reconfirmQuoteScope = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      quoteId: number;
+      requestId: string;
+      baseRevision: number;
+      reason: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const { a, validRequestId } = await sessionActorFor(
+      "re-confirm accepted quote scope",
+    );
+    const requestId = validRequestId(data.requestId);
+    if (await alreadyDone(requestId)) return duplicateResult(requestId, {});
+    const q = await ownedQuote(data.quoteId);
+    if (q.status !== "accepted")
+      throw new Error("Only an accepted quote's scope can be re-confirmed.");
+    const reason = str(data.reason, 1000);
+    if (!reason)
+      throw new Error(
+        "Give the reason the accepted price still covers the changed scope.",
+      );
+    const fingerprints = await freezeCoverage(q.projectId, q.coverage);
+    const before = q.scopeFingerprints
+      ? (JSON.parse(q.scopeFingerprints) as unknown[])
+      : null;
+    const { db, S, eq, and, sql } = await deps();
+    const res = await runBatch([
+      guardRev({ db, sql }, "vendor_quotes", q.id, data.baseRevision, {
+        status: "accepted",
+      }),
+      db
+        .update(S.vendorQuotes)
+        .set({
+          scopeFingerprints: JSON.stringify(fingerprints),
+          scopeConfirmation: JSON.stringify({
+            reason,
+            by: a.name ?? a.id,
+            at: new Date().toISOString(),
+          }),
+          revision: data.baseRevision + 1,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(S.vendorQuotes.id, q.id),
+            eq(S.vendorQuotes.revision, data.baseRevision),
+          ),
+        ),
+      db.insert(S.vendorEvents).values(
+        eventRow({
+          requestId,
+          actor: a,
+          action: "quote.reconfirm_scope",
+          projectId: q.projectId,
+          packageId: q.packageId,
+          quoteId: q.id,
+          reason,
+          payload: { before, after: fingerprints },
+          result: { status: "saved" },
+        }),
+      ),
+    ]);
+    if (res === "duplicate") return duplicateResult(requestId, {});
+    return { status: "saved" as const };
   });
 
 export const uploadQuoteEvidence = createServerFn({ method: "POST" })
@@ -1296,28 +1640,25 @@ export const uploadQuoteEvidence = createServerFn({ method: "POST" })
     const key = `uploads/vendor-quotes/${q.projectId}/${q.id}/${sha256.slice(0, 16)}-${name}`;
     const { uploadFile } = await import("@/server/s3/client");
     await uploadFile(key, bytes, { contentType: ct });
-    const ev = JSON.parse(q.evidence) as {
-      name: string;
-      sha256: string | null;
-      key: string | null;
-    }[];
-    const next = [
-      ...ev.filter((e) => e.sha256 !== sha256),
-      {
-        name,
-        sha256,
-        key,
-        contentType: ct,
-        size: bytes.length,
-        by: a.id,
-        at: new Date().toISOString(),
-      },
-    ];
-    const { db, S, eq } = await deps();
-    await runBatch([
+    const entry = {
+      name,
+      sha256,
+      key,
+      contentType: ct,
+      size: bytes.length,
+      by: a.id,
+      at: new Date().toISOString(),
+    };
+    const { db, S, eq, sql } = await deps();
+    // Merge inside the UPDATE (row-locked), so concurrent uploads append
+    // instead of overwriting each other's read-modify-write.
+    const res = await runBatch([
       db
         .update(S.vendorQuotes)
-        .set({ evidence: JSON.stringify(next), updatedAt: new Date() })
+        .set({
+          evidence: sql`(SELECT (coalesce(jsonb_agg(e), '[]'::jsonb) || jsonb_build_array(${JSON.stringify(entry)}::jsonb))::text FROM jsonb_array_elements(coalesce(nullif(${S.vendorQuotes.evidence}, ''), '[]')::jsonb) e WHERE e->>'sha256' IS DISTINCT FROM ${sha256})`,
+          updatedAt: new Date(),
+        })
         .where(eq(S.vendorQuotes.id, q.id)),
       db.insert(S.vendorEvents).values(
         eventRow({
@@ -1328,9 +1669,11 @@ export const uploadQuoteEvidence = createServerFn({ method: "POST" })
           packageId: q.packageId,
           quoteId: q.id,
           payload: { name, sha256, size: bytes.length },
+          result: { status: "saved", sha256 },
         }),
       ),
     ]);
+    if (res === "duplicate") return duplicateResult(requestId, { sha256 });
     return { status: "saved" as const, sha256 };
   });
 
@@ -1521,12 +1864,16 @@ export const prepareRfq = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { a, validRequestId } = await sessionActorFor("prepare an RFQ");
     const requestId = validRequestId(data.requestId);
+    // A retried request returns the SAME stored file/version/hash — checked
+    // before anything is rebuilt.
+    const stored = await storedRfq(requestId);
+    if (stored) return stored;
     const run = await ownedRun(data.projectId, data.takeoffId);
     const prep = await (await import("@/server/estimating")).preparedForRun(
       run,
     );
     if (!prep) throw new Error("This takeoff has no reviewed scope yet.");
-    const { db, S, eq, and, inArray, desc } = await deps();
+    const { db, S, eq, and, inArray, sql } = await deps();
     const ids = (data.packageIds ?? []).filter(Number.isInteger);
     if (!ids.length) throw new Error("Choose at least one package.");
     const pkgs = await db
@@ -1555,13 +1902,6 @@ export const prepareRfq = createServerFn({ method: "POST" })
       "@/lib/vendor/rfq"
     );
     const { writeXlsx } = await import("@/lib/takeoff/xlsxWriter");
-    const [last] = await db
-      .select({ v: S.vendorRfqs.version })
-      .from(S.vendorRfqs)
-      .where(eq(S.vendorRfqs.projectId, run.projectId))
-      .orderBy(desc(S.vendorRfqs.version))
-      .limit(1);
-    const version = (last?.v ?? 0) + 1;
     const unresolved = [
       ...new Set(
         prep.scopeLines
@@ -1588,90 +1928,138 @@ export const prepareRfq = createServerFn({ method: "POST" })
       .from(S.projects)
       .where(eq(S.projects.id, run.projectId));
     const generatedAt = new Date().toISOString();
-    const { sheets, rows } = buildRfqSheets({
-      projectName: project?.name ?? `Project ${run.projectId}`,
-      addenda: prep.st.addenda,
-      version,
-      generatedAt,
-      draft: unresolved.length > 0,
-      draftReasons: unresolved,
-      scope: prep.scopeLines,
-      packages: pkgs.map((p) => ({
-        id: p.id,
-        type: p.packageType as PackageType,
-        label: p.label,
-        csi: p.csi,
-        csiTitle: p.csiTitle,
-        lineIds: JSON.parse(p.lineIds),
-        responsibility: JSON.parse(p.responsibility),
-        requirements: p.requirements,
-        suppliers: ps
-          .filter((s) => s.packageId === p.id)
-          .map((s) => ({
-            name: s.supplierId
-              ? (sups.find((x) => x.id === s.supplierId)?.name ?? "Supplier")
-              : (s.customName ?? "Supplier"),
-            role: s.role,
-          })),
-      })),
-    });
-    const bytes = writeXlsx(sheets, { title: `RFQ v${version}`, creator: "" });
     const { createHash } = await import("node:crypto");
-    const fileSha256 = createHash("sha256").update(bytes).digest("hex");
-    const scopeHash = createHash("sha256")
-      .update(JSON.stringify(rows))
-      .digest("hex");
-    const done = await alreadyDone(requestId);
-    if (!done) {
-      const stmts: unknown[] = [
-        db.insert(S.vendorRfqs).values({
-          projectId: run.projectId,
-          takeoffId: run.id,
-          packageIds: JSON.stringify(ids),
-          version,
-          draft: unresolved.length > 0,
-          scopeHash,
-          fileSha256,
-          rows: JSON.stringify(rows),
-          createdByKey: a.id,
-        }),
-        db
-          .update(S.vendorPackages)
-          .set({ lifecycle: "rfq_prepared", updatedAt: new Date() })
-          .where(
-            and(
-              inArray(S.vendorPackages.id, ids),
-              eq(S.vendorPackages.lifecycle, "needs_quote"),
-            ),
-          ),
-        db.insert(S.vendorEvents).values(
-          eventRow({
-            requestId,
-            actor: a,
-            action: "rfq.prepare",
+    const projectName = project?.name ?? `Project ${run.projectId}`;
+    const pkgInputs = pkgs.map((p) => ({
+      id: p.id,
+      type: p.packageType as PackageType,
+      label: p.label,
+      csi: p.csi,
+      csiTitle: p.csiTitle,
+      lineIds: JSON.parse(p.lineIds),
+      responsibility: JSON.parse(p.responsibility),
+      requirements: p.requirements,
+      // Vendor-facing name and role ONLY — internal supplier notes,
+      // preference notes and historical prices never enter an RFQ.
+      suppliers: ps
+        .filter((s) => s.packageId === p.id)
+        .map((s) => ({
+          name: s.supplierId
+            ? (sups.find((x) => x.id === s.supplierId)?.name ?? "Supplier")
+            : (s.customName ?? "Supplier"),
+          role: s.role,
+        })),
+    }));
+    for (let attempt = 0; ; attempt++) {
+      const [last] = await db
+        .select({ v: sql<number>`coalesce(max(${S.vendorRfqs.version}), 0)` })
+        .from(S.vendorRfqs)
+        .where(eq(S.vendorRfqs.projectId, run.projectId));
+      const version = Number(last?.v ?? 0) + 1;
+      const { sheets, rows } = buildRfqSheets({
+        projectName,
+        addenda: prep.st.addenda,
+        version,
+        generatedAt,
+        draft: unresolved.length > 0,
+        draftReasons: unresolved,
+        scope: prep.scopeLines,
+        packages: pkgInputs,
+      });
+      const bytes = writeXlsx(sheets, {
+        title: `RFQ v${version}`,
+        creator: "",
+      });
+      const fileSha256 = createHash("sha256").update(bytes).digest("hex");
+      const scopeHash = createHash("sha256")
+        .update(JSON.stringify(rows))
+        .digest("hex");
+      const fileName = `RFQ-v${version}-${projectName.replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40)}.xlsx`;
+      const base64 = Buffer.from(bytes).toString("base64");
+      const result = {
+        fileName,
+        version,
+        rows: rows.length,
+        draft: unresolved.length > 0,
+        sent: false,
+        fileSha256,
+      };
+      try {
+        const res = await runBatch([
+          db.insert(S.vendorRfqs).values({
             projectId: run.projectId,
-            payload: {
-              version,
-              packageIds: ids,
-              rows: rows.length,
-              fileSha256,
-              format: RFQ_FORMAT_VERSION,
-              sent: false,
-            },
+            takeoffId: run.id,
+            packageIds: JSON.stringify(ids),
+            version,
+            draft: unresolved.length > 0,
+            scopeHash,
+            fileSha256,
+            rows: JSON.stringify(rows),
+            requestId,
+            fileName,
+            fileBase64: base64,
+            generatedAt,
+            createdByKey: a.id,
           }),
-        ),
-      ];
-      await runBatch(stmts);
+          db
+            .update(S.vendorPackages)
+            .set({ lifecycle: "rfq_prepared", updatedAt: new Date() })
+            .where(
+              and(
+                inArray(S.vendorPackages.id, ids),
+                eq(S.vendorPackages.lifecycle, "needs_quote"),
+              ),
+            ),
+          db.insert(S.vendorEvents).values(
+            eventRow({
+              requestId,
+              actor: a,
+              action: "rfq.prepare",
+              projectId: run.projectId,
+              payload: {
+                version,
+                packageIds: ids,
+                rows: rows.length,
+                fileSha256,
+                format: RFQ_FORMAT_VERSION,
+                sent: false,
+              },
+              result,
+            }),
+          ),
+        ]);
+        if (res === "duplicate") {
+          const again = await storedRfq(requestId);
+          if (again) return again;
+          throw new Error("This request was already applied.");
+        }
+        return { ...result, base64 };
+      } catch (e) {
+        const m = `${(e as Error)?.message ?? ""} ${String((e as { cause?: { message?: string } })?.cause?.message ?? "")}`;
+        if (attempt < 4 && /vendor_rfqs_project_version_idx/.test(m)) continue;
+        throw e;
+      }
     }
-    return {
-      fileName: `RFQ-v${version}-${(project?.name ?? "project").replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40)}.xlsx`,
-      base64: Buffer.from(bytes).toString("base64"),
-      version,
-      rows: rows.length,
-      draft: unresolved.length > 0,
-      sent: false,
-    };
   });
+
+/** The stored artifact of an already-prepared RFQ request (identical bytes). */
+async function storedRfq(requestId: string) {
+  const { db, S, eq } = await deps();
+  const [r] = await db
+    .select()
+    .from(S.vendorRfqs)
+    .where(eq(S.vendorRfqs.requestId, requestId));
+  if (!r?.fileBase64) return null;
+  return {
+    fileName: r.fileName ?? `RFQ-v${r.version}.xlsx`,
+    base64: r.fileBase64,
+    version: r.version,
+    rows: (JSON.parse(r.rows) as unknown[]).length,
+    draft: r.draft,
+    sent: false as const,
+    fileSha256: r.fileSha256,
+  };
+}
 
 export const vendorDashboard = createServerFn({ method: "GET" }).handler(
   async () => {
@@ -1694,7 +2082,24 @@ export const vendorDashboard = createServerFn({ method: "GET" }).handler(
       })
       .from(S.lightingTakeoffs);
     const asOf = new Date().toISOString().slice(0, 10);
+    // Readiness comes from THE prepared estimate (same as the detailed
+    // view): stale, partially accepted, superseded, unallocated or
+    // responsibility-blocked packages never look complete here.
+    const reports = new Map<number, VendorReport | null>();
+    for (const pid of new Set(pkgs.map((x) => x.p.projectId))) {
+      try {
+        reports.set(pid, await currentReport(pid));
+      } catch {
+        reports.set(pid, null);
+      }
+    }
     return pkgs.map(({ p, projectName }) => {
+      const report = reports.get(p.projectId) ?? null;
+      const rp = report?.packages.find((x) => x.id === p.id) ?? null;
+      const pIssues = (report?.issues ?? []).filter(
+        (i) =>
+          i.packageId === p.id && i.severity === "blocker" && !i.resolution,
+      );
       const qs = quotes.filter((q) => q.packageId === p.id);
       const acc = qs.filter((q) => q.status === "accepted");
       const pending = qs.filter(
@@ -1707,6 +2112,11 @@ export const vendorDashboard = createServerFn({ method: "GET" }).handler(
           ? budget.allocations.reduce((s, x) => s + x.amount, 0)
           : null;
       const issues: string[] = [];
+      if (!report)
+        issues.push(
+          "readiness unknown — no prepared estimate for this project",
+        );
+      for (const i of pIssues) issues.push(i.category.replace(/_/g, " "));
       if (p.lifecycle !== "not_required" && !acc.length)
         issues.push(
           budget ? "budget only — no accepted quote" : "missing quote",
@@ -1723,20 +2133,26 @@ export const vendorDashboard = createServerFn({ method: "GET" }).handler(
         )
           issues.push("allocation mismatch");
       }
+      const ready = rp?.ready === true;
+      const stale = pIssues.some((i) => i.category === "stale_coverage");
       const next =
-        p.lifecycle === "not_required"
+        p.lifecycle === "not_required" && ready
           ? "—"
-          : expired.length
-            ? "Re-confirm or re-quote"
-            : acc.length
-              ? "Check coverage"
-              : pending.length
-                ? "Review & accept"
-                : qs.some((q) => q.status === "requested")
-                  ? "Await vendor"
-                  : p.lifecycle === "rfq_prepared"
-                    ? "Send RFQ (outside the app) and mark requested"
-                    : "Prepare RFQ";
+          : stale
+            ? "Re-confirm scope or revise quote"
+            : acc.length && !ready
+              ? "Fix blocking vendor issues"
+              : expired.length
+                ? "Re-confirm or re-quote"
+                : acc.length
+                  ? "Check coverage"
+                  : pending.length
+                    ? "Review & accept"
+                    : qs.some((q) => q.status === "requested")
+                      ? "Await vendor"
+                      : p.lifecycle === "rfq_prepared"
+                        ? "Send RFQ (outside the app) and mark requested"
+                        : "Prepare RFQ";
       const run = takeoffs
         .filter((t) => t.projectId === p.projectId)
         .sort((x, y) => y.id - x.id)[0];
@@ -1756,15 +2172,21 @@ export const vendorDashboard = createServerFn({ method: "GET" }).handler(
             (s) =>
               `${s.supplierId ? (sups.find((x) => x.id === s.supplierId)?.name ?? "?") : s.customName} (${s.role})`,
           ),
-        basis: acc.length
-          ? "accepted"
-          : budget
-            ? p.budgetException
-              ? "budget (final exception)"
-              : "budget (provisional)"
-            : p.lifecycle === "not_required"
-              ? "not required"
-              : "unknown",
+        ready,
+        openBlockers: rp?.openBlockers ?? null,
+        basis: rp
+          ? rp.basis === "accepted" && !ready
+            ? "accepted (not ready)"
+            : rp.basis.replace(/_/g, " ")
+          : acc.length
+            ? "accepted (readiness unknown)"
+            : budget
+              ? p.budgetException
+                ? "budget (final exception)"
+                : "budget (provisional)"
+              : p.lifecycle === "not_required"
+                ? "not required"
+                : "unknown",
         amount: acc.length
           ? acc.reduce((s, q) => s + (q.amount ?? 0), 0)
           : budgetAmt,
@@ -1773,7 +2195,7 @@ export const vendorDashboard = createServerFn({ method: "GET" }).handler(
             .map((q) => q.validUntil)
             .filter(Boolean)
             .sort()[0] ?? null,
-        issues,
+        issues: [...new Set(issues)],
         next,
         fictional: p.fictional,
       };

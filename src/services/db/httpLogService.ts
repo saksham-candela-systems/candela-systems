@@ -58,7 +58,7 @@ export const listHttpLogs = createServerFn({ method: "GET" })
 
     const { normalizeHttpLogFilters } = await import("@/lib/httpLogQuery");
     const { buildHttpLogWhere } = await import("@/server/httpLogWhere");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { httpLogs } = await import("@/server/db/schema");
     const { desc, count, eq, isNotNull, and, asc } = await import(
       "drizzle-orm"
@@ -123,7 +123,7 @@ export const getHttpLog = createServerFn({ method: "GET" })
     const { requireHttpLogAccess } = await import("@/server/promptAccess");
     await requireHttpLogAccess();
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { httpLogs } = await import("@/server/db/schema");
     const { and, eq } = await import("drizzle-orm");
     const { currentWorkspaceId } = await import("@/server/httpLog");

@@ -631,7 +631,7 @@ export async function buildAndStoreResult(takeoffId: number) {
   return result;
 }
 
-/** Items, counts, catalogue pricing and the step-7 checks. */
+/** Items, counts, Price Book pricing and the step-7 checks. */
 export async function buildPricedBid(
   files: PackageFile[],
   pages: PageRecord[],
@@ -640,7 +640,7 @@ export async function buildPricedBid(
   projectId: number | null = null,
 ) {
   const { buildBid } = await import("@/lib/takeoff/bid/build");
-  const { applyRates } = await import("@/lib/takeoff/bid/pricing");
+  const { markUnpriced } = await import("@/lib/takeoff/bid/pricing");
   const { lineChecks } = await import("@/lib/takeoff/bid/verify");
   const { bidSheets, workbookChecks } = await import(
     "@/lib/takeoff/bid/workbook"
@@ -648,16 +648,10 @@ export async function buildPricedBid(
   const { adaptSettings, toLightingSettings } = await import(
     "@/lib/takeoff/est/settingsContract"
   );
-  const { loadCatalogueIndex } = await import("./catalogueIndex");
-  const { db, S, sql } = await deps();
   const systemScope = projectId
     ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
     : [];
   const bid = buildBid({ files, pages, lighting, systemScope });
-  const [cnt] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(S.catalogueLabor);
-  const n = Number(cnt?.n ?? 0);
   const book = projectId
     ? await (await import("@/server/costBook/store")).projectCostBook(projectId)
     : null;
@@ -689,7 +683,12 @@ export async function buildPricedBid(
       bid.openItems.push(
         `Supply awaiting vendor pricing (historical package budgets are provisional): ${waiting.join(", ")}. Totals are incomplete until those prices are accepted.`,
       );
-  } else bid.lines = applyRates(bid.lines, await loadCatalogueIndex(), n);
+  } else {
+    bid.lines = markUnpriced(bid.lines);
+    bid.openItems.unshift(
+      "No Price Book is selected for this project — every line is unpriced. Select a Price Book to price it.",
+    );
+  }
   if (lighting.coverage && !lighting.coverage.complete)
     bid.openItems.unshift(
       `Package not completely processed: ${lighting.coverage.problems.slice(0, 6).join("; ")}. Totals are incomplete.`,

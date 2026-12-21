@@ -229,7 +229,7 @@ function parseVersionLines(json: string): Record<string, unknown>[] {
  * Permission is the caller's responsibility — both entry points check it.
  */
 async function buildReconciledReports(): Promise<ReconciledProjectReport[]> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projects, quotes, lineItems, quoteSnapshots } = await import(
     "@/server/db/schema"
   );
@@ -435,7 +435,7 @@ export const listProjectsWithoutQuote = createServerFn({
   const { requireViewer } = await import("@/server/viewer");
   await requireViewer("list unfinished deletions");
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projects, quotes, files, lumenMessages } = await import(
     "@/server/db/schema"
   );

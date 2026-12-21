@@ -541,7 +541,7 @@ async function attachIntakeFiles(
   data: ProjectIntakePayload,
   projectId: number,
 ): Promise<string[]> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { files } = await import("@/server/db/schema");
   const db = await getDb();
 
@@ -663,7 +663,7 @@ async function recomputeQuoteTotals(
   quoteId: number,
   model: "turnkey" | "labor",
 ) {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quotes, projects, lineItems, pricingSettings } = await import(
     "@/server/db/schema"
   );
@@ -763,7 +763,7 @@ export const createProjectFromIntake = createServerFn({ method: "POST" })
       }
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems, pricingSettings } = await import(
       "@/server/db/schema"
     );
@@ -1547,7 +1547,7 @@ function reconstructSnapshot(
 export const getProjectIntake = createServerFn({ method: "GET" })
   .inputValidator((projectId: number) => projectId)
   .handler(async ({ data: projectId }): Promise<ProjectIntakeForEdit> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems, files } = await import(
       "@/server/db/schema"
     );
@@ -1723,7 +1723,7 @@ export const updateProjectFromIntake = createServerFn({ method: "POST" })
      */
     const access = await requireViewer("rebuild a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, files } = await import("@/server/db/schema");
     const { eq, asc, inArray } = await import("drizzle-orm");
     const db = await getDb();

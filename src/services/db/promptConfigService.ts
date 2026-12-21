@@ -505,7 +505,7 @@ export const listPromptConfigs = createServerFn({ method: "GET" }).handler(
     );
     await requireInternalPromptAdmin();
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { promptConfigs } = await import("@/server/db/schema");
     const { asc } = await import("drizzle-orm");
     const db = await getDb();
@@ -548,7 +548,7 @@ export const getPromptByKey = createServerFn({ method: "GET" })
     );
     await requireInternalPromptAdmin();
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { promptConfigs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -579,7 +579,7 @@ export const updatePromptConfig = createServerFn({ method: "POST" })
     );
     await requireInternalPromptAdmin();
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { promptConfigs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -613,7 +613,7 @@ export const resetPromptToDefault = createServerFn({ method: "POST" })
     );
     await requireInternalPromptAdmin();
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { promptConfigs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

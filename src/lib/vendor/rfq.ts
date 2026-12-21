@@ -154,6 +154,7 @@ export function buildRfqSheets(opts: {
     ),
   ];
   const sheets: Sheet[] = [];
+  const usedTabs = new Set<string>(["index"]);
   for (const pkg of opts.packages) {
     const { rows, missing } = rfqRows(opts.scope, pkg);
     all.push(...rows);
@@ -161,11 +162,10 @@ export function buildRfqSheets(opts: {
       ? pkg.suppliers
       : [{ name: "Supplier to be selected", role: "preferred" as const }];
     for (const sup of suppliers) {
-      const tab =
-        `${PACKAGE_DEFS[pkg.type].label.split(" ")[0]} ${pkg.id} ${sup.name}`.slice(
-          0,
-          31,
-        );
+      const tab = uniqueTabName(
+        `${PACKAGE_DEFS[pkg.type].label.split(" ")[0]} ${pkg.id} ${sup.name}`,
+        usedTabs,
+      );
       index.push([
         s(pkg.label),
         s(`${pkg.csi}${pkg.csiTitle ? ` ${pkg.csiTitle}` : ""}`),
@@ -267,4 +267,30 @@ export function buildRfqSheets(opts: {
     colWidths: [40, 18, 36, 32, 8],
   });
   return { sheets, rows: all };
+}
+
+/**
+ * Excel-safe, case-insensitively unique sheet name (≤ 31 chars, no
+ * []:*?/\\ and no leading/trailing apostrophe). Similar long supplier names
+ * get a numeric suffix instead of colliding after truncation.
+ */
+export function uniqueTabName(raw: string, used: Set<string>): string {
+  const base =
+    raw
+      .replace(/[[\]:*?/\\]/g, " ")
+      .split("")
+      .filter((c) => c.charCodeAt(0) >= 32)
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^'+|'+$/g, "")
+      .slice(0, 31)
+      .trim() || "Sheet";
+  let name = base;
+  for (let i = 2; used.has(name.toLowerCase()); i++) {
+    const suffix = ` (${i})`;
+    name = `${base.slice(0, 31 - suffix.length).trim()}${suffix}`;
+  }
+  used.add(name.toLowerCase());
+  return name;
 }

@@ -10,10 +10,12 @@ import type {
   PackageBudget,
   QuoteNormalization,
   Resolution,
+  ScopeFingerprint,
   VendorInput,
+  VendorPackageInput,
 } from "@/lib/vendor/apply";
 import type { SmallFaConfig } from "@/lib/vendor/budgets";
-import { isPackageType } from "@/lib/vendor/packages";
+import { isPackageType, type Responsibility } from "@/lib/vendor/packages";
 
 export function parseJson<T>(s: string | null | undefined, fallback: T): T {
   if (!s) return fallback;
@@ -22,6 +24,25 @@ export function parseJson<T>(s: string | null | undefined, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+const PARTIES = ["candela", "vendor", "owner", "others"];
+/** Package responsibility; anything unparseable is unknown (null party). */
+export function parseResponsibility(
+  raw: string | null | undefined,
+): Responsibility | null {
+  const r = parseJson<Record<string, unknown> | null>(raw, null);
+  if (!r || typeof r !== "object") return null;
+  const party = (v: unknown) =>
+    typeof v === "string" && PARTIES.includes(v)
+      ? (v as Responsibility["furnish"])
+      : null;
+  return {
+    furnish: party(r.furnish),
+    install: party(r.install),
+    connect: party(r.connect),
+    program: party(r.program),
+  };
 }
 
 export async function loadVendorInput(
@@ -64,6 +85,11 @@ export async function loadVendorInput(
         budgetException: parseJson(p.budgetException, null),
         smallFa: parseJson<SmallFaConfig | null>(p.smallFa, null),
         resolutions: parseJson<Resolution[]>(p.resolutions, []),
+        responsibility: parseResponsibility(p.responsibility),
+        disposition: parseJson<VendorPackageInput["disposition"]>(
+          p.disposition,
+          null,
+        ),
       })),
     accepted: quotes.map(
       (q): AcceptedQuote => ({
@@ -87,6 +113,10 @@ export async function loadVendorInput(
           (q.subcontractTreatment as AcceptedQuote["subcontractTreatment"]) ??
           null,
         evidence: parseJson(q.evidence, []),
+        fingerprints: parseJson<ScopeFingerprint[] | null>(
+          q.scopeFingerprints,
+          null,
+        ),
       }),
     ),
     legacySubcontracts:

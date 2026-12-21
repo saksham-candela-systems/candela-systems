@@ -22,7 +22,7 @@ export const sendQuoteEmail = createServerFn({ method: "POST" })
       };
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, pricingSettings } = await import(
       "@/server/db/schema"
     );

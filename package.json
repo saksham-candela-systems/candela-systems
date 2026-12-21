@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "vite dev --port 5173",
-    "build": "vite build",
+    "build": "NODE_OPTIONS=--max-old-space-size=6144 vite build",
     "preview": "NITRO_HOST=0.0.0.0 NITRO_PORT=4173 HOST=0.0.0.0 PORT=4173 bun run .output/server/index.mjs",
     "test": "vitest run",
     "format": "biome format",

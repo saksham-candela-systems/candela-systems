@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
  * before they overwrite anything, without going back out over HTTP.
  */
 export async function saveQuoteSnapshotFor(quoteId: number) {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quotes, lineItems, quoteSnapshots, pricingSettings, projects } =
     await import("@/server/db/schema");
   const { eq, asc, count } = await import("drizzle-orm");
@@ -98,7 +98,7 @@ export const saveQuoteSnapshot = createServerFn({ method: "POST" })
 export const listQuoteSnapshots = createServerFn({ method: "GET" })
   .inputValidator((quoteId: number) => quoteId)
   .handler(async ({ data: quoteId }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quoteSnapshots } = await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");
     const db = await getDb();

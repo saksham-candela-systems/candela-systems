@@ -18,7 +18,7 @@ export type QuotePageData = {
 export const getQuotePageData = createServerFn({ method: "GET" })
   .inputValidator((projectId: number) => projectId)
   .handler(async ({ data: projectId }): Promise<QuotePageData> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems, pricingSettings } = await import(
       "@/server/db/schema"
     );

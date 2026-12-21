@@ -39,7 +39,7 @@ export const auditLogKey = (quoteId: number) =>
 export const getAuditLog = createServerFn({ method: "GET" })
   .inputValidator((quoteId: number) => quoteId)
   .handler(async ({ data: quoteId }): Promise<AuditEntry[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quoteAuditLog } = await import("@/server/db/schema");
     const { asc, desc, eq } = await import("drizzle-orm");
     const db = await getDb();

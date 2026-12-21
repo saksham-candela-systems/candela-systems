@@ -126,7 +126,7 @@ export const removeQuickQuoteAttachment = createServerFn({ method: "POST" })
       throw new Error("That attachment isn't one of yours.");
     }
     // Keep the bytes while a generated proposal's draft still references it.
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quickQuoteDrafts } = await import("@/server/db/schema");
     const { and, eq, like, isNotNull } = await import("drizzle-orm");
     const db = await getDb();

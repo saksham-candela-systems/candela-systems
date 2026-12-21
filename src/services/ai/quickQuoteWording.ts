@@ -105,7 +105,7 @@ export async function generateScopeWording(
 
 async function workspaceClause(fallback: string): Promise<string> {
   try {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { pricingSettings } = await import("@/server/db/schema");
     const db = await getDb();
     const [row] = await db

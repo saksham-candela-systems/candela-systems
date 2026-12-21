@@ -39,15 +39,10 @@ import { listFixtureSuggestions } from "@/services/db/fixtureSuggestionService";
 import { quantityReady } from "@/lib/takeoff/sheetAdapter";
 import { TakeoffProgress } from "./takeoff-progress";
 import { LibraryMatchCell } from "@/components/library/drawing-library-match";
-import { CatalogueRateCell } from "./catalogue-rate-cell";
 import {
   getDisciplineRates,
   matchRunToLibrary,
 } from "@/services/db/catalogueService";
-import {
-  applyBestCatalogueRates,
-  matchRunToCatalogue,
-} from "@/services/db/takeoffService";
 
 const STAGES: Record<string, string> = {
   queued: "Checking PDF",
@@ -108,7 +103,7 @@ export function DrawingReadPanel({
           drawingFileIds: [lookup.data!.fileId],
           disciplines: ["electrical", "fire_alarm", "communications"],
           templateFileId: null,
-          rateSource: "catalogue",
+          rateSource: "none",
           baseRunId: again ? (runId ?? null) : revisionBase,
           laborRate: null,
           documentRead: true,
@@ -186,42 +181,6 @@ export function DrawingReadPanel({
       );
     },
   });
-  const matchCat = useMutation({
-    mutationFn: () =>
-      matchRunToCatalogue({ data: { projectId, runId: runId! } }),
-    onSuccess: async (r) => {
-      await invalidate();
-      toast.success(
-        `Rate catalogue: ${r.offered} item(s) have candidates to choose from, ${r.none} have no match.`,
-      );
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const useBest = useMutation({
-    mutationFn: () =>
-      applyBestCatalogueRates({ data: { projectId, runId: runId! } }),
-    onSuccess: async (r) => {
-      await invalidate();
-      toast.success(
-        `Used the top catalogue match on ${r.applied} item(s). ${r.left} item(s) had no strong match — choose those yourself.`,
-      );
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  // Older reads started before the catalogue existed: match them once.
-  const autoMatched = useRef<number | null>(null);
-  const readFinished = !!ws && ["ready", "partial"].includes(ws.run.status);
-  useEffect(() => {
-    if (
-      runId &&
-      readFinished &&
-      ws?.run.rateSource !== "catalogue" &&
-      autoMatched.current !== runId
-    ) {
-      autoMatched.current = runId;
-      matchCat.mutate();
-    }
-  }, [runId, readFinished, ws?.run.rateSource, matchCat.mutate]);
   const candidates = (ws?.rows ?? []).filter(
     (r) => r.reviewStatus !== "merged",
   );
@@ -368,26 +327,6 @@ export function DrawingReadPanel({
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
-                  variant="outline"
-                  disabled={matchCat.isPending}
-                  onClick={() => matchCat.mutate()}
-                >
-                  {matchCat.isPending
-                    ? "Matching…"
-                    : "Match rates from catalogue"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={useBest.isPending || matchCat.isPending}
-                  onClick={() => useBest.mutate()}
-                >
-                  {useBest.isPending
-                    ? "Applying…"
-                    : "Use top catalogue matches"}
-                </Button>
-                <Button
-                  size="sm"
                   disabled={matchLib.isPending}
                   onClick={() => matchLib.mutate()}
                 >
@@ -429,7 +368,7 @@ export function DrawingReadPanel({
                       <TableHead className="w-48">
                         Library price &amp; time
                       </TableHead>
-                      <TableHead className="w-60">Rate catalogue</TableHead>
+                      <TableHead className="w-60">Rate</TableHead>
                       <TableHead className="w-40">Review</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -504,13 +443,7 @@ export function DrawingReadPanel({
                           />
                         </TableCell>
                         <TableCell className="whitespace-normal align-top">
-                          <CatalogueRateCell
-                            row={row}
-                            projectId={projectId}
-                            runId={runId!}
-                            onChanged={invalidate}
-                            disabled={add.isPending}
-                          />
+                          <RowRateCell row={row} />
                         </TableCell>
                         <TableCell className="align-top">
                           <div className="flex flex-wrap gap-1">
@@ -809,5 +742,25 @@ function DrawingRowEditor({
         </Button>
       </div>
     </section>
+  );
+}
+
+/** Rate already on a row (Price Book, typed, or kept from an older read). */
+function RowRateCell({ row }: { row: TakeoffRowData }) {
+  if (row.materialRate === null && row.laborHours === null)
+    return (
+      <span className="text-xs text-muted-foreground">
+        NO RATE — select a Price Book for this project
+      </span>
+    );
+  return (
+    <span className="flex flex-col gap-0.5 text-xs">
+      <span className="tabular-nums">
+        ${row.materialRate ?? "—"} / {row.unit} · {row.laborHours ?? "—"} h
+      </span>
+      {row.rateSource && (
+        <span className="text-muted-foreground">{row.rateSource}</span>
+      )}
+    </span>
   );
 }

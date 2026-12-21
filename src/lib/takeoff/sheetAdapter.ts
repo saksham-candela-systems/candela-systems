@@ -3,7 +3,7 @@ import type { TakeoffRow } from "@/server/db/schema";
 import type { DraftGridRow } from "@/services/db/draftService";
 import type { DraftIssue } from "@/lib/draftIntake";
 import { type CatalogueSelection, hoursToMinutes } from "@/lib/catalogue/match";
-import { isCatalogueRateSource } from "@/lib/takeoff/catalogueRates";
+import { isLegacyCatalogueRateSource } from "@/lib/takeoff/legacyRateSource";
 import { normaliseCsi, placeLine, sectionPathFor } from "@/lib/estimate/model";
 
 /** A reviewer-confirmed library selection, or null. */
@@ -20,8 +20,8 @@ export function confirmedSelection(row: TakeoffRow): CatalogueSelection | null {
 /**
  * The material cost and labour hours a drawing row may carry onto the sheet,
  * each independently. Sources, in order: a value the estimator typed
- * (`manual`), then a rate the reviewer chose from the shared rate
- * catalogue, then a reviewer-confirmed library snapshot. Anything else is
+ * (`manual`), then a rate already copied onto the row (a Price Book match,
+ * or one chosen earlier from the retired Rate Catalogue), then a reviewer-confirmed library snapshot. Anything else is
  * `null` = unresolved — never a silent zero.
  */
 export function transferableRates(row: TakeoffRow): {
@@ -35,11 +35,11 @@ export function transferableRates(row: TakeoffRow): {
       laborHours: row.laborHours,
       selection: null,
     };
-  // A catalogue rate: chosen by the reviewer, or the reader's best candidate
-  // (still flagged "ambiguous" on the sheet until someone confirms it).
+  // A rate copied earlier from the retired Rate Catalogue keeps its values
+  // and provenance (display only — nothing is looked up again).
   if (
     (row.rateStatus === "matched" || row.rateStatus === "ambiguous") &&
-    isCatalogueRateSource(row.rateSource)
+    isLegacyCatalogueRateSource(row.rateSource)
   )
     return {
       materialCost: row.materialRate,
@@ -199,8 +199,8 @@ export function drawingRowOp(row: TakeoffRow, fileIds: number[]): SheetOp {
         row.workStatus !== "new" && `Work: ${row.workStatus}`,
         sel &&
           `Library ${sel.code}${sel.price ? ` · price #${sel.price.id}${sel.price.sourceRef ? ` (${sel.price.sourceRef})` : ""}` : ""}${sel.labor ? ` · install ${sel.labor.hoursPerUnit} h/${sel.labor.unit}${sel.labor.sourceRef ? ` (${sel.labor.sourceRef})` : ""}` : ""}`,
-        isCatalogueRateSource(row.rateSource) &&
-          `Rate catalogue: ${row.rateSource} — historical/sample input, not a supplier quote`,
+        isLegacyCatalogueRateSource(row.rateSource) &&
+          `Earlier Rate Catalogue rate (retired): ${row.rateSource} — historical/sample input, not a supplier quote`,
         `Drawing read #${row.runId} · ${fileIds.map((id) => `/api/files/${id}`).join(", ")}`,
         (rates.materialCost === null || rates.laborHours === null) &&
           "Complete unresolved rates on the costing sheet.",

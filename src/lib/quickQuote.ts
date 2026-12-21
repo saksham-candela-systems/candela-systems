@@ -993,7 +993,7 @@ export function dropPlacedCharges(intake: QuickQuoteIntake): QuickQuoteIntake {
   });
   if (keep.length === intake.additionalCosts.length) return intake;
   const out = { ...intake, additionalCosts: keep };
-  if (keep.length === 0) delete out.additionalCosts;
+  if (keep.length === 0) delete (out as Partial<typeof out>).additionalCosts;
   return out;
 }
 

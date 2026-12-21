@@ -50,7 +50,7 @@ export const cloneProject = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("copy a project");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems } = await import("@/server/db/schema");
     const { eq, asc } = await import("drizzle-orm");
     const { nextCopyName } = await import("@/lib/copyNaming");

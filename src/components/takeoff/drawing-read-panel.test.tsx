@@ -39,9 +39,6 @@ vi.mock("@/services/db/takeoffService", () => ({
   createTakeoffRun: mocks.start,
   updateTakeoffRow: mocks.edit,
   reviewTakeoffRows: mocks.select,
-  matchRunToCatalogue: async () => ({ offered: 0, none: 0 }),
-  applyBestCatalogueRates: async () => ({ applied: 0, left: 0 }),
-  chooseCatalogueRate: vi.fn(),
 }));
 vi.mock("@/services/db/catalogueService", () => ({
   getDisciplineRates: async () => ({
@@ -152,7 +149,7 @@ it("reviews partial results in place, exposes source page, and adds through the 
 
 it("edits description, fractional measured quantity, unit and an explicitly chosen fixture", async () => {
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Edit", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("description"), {
     target: { value: "Reviewed run" },
   });

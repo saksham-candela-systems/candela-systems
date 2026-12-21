@@ -64,7 +64,7 @@ export const generateQuickQuoteProposal = createServerFn({ method: "POST" })
     const { toDraftView } = await import("@/services/db/quickQuoteService");
     const { proposalBlockers, buildProposalSheet, intakeArgsFromSheet } =
       await import("@/lib/quickQuoteProposal");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quickQuoteDrafts, projects, quotes, lineItems } = await import(
       "@/server/db/schema"
     );

@@ -12,7 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
  */
 export const getDashboardStats = createServerFn({ method: "GET" }).handler(
   async () => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems, pricingSettings, approvals, files } =
       await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");

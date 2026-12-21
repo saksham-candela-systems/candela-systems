@@ -31,7 +31,7 @@ export type ApprovalRow = {
 
 export const listApprovals = createServerFn({ method: "GET" }).handler(
   async (): Promise<ApprovalRow[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { approvals, quotes, projects } = await import("@/server/db/schema");
     const { eq, asc, desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -78,7 +78,7 @@ export const approveApproval = createServerFn({ method: "POST" })
   .handler(async ({ data: id }) => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("approve quotes");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { approvals, quotes, projects } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -127,7 +127,7 @@ export const requestChangesApproval = createServerFn({ method: "POST" })
     // it takes the same permission as approving.
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("decide on flagged quotes");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { approvals, quotes, projects } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -173,7 +173,7 @@ export const flagQuoteForApproval = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("flag a quote for approval");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { approvals, quotes, projects } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

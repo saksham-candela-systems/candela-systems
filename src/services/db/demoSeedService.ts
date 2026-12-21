@@ -111,7 +111,7 @@ export type DemoStatus = {
 /** What the Settings card needs to render itself. */
 export const getDemoStatus = createServerFn({ method: "GET" }).handler(
   async (): Promise<DemoStatus> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { demoSeedRuns, projectDrafts, projects } = await import(
       "@/server/db/schema"
     );
@@ -225,7 +225,7 @@ export const seedDemoWorkspace = createServerFn({ method: "POST" })
       );
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { demoSeedRuns, projects } = await import("@/server/db/schema");
     const { count } = await import("drizzle-orm");
     const db = await getDb();
@@ -316,7 +316,7 @@ export const removeDemoData = createServerFn({ method: "POST" }).handler(
  * project rather than quote got missed the first time.
  */
 async function removeDemoDataInternal(): Promise<RemoveDemoResult> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { demoSeedRuns, projectDrafts, lumenMessages } = await import(
     "@/server/db/schema"
   );

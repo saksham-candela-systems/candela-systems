@@ -50,7 +50,7 @@ export const recordQuoteOutcome = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     const { name: userName } = await requireViewer("record a quote outcome");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes, quoteAuditLog } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const { OUTCOME_LABEL } = await import("@/lib/managerReport");

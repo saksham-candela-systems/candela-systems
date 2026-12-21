@@ -306,11 +306,28 @@ export function estimateSettingsFromBid(
           value: null,
           source: "not stated in the documents and no estimator setting saved",
         };
+  // Buildings come from the sheet index AND from the lines themselves, so a
+  // priced line is never silently dropped from the workbook because its
+  // building was not in the sheet index.
   const found = [
-    ...new Set(bid.index.map((x) => x.building).filter(Boolean)),
+    ...new Set(
+      [
+        ...bid.index.map((x) => x.building),
+        ...bid.lines.flatMap((l) => splitByBuilding(l).map((p) => p.building)),
+      ].filter((b) => b && b !== "UNASSIGNED"),
+    ),
   ] as string[];
   const list = buildings.length
-    ? buildings
+    ? [
+        ...buildings,
+        ...found
+          .filter((code) => !buildings.some((b) => b.code === code))
+          .map((code) => ({
+            code,
+            name: code,
+            address: "not in saved buildings — estimator to confirm",
+          })),
+      ]
     : found.map((code) => ({
         code,
         name: code,
@@ -352,6 +369,7 @@ export function estimateSettingsFromBid(
     bidSecurity: pick("bidSecurity"),
     supervisionPct: pick("supervisionPct"),
     manLoad: pick("manLoad"),
+    workdayHours: extra("workdayHours"),
     buildings: list.map((b) => ({
       ...b,
       tab:

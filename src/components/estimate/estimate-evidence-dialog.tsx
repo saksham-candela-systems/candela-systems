@@ -13,7 +13,22 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { EstimateLine } from "@/lib/estimate/model";
 import { getTakeoffRowEvidence } from "@/services/db/takeoffService";
-import { drawingRef } from "./estimate-rate-picker";
+
+type DrawingRef = { runId: number; rowId: string };
+
+export function drawingRef(
+  drawingSource: string | null | undefined,
+): DrawingRef | null {
+  if (!drawingSource) return null;
+  try {
+    const d = JSON.parse(drawingSource) as { runId?: number; rowId?: string };
+    return typeof d.runId === "number" && typeof d.rowId === "string"
+      ? { runId: d.runId, rowId: d.rowId }
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export function EstimateEvidenceDialog({
   line,

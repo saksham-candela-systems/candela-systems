@@ -456,6 +456,7 @@ function pastedPatch(line: PastedLine): EstimateRowPatch {
     ...(line.rateSource !== undefined
       ? { rateSource: line.rateSource, rateStatus: "manual" as const }
       : {}),
+    ...(line.rawInputs ? { rawInputs: line.rawInputs } : {}),
   };
 }
 

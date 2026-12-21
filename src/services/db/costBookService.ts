@@ -1,5 +1,5 @@
 /**
- * Cost books — named, versioned historical rate sets (e.g. the Lumen starter
+ * Price Books — named, versioned historical rate sets (e.g. the Lumen starter
  * book). Every call requires a signed-in workspace member; project calls also
  * check the project exists. Starter rows are immutable; company changes are
  * new versions. Nothing is applied to a project until it is selected.
@@ -9,7 +9,7 @@ import type { HeaderMapping } from "@/lib/costBook/parse";
 import type { RateResolution } from "@/lib/costBook/resolve";
 
 async function deps() {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const S = await import("@/server/db/schema");
   const o = await import("drizzle-orm");
   return { db: await getDb(), S, ...o };
@@ -42,7 +42,7 @@ export type CostBookSetSummary = {
 
 export const listCostBookSets = createServerFn({ method: "GET" }).handler(
   async (): Promise<CostBookSetSummary[]> => {
-    await (await import("@/server/viewer")).requireViewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view Price Books");
     const { db, S, asc } = await deps();
     const rows = await db
       .select()
@@ -66,7 +66,7 @@ export const listCostBookSets = createServerFn({ method: "GET" }).handler(
 export const importLumenStarter = createServerFn({ method: "POST" }).handler(
   async () => {
     const v = await (await import("@/server/viewer")).requireViewer(
-      "import a cost book",
+      "import a Price Book",
     );
     const { ensureLumenStarter } = await import("@/server/costBook/store");
     return ensureLumenStarter(who(v));
@@ -109,7 +109,7 @@ export const listCostBookEntries = createServerFn({ method: "GET" })
       input,
   )
   .handler(async ({ data }): Promise<CostBookEntryView[]> => {
-    await (await import("@/server/viewer")).requireViewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view Price Books");
     const { loadCostBook } = await import("@/server/costBook/store");
     const { applicableVersion } = await import("@/lib/costBook/resolve");
     const { entries, company } = await loadCostBook(data.setId);
@@ -182,7 +182,7 @@ export type ProjectCostBookView = {
 export const getProjectCostBook = createServerFn({ method: "GET" })
   .inputValidator((projectId: number) => projectId)
   .handler(async ({ data: projectId }): Promise<ProjectCostBookView> => {
-    await (await import("@/server/viewer")).requireViewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view Price Books");
     await requireProject(projectId);
     const { db, S, eq } = await deps();
     const [row] = await db
@@ -212,7 +212,7 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
   .inputValidator((input: { projectId: number; setId: number | null }) => input)
   .handler(async ({ data }) => {
     const v = await (await import("@/server/viewer")).requireViewer(
-      "select a cost book",
+      "select a Price Book",
     );
     await requireProject(data.projectId);
     const { db, S, eq } = await deps();
@@ -226,7 +226,7 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
       .select()
       .from(S.costBookSets)
       .where(eq(S.costBookSets.id, data.setId));
-    if (!set) throw new Error("That cost book does not exist.");
+    if (!set) throw new Error("That Price Book does not exist.");
     await db
       .insert(S.projectCostBooks)
       .values({
@@ -260,7 +260,7 @@ export const previewCostBookMatch = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data }): Promise<RateResolution> => {
-    await (await import("@/server/viewer")).requireViewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view Price Books");
     const { loadCostBook } = await import("@/server/costBook/store");
     const R = await import("@/lib/costBook/resolve");
     const { entries, company } = await loadCostBook(data.setId);
@@ -383,7 +383,7 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
 export const listCompanyRateHistory = createServerFn({ method: "GET" })
   .inputValidator((input: { setId: number; rateKey?: string }) => input)
   .handler(async ({ data }) => {
-    await (await import("@/server/viewer")).requireViewer("view cost books");
+    await (await import("@/server/viewer")).requireViewer("view Price Books");
     const { db, S, and, eq, desc } = await deps();
     const rows = await db
       .select()
@@ -465,7 +465,9 @@ export const previewCostBookImport = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }): Promise<CostBookImportPreview> => {
-    await (await import("@/server/viewer")).requireViewer("import a cost book");
+    await (await import("@/server/viewer")).requireViewer(
+      "import a Price Book",
+    );
     const bytes = Buffer.from(data.base64, "base64");
     const grid = await gridFromFile(data.fileName, bytes);
     const { parseCostBookRows } = await import("@/lib/costBook/parse");
@@ -538,7 +540,7 @@ export const commitCostBookImport = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const v = await (await import("@/server/viewer")).requireViewer(
-      "import a cost book",
+      "import a Price Book",
     );
     const bytes = Buffer.from(data.base64, "base64");
     const grid = await gridFromFile(data.fileName, bytes);
@@ -566,7 +568,9 @@ export const commitCostBookImport = createServerFn({ method: "POST" })
 export const exportCostBookCsv = createServerFn({ method: "GET" })
   .inputValidator((setId: number) => setId)
   .handler(async ({ data: setId }) => {
-    await (await import("@/server/viewer")).requireViewer("export a cost book");
+    await (await import("@/server/viewer")).requireViewer(
+      "export a Price Book",
+    );
     const { loadCostBook } = await import("@/server/costBook/store");
     const { set, entries, company } = await loadCostBook(setId);
     const q = (v: unknown) => {

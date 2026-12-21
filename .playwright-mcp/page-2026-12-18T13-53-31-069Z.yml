@@ -1,0 +1,1449 @@
+- generic [active] [ref=f66e1]:
+  - generic [ref=f66e2]:
+    - generic [ref=f66e6]:
+      - list [ref=f66e8]:
+        - listitem [ref=f66e9]:
+          - button [ref=f66e10]
+      - generic [ref=f66e15]:
+        - generic [ref=f66e16]:
+          - generic: Navigation
+          - list [ref=f66e18]:
+            - listitem [ref=f66e19]:
+              - link "Projects" [ref=f66e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f66e127]:
+              - link "Manager View" [ref=f66e128] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f66e31]:
+              - link "Drafts" [ref=f66e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f66e36]:
+              - link "Audits & Files" [ref=f66e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f66e42]:
+              - link "Equipment & Material Prices" [ref=f66e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f66e46]:
+              - link "Installation Time" [ref=f66e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f66e51]:
+              - link "Vendors & Packages" [ref=f66e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f66e57]:
+              - link "Approvals" [ref=f66e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f66e63]:
+              - link "Settings" [ref=f66e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f66e68]:
+              - link "Profile" [ref=f66e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f66e74]:
+          - generic: Tools
+          - list [ref=f66e76]:
+            - listitem [ref=f66e77]:
+              - link "Lumen AI" [ref=f66e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f66e86]:
+              - link "Background jobs" [ref=f66e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f66e92]:
+              - link "Price Book" [ref=f66e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=f66e99]
+    - main [ref=f66e102]:
+      - generic [ref=f66e103]:
+        - generic [ref=f66e104]:
+          - generic [ref=f66e105]:
+            - button "Toggle Sidebar" [ref=f66e106]
+            - separator [ref=f66e108]
+            - navigation "breadcrumb" [ref=f66e109]:
+              - list [ref=f66e110]:
+                - listitem [ref=f66e111]:
+                  - generic [ref=f66e112]: Candela Systems
+                - listitem [ref=f66e113]
+                - listitem [ref=f66e116]:
+                  - link "Settings" [disabled] [ref=f66e117]
+          - textbox "Search projects…" [ref=f66e119]
+        - main [ref=f66e120]:
+          - generic [ref=f66e122]:
+            - generic [ref=f66e133]:
+              - heading "Settings" [level=1] [ref=f66e134]
+              - paragraph [ref=f66e135]: Company identity and global pricing defaults
+            - generic [ref=f66e136]:
+              - generic [ref=f66e137]:
+                - generic [ref=f66e138]: Company Identity
+                - generic [ref=f66e141]: The block printed in the top-left of every quote, the one-page summary and both PDFs — one line per row, in this order. Add, rename, reorder, hide or delete lines as you need them.
+              - generic [ref=f66e142]:
+                - generic [ref=f66e144]:
+                  - generic [ref=f66e145]:
+                    - generic [ref=f66e146]:
+                      - generic [ref=f66e147]:
+                        - button "Move Company name up" [disabled]
+                        - button "Move Company name down" [ref=f66e148]
+                      - generic [ref=f66e150]:
+                        - textbox "Line name" [ref=f66e151]: Company name
+                        - textbox "Company name value" [ref=f66e153]:
+                          - /placeholder: What this line prints
+                          - text: Candela Systems
+                      - generic [ref=f66e154]:
+                        - button "Hide line" [ref=f66e155]
+                        - button "Delete Company name" [ref=f66e156]
+                    - generic [ref=f66e157]:
+                      - generic [ref=f66e158]:
+                        - button "Move Street address up" [ref=f66e159]
+                        - button "Move Street address down" [ref=f66e160]
+                      - generic [ref=f66e162]:
+                        - textbox "Line name" [ref=f66e163]: Street address
+                        - textbox "Street address value" [ref=f66e165]:
+                          - /placeholder: What this line prints
+                          - text: 4555 N. Elston Avenue
+                      - generic [ref=f66e166]:
+                        - button "Hide line" [ref=f66e167]
+                        - button "Delete Street address" [ref=f66e168]
+                    - generic [ref=f66e169]:
+                      - generic [ref=f66e170]:
+                        - button "Move City, state and ZIP up" [ref=f66e171]
+                        - button "Move City, state and ZIP down" [ref=f66e172]
+                      - generic [ref=f66e174]:
+                        - textbox "Line name" [ref=f66e175]: City, state and ZIP
+                        - textbox "City, state and ZIP value" [ref=f66e177]:
+                          - /placeholder: What this line prints
+                          - text: Chicago, IL 60630
+                      - generic [ref=f66e178]:
+                        - button "Hide line" [ref=f66e179]
+                        - button "Delete City, state and ZIP" [ref=f66e180]
+                    - generic [ref=f66e181]:
+                      - generic [ref=f66e182]:
+                        - button "Move Phone up" [ref=f66e183]
+                        - button "Move Phone down" [ref=f66e184]
+                      - generic [ref=f66e186]:
+                        - textbox "Line name" [ref=f66e187]: Phone
+                        - textbox "Phone value" [ref=f66e189]:
+                          - /placeholder: What this line prints
+                          - text: (773) 794-1150
+                      - generic [ref=f66e190]:
+                        - button "Hide line" [ref=f66e191]
+                        - button "Delete Phone" [ref=f66e192]
+                    - generic [ref=f66e193]:
+                      - generic [ref=f66e194]:
+                        - button "Move Estimator email up" [ref=f66e195]
+                        - button "Move Estimator email down" [ref=f66e196]
+                      - generic [ref=f66e197]:
+                        - generic [ref=f66e198]:
+                          - textbox "Line name" [ref=f66e199]: Estimator email
+                          - generic [ref=f66e200]:
+                            - textbox "Estimator email value" [ref=f66e201]:
+                              - /placeholder: "{{estimator.email}}"
+                              - text: "{{estimator.email}}"
+                            - button "Choose a value from the quote" [ref=f66e202]
+                        - paragraph [ref=f66e203]: Prints as estimating@candelasystems.com
+                      - generic [ref=f66e204]:
+                        - generic [ref=f66e205]: From quote
+                        - button "Hide line" [ref=f66e206]
+                        - button "Delete Estimator email" [ref=f66e207]
+                    - generic [ref=f66e208]:
+                      - generic [ref=f66e209]:
+                        - button "Move Website up" [ref=f66e210]
+                        - button "Move Website down" [disabled]
+                      - generic [ref=f66e212]:
+                        - textbox "Line name" [ref=f66e213]: Website
+                        - textbox "Website value" [ref=f66e215]:
+                          - /placeholder: What this line prints
+                          - text: www.candelasystems.com
+                      - generic [ref=f66e216]:
+                        - button "Hide line" [ref=f66e217]
+                        - button "Delete Website" [ref=f66e218]
+                    - generic [ref=f66e219]:
+                      - button "Add line" [ref=f66e220]
+                      - button "Reset to default" [ref=f66e221]
+                      - generic [ref=f66e222]: 6 of 12 lines
+                    - paragraph [ref=f66e227]: A line with no value is not printed and leaves no gap, so hiding and deleting read the same on the document. Labels name the line here only — they are never printed.
+                  - generic [ref=f66e228]:
+                    - generic [ref=f66e229]: Document header preview
+                    - generic [ref=f66e231]:
+                      - generic [ref=f66e232]: Candela Systems
+                      - paragraph [ref=f66e237]: 4555 N. Elston Avenue
+                      - paragraph [ref=f66e238]: Chicago, IL 60630
+                      - paragraph [ref=f66e239]: (773) 794-1150
+                      - paragraph [ref=f66e240]: estimating@candelasystems.com
+                      - paragraph [ref=f66e241]: www.candelasystems.com
+                    - paragraph [ref=f66e242]: Exactly what the quote, the one-page summary and both PDFs print. The first line is the large one.
+                - separator [ref=f66e243]
+                - generic [ref=f66e244]:
+                  - generic [ref=f66e245]: Sending email address
+                  - textbox "Sending email address" [ref=f66e246]:
+                    - /placeholder: quotes@company.com
+                    - text: estimating@candelasystems.com
+                  - paragraph [ref=f66e251]: The From address for quotes and invitations sent by email. It is never printed on the document — add an email line to the header above for that.
+                - separator [ref=f66e252]
+                - generic [ref=f66e253]:
+                  - generic [ref=f66e254]:
+                    - generic [ref=f66e255]: Scope compliance sentence
+                    - button "What does \"Scope compliance sentence\" mean?" [ref=f66e256]
+                  - textbox "Scope compliance sentence" [ref=f66e260]:
+                    - /placeholder: All electrical work will be performed by Illinois-licensed electricians in accordance with NFPA 70 (NEC 2023) and local jurisdiction requirements.
+                    - text: All electrical work will be performed by Illinois-licensed electricians in accordance with NFPA 70 (NEC 2023) and local jurisdiction requirements.
+                  - paragraph [ref=f66e261]: Only affects scope text written from now on.
+            - generic [ref=f66e262]:
+              - generic [ref=f66e263]:
+                - generic [ref=f66e264]: Branding
+                - generic [ref=f66e269]: Images printed on the documents, and which part of the header they sit in. PNG, JPEG or SVG, up to 2.0 MB.
+              - generic [ref=f66e271]:
+                - generic [ref=f66e275]:
+                  - generic [ref=f66e276]:
+                    - generic [ref=f66e277]: Header logo
+                    - generic [ref=f66e278]: Not uploaded
+                  - paragraph [ref=f66e279]: Printed in the header of the quote, the one-page summary and both PDFs.
+                  - generic [ref=f66e280]:
+                    - button "Upload image" [ref=f66e281]
+                    - generic [ref=f66e282]:
+                      - generic [ref=f66e283]: Position
+                      - combobox [ref=f66e284]:
+                        - generic [ref=f66e285]: none
+                        - img: ▼
+                      - textbox [ref=f66e286]: none
+                - paragraph [ref=f66e291]: The image saves as soon as you choose it. Its position is part of the header, so it applies when you save this page. SVG artwork shows on screen but cannot be drawn into the PDFs — upload a PNG or JPEG if it has to print.
+            - generic [ref=f66e292]:
+              - generic [ref=f66e293]:
+                - generic [ref=f66e294]: Document analysis
+                - generic [ref=f66e297]: How uploaded audits, emails and distributor quotes get read. These save as soon as you change them.
+              - generic [ref=f66e298]:
+                - generic [ref=f66e536]:
+                  - generic [ref=f66e540]:
+                    - paragraph [ref=f66e541]: File storage is working
+                    - paragraph [ref=f66e542]: Storage is working. Uploads can be previewed and downloaded.
+                  - button "Re-check" [ref=f66e543]
+                - generic [ref=f66e300]:
+                  - generic [ref=f66e301]:
+                    - generic [ref=f66e302]:
+                      - generic [ref=f66e303]: AI document reading
+                      - paragraph [ref=f66e304]: Let uploaded audits, emails and distributor quotes be read by the AI to draft costing lines.
+                      - paragraph [ref=f66e305]: Turn this off and every Analyse and Scan button disappears, and nothing is queued or read. Documents can still be uploaded, previewed and downloaded as normal.
+                    - generic [ref=f66e306]:
+                      - switch "AI document reading" [checked] [ref=f66e307]
+                      - checkbox [checked] [ref=f66e308]
+                  - generic [ref=f66e309]:
+                    - generic [ref=f66e310]:
+                      - generic [ref=f66e311]: Allow reading on demand
+                      - paragraph [ref=f66e312]: Show the Analyse and Scan buttons, so a document can be read when someone chooses to.
+                      - paragraph [ref=f66e313]: With this off, documents are only read if the setting below queues them automatically.
+                    - generic [ref=f66e314]:
+                      - switch "Allow reading on demand" [checked] [ref=f66e315]
+                      - checkbox [checked] [ref=f66e316]
+                  - generic [ref=f66e317]:
+                    - generic [ref=f66e318]:
+                      - generic [ref=f66e319]: Read automatically on upload
+                      - paragraph [ref=f66e320]: Queue every document to be read as soon as it's attached, instead of waiting for someone to press Analyse.
+                      - paragraph [ref=f66e321]: Off by default because every read is a paid AI call. Nothing is ever added to a quote without review, whichever way it was read.
+                    - generic [ref=f66e322]:
+                      - switch "Read automatically on upload" [ref=f66e323]
+                      - checkbox [ref=f66e324]
+            - generic [ref=f66e325]:
+              - generic [ref=f66e326]:
+                - generic [ref=f66e327]: Manager View
+                - generic [ref=f66e332]: Saves as soon as you change it.
+              - generic [ref=f66e334]:
+                - generic [ref=f66e335]:
+                  - generic [ref=f66e336]: Show the Manager View
+                  - paragraph [ref=f66e337]: "Shows the Manager View in the sidebar: pipeline, who is carrying what, cycle times and the quality checks. Turning this off hides it from everyone in the workspace, including you, until it is turned back on here."
+                  - paragraph [ref=f66e338]: There are no roles in this app today, so any member can change this. Won / Lost / No decision keeps being recorded on the quote page either way — turn it back on and the outcomes from the meantime are all there.
+                - generic [ref=f66e339]:
+                  - switch "Show the Manager View" [checked] [ref=f66e340]
+                  - checkbox [checked] [ref=f66e341]
+            - generic [ref=f66e342]:
+              - generic [ref=f66e343]:
+                - generic [ref=f66e344]: Advanced
+                - generic [ref=f66e347]: Checks for two problems the app can cause on its own. Nothing here changes anything until you ask it to.
+              - generic [ref=f66e348]:
+                - generic [ref=f66e349]:
+                  - generic [ref=f66e350]:
+                    - heading "Projects reconciled from the quote" [level=3] [ref=f66e351]
+                    - paragraph [ref=f66e352]: Older projects have their costing sheet rebuilt from the quote the first time the form is opened. This compares each one against the version saved just before that happened, and flags any line that was removed or whose amount moved.
+                  - paragraph [ref=f66e544]: No project has been updated to match its quote. Nothing to review.
+                - separator [ref=f66e357]
+                - generic [ref=f66e358]:
+                  - generic [ref=f66e359]:
+                    - heading "Projects with no quote" [level=3] [ref=f66e360]
+                    - paragraph [ref=f66e361]: A project whose quote has gone was left behind by a delete that stopped part-way. It can't be opened, so it has to be removed from here.
+                  - paragraph [ref=f66e545]: Every project has a quote. Nothing was left half-deleted.
+            - generic [ref=f66e365]:
+              - generic [ref=f66e366]:
+                - generic [ref=f66e367]: Demo data
+                - generic [ref=f66e372]: Fills this workspace with a worked example of an estimating business, so every part of the app has something real to show. Pick which pieces you want — and take them all back out again whenever you like.
+              - generic [ref=f66e373]:
+                - paragraph [ref=f66e378]:
+                  - text: The demo projects are ordinary projects — no “DEMO” on the reference codes, because that prints at the top of the customer's quote. A demo company's details and rates can be seeded too, but
+                  - strong [ref=f66e379]: no logo
+                  - text: ": upload one in Company Identity above if you want it on the quotes."
+                - paragraph [ref=f66e384]:
+                  - text: Every customer, contact, site and estimator in the demo is invented, and every demo email address and phone number is a reserved one that cannot reach anybody — so sending a demo quote is safe. Seeded
+                  - strong [ref=f66e385]: before
+                  - text: "this change? The old names are already in this workspace's data:"
+                  - strong [ref=f66e386]: Remove demo data
+                  - text: and seed again to replace them.
+                - separator [ref=f66e387]
+                - generic [ref=f66e389]:
+                  - text: This workspace holds
+                  - strong [ref=f66e390]: "10"
+                  - text: projects and
+                  - strong [ref=f66e391]: "0"
+                  - text: drafts.
+                - button "Seed demo data" [ref=f66e546]
+            - generic [ref=f66e393]:
+              - generic [ref=f66e394]:
+                - generic [ref=f66e395]: Pricing & Markups
+                - generic [ref=f66e396]: These values drive all quote calculations. Changes apply to new quotes; existing quotes use their saved numbers.
+              - generic [ref=f66e397]:
+                - generic [ref=f66e398]:
+                  - generic [ref=f66e399]: Labor rates
+                  - separator [ref=f66e400]
+                - generic [ref=f66e401]:
+                  - generic [ref=f66e402]:
+                    - generic [ref=f66e403]: Install labor billed rate
+                    - generic [ref=f66e404]:
+                      - generic [ref=f66e405]: $
+                      - spinbutton "Install labor billed rate" [ref=f66e406]: "92.00"
+                      - generic [ref=f66e407]: /hr
+                    - paragraph [ref=f66e412]: The rate charged to the customer per hour of install labor.
+                  - generic [ref=f66e413]:
+                    - generic [ref=f66e414]: Install labor loaded cost
+                    - generic [ref=f66e415]:
+                      - generic [ref=f66e416]: $
+                      - spinbutton "Install labor loaded cost" [ref=f66e417]: "38.00"
+                      - generic [ref=f66e418]: /hr
+                    - paragraph [ref=f66e423]: Your actual fully-loaded cost per hour (wages + burden).
+                  - generic [ref=f66e424]:
+                    - generic [ref=f66e425]: Default minutes per fixture
+                    - generic [ref=f66e426]:
+                      - spinbutton "Default minutes per fixture" [ref=f66e427]: "25"
+                      - generic [ref=f66e428]: min
+                    - paragraph [ref=f66e433]: Average install time per fixture used when auto-pricing new quotes.
+                  - generic [ref=f66e434]:
+                    - generic [ref=f66e435]: Crew productivity
+                    - generic [ref=f66e436]:
+                      - spinbutton "Crew productivity" [ref=f66e437]: "19"
+                      - generic [ref=f66e438]: fixtures/day
+                    - paragraph [ref=f66e443]: How many fixtures a crew can install per day (for scheduling estimates).
+                - generic [ref=f66e444]:
+                  - generic [ref=f66e445]: Materials
+                  - separator [ref=f66e446]
+                - generic [ref=f66e447]:
+                  - generic [ref=f66e448]:
+                    - generic [ref=f66e449]: Material markup
+                    - generic [ref=f66e450]:
+                      - spinbutton "Material markup" [ref=f66e451]: "15"
+                      - generic [ref=f66e452]: "%"
+                    - paragraph [ref=f66e457]: Percentage added above wholesale cost when billing materials to the customer.
+                  - generic [ref=f66e458]:
+                    - generic [ref=f66e459]: Deposit
+                    - generic [ref=f66e460]:
+                      - spinbutton "Deposit" [ref=f66e461]: "30"
+                      - generic [ref=f66e462]: "%"
+                    - paragraph [ref=f66e467]: Percentage of net investment collected as a deposit upon contract signing.
+                - generic [ref=f66e468]:
+                  - generic [ref=f66e469]: ComEd incentives — projects can override
+                  - separator [ref=f66e470]
+                - generic [ref=f66e471]:
+                  - generic [ref=f66e472]:
+                    - generic [ref=f66e473]: Default ComEd incentive
+                    - generic [ref=f66e474]:
+                      - generic [ref=f66e475]: $
+                      - spinbutton "Default ComEd incentive" [ref=f66e476]: "0.8000"
+                      - generic [ref=f66e477]: /W reduced
+                    - paragraph [ref=f66e482]: $/watt reduced paid by ComEd under the Energy Efficiency Program (turnkey only). This is the DEFAULT — a project whose utility pays a different rate can override it on its own form, and only projects with no rate of their own use this one.
+                  - generic [ref=f66e483]:
+                    - generic [ref=f66e484]: Made-in-Illinois bonus
+                    - generic [ref=f66e485]:
+                      - spinbutton "Made-in-Illinois bonus" [ref=f66e486]: "10"
+                      - generic [ref=f66e487]: "%"
+                    - paragraph [ref=f66e492]: Additional incentive percentage for qualifying IL-manufactured fixtures.
+                - generic [ref=f66e493]:
+                  - generic [ref=f66e494]: Energy savings defaults — projects can override
+                  - separator [ref=f66e495]
+                - generic [ref=f66e496]:
+                  - generic [ref=f66e497]:
+                    - generic [ref=f66e498]: Default energy rate
+                    - generic [ref=f66e499]:
+                      - generic [ref=f66e500]: $
+                      - spinbutton "Default energy rate" [ref=f66e501]: "0.12300"
+                      - generic [ref=f66e502]: /kWh
+                    - paragraph [ref=f66e507]: Average blended electricity cost used for savings calculations. This is the DEFAULT — projects can override it, since a tariff belongs to the site rather than to the company.
+                  - generic [ref=f66e508]:
+                    - generic [ref=f66e509]: Default annual operating hours
+                    - generic [ref=f66e510]:
+                      - spinbutton "Default annual operating hours" [ref=f66e511]: "4160"
+                      - generic [ref=f66e512]: hrs/yr
+                    - paragraph [ref=f66e517]: How many hours per year the lights are on (used for kWh/yr and payback). This is the DEFAULT — a two-shift warehouse can override it on its own form.
+              - generic [ref=f66e518]:
+                - paragraph [ref=f66e519]: All changes saved.
+                - button "Save all settings" [disabled]
+            - generic [ref=f66e520]:
+              - generic [ref=f66e521]:
+                - generic [ref=f66e522]: Company estimating defaults
+                - generic [ref=f66e523]: Starting values a project can adopt on its estimating settings — only the fields an estimator selects are applied, and only to the draft estimate. Wage and bond always require project confirmation. “App value” is what the app's built-in preset / rule default uses today.
+              - generic [ref=f66e524]:
+                - paragraph [ref=f66e547]: Version 1 · Initial company defaults imported from the historical Lumen defaults file. · automatic import · 12/18/2026, 1:50:09 PM
+                - generic [ref=f66e548]:
+                  - heading "Pricing policy" [level=4] [ref=f66e549]
+                  - table [ref=f66e551]:
+                    - rowgroup [ref=f66e552]:
+                      - row [ref=f66e553]:
+                        - columnheader "Setting" [ref=f66e554]
+                        - columnheader "Company value" [ref=f66e555]
+                        - columnheader "App value" [ref=f66e556]
+                    - rowgroup [ref=f66e557]:
+                      - row [ref=f66e558]:
+                        - cell "Labor rate (prevailing wage) requires project confirmation" [ref=f66e559]:
+                          - text: Labor rate (prevailing wage)
+                          - generic [ref=f66e560]: requires project confirmation
+                        - cell [ref=f66e561]:
+                          - textbox [ref=f66e563]: "111.63"
+                        - cell "$111.63" [ref=f66e564]
+                      - row [ref=f66e565]:
+                        - cell "Overhead (% of labor)" [ref=f66e566]
+                        - cell "28.48 %" [ref=f66e567]:
+                          - generic [ref=f66e568]:
+                            - textbox [ref=f66e569]: "28.48"
+                            - generic [ref=f66e570]: "%"
+                        - cell "28.48%" [ref=f66e571]
+                      - row [ref=f66e572]:
+                        - cell "GL & WC (% of labor)" [ref=f66e573]
+                        - cell "0 %" [ref=f66e574]:
+                          - generic [ref=f66e575]:
+                            - textbox [ref=f66e576]: "0"
+                            - generic [ref=f66e577]: "%"
+                        - cell "0%" [ref=f66e578]
+                      - row [ref=f66e579]:
+                        - cell "Profit (% of labor + material)" [ref=f66e580]
+                        - cell "20 %" [ref=f66e581]:
+                          - generic [ref=f66e582]:
+                            - textbox [ref=f66e583]: "20"
+                            - generic [ref=f66e584]: "%"
+                        - cell "20%" [ref=f66e585]
+                      - row [ref=f66e586]:
+                        - cell "PM fee" [ref=f66e587]
+                        - cell "10 %" [ref=f66e588]:
+                          - generic [ref=f66e589]:
+                            - textbox [ref=f66e590]: "10"
+                            - generic [ref=f66e591]: "%"
+                        - cell "10%" [ref=f66e592]
+                      - row [ref=f66e593]:
+                        - cell "PM fee basis" [ref=f66e594]
+                        - cell [ref=f66e595]:
+                          - combobox [ref=f66e597]:
+                            - option "labor only" [selected]
+                            - option "whole job"
+                        - cell "labor only" [ref=f66e598]
+                      - row [ref=f66e599]:
+                        - cell "Bond (when the bid requires one) requires project confirmation" [ref=f66e600]:
+                          - text: Bond (when the bid requires one)
+                          - generic [ref=f66e601]: requires project confirmation
+                        - cell "3.65 %" [ref=f66e602]:
+                          - generic [ref=f66e603]:
+                            - textbox [ref=f66e604]: "3.65"
+                            - generic [ref=f66e605]: "%"
+                        - cell "3.65%" [ref=f66e606]
+                - generic [ref=f66e607]:
+                  - heading "Review rules & adjustments" [level=4] [ref=f66e608]
+                  - table [ref=f66e610]:
+                    - rowgroup [ref=f66e611]:
+                      - row [ref=f66e612]:
+                        - columnheader "Setting" [ref=f66e613]
+                        - columnheader "Company value" [ref=f66e614]
+                        - columnheader "App value" [ref=f66e615]
+                    - rowgroup [ref=f66e616]:
+                      - row [ref=f66e617]:
+                        - cell "Renovation productivity" [ref=f66e618]
+                        - cell "10 %" [ref=f66e619]:
+                          - generic [ref=f66e620]:
+                            - textbox [ref=f66e621]: "10"
+                            - generic [ref=f66e622]: "%"
+                        - cell "10%" [ref=f66e623]
+                      - row [ref=f66e624]:
+                        - cell "Renovation factor applied automatically reference" [ref=f66e625]:
+                          - text: Renovation factor applied automatically
+                          - generic [ref=f66e626]: reference
+                        - cell [ref=f66e627]:
+                          - combobox [ref=f66e629]:
+                            - option "yes" [selected]
+                            - option "no"
+                        - cell "no" [ref=f66e630]
+                      - row [ref=f66e631]:
+                        - cell "Small tools / consumables (% of labor)" [ref=f66e632]
+                        - cell "3 %" [ref=f66e633]:
+                          - generic [ref=f66e634]:
+                            - textbox [ref=f66e635]: "3"
+                            - generic [ref=f66e636]: "%"
+                        - cell "3%" [ref=f66e637]
+                      - row [ref=f66e638]:
+                        - cell "Material waste" [ref=f66e639]
+                        - cell "5 %" [ref=f66e640]:
+                          - generic [ref=f66e641]:
+                            - textbox [ref=f66e642]: "5"
+                            - generic [ref=f66e643]: "%"
+                        - cell "5%" [ref=f66e644]
+                      - row [ref=f66e645]:
+                        - cell "Contingency" [ref=f66e646]
+                        - cell "5 %" [ref=f66e647]:
+                          - generic [ref=f66e648]:
+                            - textbox [ref=f66e649]: "5"
+                            - generic [ref=f66e650]: "%"
+                        - cell "5%" [ref=f66e651]
+                      - row [ref=f66e652]:
+                        - cell "Material escalation" [ref=f66e653]
+                        - cell "0 %" [ref=f66e654]:
+                          - generic [ref=f66e655]:
+                            - textbox [ref=f66e656]: "0"
+                            - generic [ref=f66e657]: "%"
+                        - cell "0%" [ref=f66e658]
+                      - row [ref=f66e659]:
+                        - cell "Lift rental months" [ref=f66e660]
+                        - cell [ref=f66e661]:
+                          - textbox [ref=f66e663]: "0"
+                        - cell "0" [ref=f66e664]
+                      - row [ref=f66e665]:
+                        - cell "Lift rental per month" [ref=f66e666]
+                        - cell [ref=f66e667]:
+                          - textbox [ref=f66e669]: "3200"
+                        - cell "$3,200/month" [ref=f66e670]
+                      - row [ref=f66e671]:
+                        - cell "Nonworking supervision (% of hours)" [ref=f66e672]
+                        - cell "0 %" [ref=f66e673]:
+                          - generic [ref=f66e674]:
+                            - textbox [ref=f66e675]: "0"
+                            - generic [ref=f66e676]: "%"
+                        - cell "0%" [ref=f66e677]
+                      - row [ref=f66e678]:
+                        - cell "Small quantity minimum hours per item" [ref=f66e679]
+                        - cell [ref=f66e680]:
+                          - textbox [ref=f66e682]: "1"
+                        - cell "1 h" [ref=f66e683]
+                      - row [ref=f66e684]:
+                        - 'cell "Small quantity: max qty" [ref=f66e685]'
+                        - cell [ref=f66e686]:
+                          - textbox [ref=f66e688]: "2"
+                        - cell "2" [ref=f66e689]
+                      - row [ref=f66e690]:
+                        - cell "Temporary power (% of hours)" [ref=f66e691]
+                        - cell "3 %" [ref=f66e692]:
+                          - generic [ref=f66e693]:
+                            - textbox [ref=f66e694]: "3"
+                            - generic [ref=f66e695]: "%"
+                        - cell "3%" [ref=f66e696]
+                      - row [ref=f66e697]:
+                        - cell "Temporary power minimum hours" [ref=f66e698]
+                        - cell [ref=f66e699]:
+                          - textbox [ref=f66e701]: "35"
+                        - cell "35 h" [ref=f66e702]
+                      - row [ref=f66e703]:
+                        - 'cell "Small fire alarm: max devices priced in-house reference" [ref=f66e704]':
+                          - text: "Small fire alarm: max devices priced in-house"
+                          - generic [ref=f66e705]: reference
+                        - cell [ref=f66e706]:
+                          - textbox [ref=f66e708]: "3"
+                        - cell "3" [ref=f66e709]
+                - generic [ref=f66e710]:
+                  - heading "Wiring allowances (reference)" [level=4] [ref=f66e711]
+                  - table [ref=f66e713]:
+                    - rowgroup [ref=f66e714]:
+                      - row [ref=f66e715]:
+                        - columnheader "Setting" [ref=f66e716]
+                        - columnheader "Company value" [ref=f66e717]
+                        - columnheader "App value" [ref=f66e718]
+                    - rowgroup [ref=f66e719]:
+                      - row [ref=f66e720]:
+                        - cell "Lighting LF per point reference" [ref=f66e721]:
+                          - text: Lighting LF per point
+                          - generic [ref=f66e722]: reference
+                        - cell [ref=f66e723]:
+                          - textbox [ref=f66e725]: "20"
+                        - cell "20 FT" [ref=f66e726]
+                      - row [ref=f66e727]:
+                        - cell "Lighting wires reference" [ref=f66e728]:
+                          - text: Lighting wires
+                          - generic [ref=f66e729]: reference
+                        - cell [ref=f66e730]:
+                          - textbox [ref=f66e732]: "3"
+                        - cell "3" [ref=f66e733]
+                      - row [ref=f66e734]:
+                        - cell "Device LF per point reference" [ref=f66e735]:
+                          - text: Device LF per point
+                          - generic [ref=f66e736]: reference
+                        - cell [ref=f66e737]:
+                          - textbox [ref=f66e739]: "30"
+                        - cell "30 FT" [ref=f66e740]
+                      - row [ref=f66e741]:
+                        - cell "Device wires reference" [ref=f66e742]:
+                          - text: Device wires
+                          - generic [ref=f66e743]: reference
+                        - cell [ref=f66e744]:
+                          - textbox [ref=f66e746]: "3"
+                        - cell "3" [ref=f66e747]
+                      - row [ref=f66e748]:
+                        - cell "Equipment LF per connection reference" [ref=f66e749]:
+                          - text: Equipment LF per connection
+                          - generic [ref=f66e750]: reference
+                        - cell [ref=f66e751]:
+                          - textbox [ref=f66e753]: "50"
+                        - cell "50 FT" [ref=f66e754]
+                      - row [ref=f66e755]:
+                        - cell "Equipment wires reference" [ref=f66e756]:
+                          - text: Equipment wires
+                          - generic [ref=f66e757]: reference
+                        - cell [ref=f66e758]:
+                          - textbox [ref=f66e760]: "3"
+                        - cell "3" [ref=f66e761]
+                      - row [ref=f66e762]:
+                        - cell "Fire alarm LF per device reference" [ref=f66e763]:
+                          - text: Fire alarm LF per device
+                          - generic [ref=f66e764]: reference
+                        - cell [ref=f66e765]:
+                          - textbox [ref=f66e767]: "40"
+                        - cell "40 FT" [ref=f66e768]
+                      - row [ref=f66e769]:
+                        - cell "Data cables per outlet reference" [ref=f66e770]:
+                          - text: Data cables per outlet
+                          - generic [ref=f66e771]: reference
+                        - cell [ref=f66e772]:
+                          - textbox [ref=f66e774]: "2"
+                        - cell "2" [ref=f66e775]
+                      - row [ref=f66e776]:
+                        - cell "Data LF per cable reference" [ref=f66e777]:
+                          - text: Data LF per cable
+                          - generic [ref=f66e778]: reference
+                        - cell [ref=f66e779]:
+                          - textbox [ref=f66e781]: "120"
+                        - cell "120 FT" [ref=f66e782]
+                      - row [ref=f66e783]:
+                        - cell "Security LF per device reference" [ref=f66e784]:
+                          - text: Security LF per device
+                          - generic [ref=f66e785]: reference
+                        - cell [ref=f66e786]:
+                          - textbox [ref=f66e788]: "150"
+                        - cell "150 FT" [ref=f66e789]
+                      - row [ref=f66e790]:
+                        - cell "AV LF per device reference" [ref=f66e791]:
+                          - text: AV LF per device
+                          - generic [ref=f66e792]: reference
+                        - cell [ref=f66e793]:
+                          - textbox [ref=f66e795]: "60"
+                        - cell "60 FT" [ref=f66e796]
+                      - row [ref=f66e797]:
+                        - cell "Theatrical LF per device reference" [ref=f66e798]:
+                          - text: Theatrical LF per device
+                          - generic [ref=f66e799]: reference
+                        - cell [ref=f66e800]:
+                          - textbox [ref=f66e802]: "60"
+                        - cell "60 FT" [ref=f66e803]
+                      - row [ref=f66e804]:
+                        - cell "Feeder placeholder length reference" [ref=f66e805]:
+                          - text: Feeder placeholder length
+                          - generic [ref=f66e806]: reference
+                        - cell [ref=f66e807]:
+                          - textbox [ref=f66e809]: "75"
+                        - cell "75 FT" [ref=f66e810]
+                - generic [ref=f66e811]:
+                  - heading "Lighting budgets per fixture (reference)" [level=4] [ref=f66e812]
+                  - table [ref=f66e814]:
+                    - rowgroup [ref=f66e815]:
+                      - row [ref=f66e816]:
+                        - columnheader "Setting" [ref=f66e817]
+                        - columnheader "Company value" [ref=f66e818]
+                        - columnheader "App value" [ref=f66e819]
+                    - rowgroup [ref=f66e820]:
+                      - row [ref=f66e821]:
+                        - cell "Lighting budget — Downlight reference" [ref=f66e822]:
+                          - text: Lighting budget — Downlight
+                          - generic [ref=f66e823]: reference
+                        - cell [ref=f66e824]:
+                          - textbox [ref=f66e826]: "380"
+                        - cell "$380" [ref=f66e827]
+                      - row [ref=f66e828]:
+                        - cell "Lighting budget — Troffer / flat panel reference" [ref=f66e829]:
+                          - text: Lighting budget — Troffer / flat panel
+                          - generic [ref=f66e830]: reference
+                        - cell [ref=f66e831]:
+                          - textbox [ref=f66e833]: "320"
+                        - cell "$320" [ref=f66e834]
+                      - row [ref=f66e835]:
+                        - cell "Lighting budget — Suspended linear reference" [ref=f66e836]:
+                          - text: Lighting budget — Suspended linear
+                          - generic [ref=f66e837]: reference
+                        - cell [ref=f66e838]:
+                          - textbox [ref=f66e840]: "650"
+                        - cell "$650" [ref=f66e841]
+                      - row [ref=f66e842]:
+                        - cell "Lighting budget — Recessed linear reference" [ref=f66e843]:
+                          - text: Lighting budget — Recessed linear
+                          - generic [ref=f66e844]: reference
+                        - cell [ref=f66e845]:
+                          - textbox [ref=f66e847]: "420"
+                        - cell "$420" [ref=f66e848]
+                      - row [ref=f66e849]:
+                        - cell "Lighting budget — Surface strip reference" [ref=f66e850]:
+                          - text: Lighting budget — Surface strip
+                          - generic [ref=f66e851]: reference
+                        - cell [ref=f66e852]:
+                          - textbox [ref=f66e854]: "220"
+                        - cell "$220" [ref=f66e855]
+                      - row [ref=f66e856]:
+                        - cell "Lighting budget — Wall sconce reference" [ref=f66e857]:
+                          - text: Lighting budget — Wall sconce
+                          - generic [ref=f66e858]: reference
+                        - cell [ref=f66e859]:
+                          - textbox [ref=f66e861]: "450"
+                        - cell "$450" [ref=f66e862]
+                      - row [ref=f66e863]:
+                        - cell "Lighting budget — High bay reference" [ref=f66e864]:
+                          - text: Lighting budget — High bay
+                          - generic [ref=f66e865]: reference
+                        - cell [ref=f66e866]:
+                          - textbox [ref=f66e868]: "650"
+                        - cell "$650" [ref=f66e869]
+                      - row [ref=f66e870]:
+                        - cell "Lighting budget — Exit sign reference" [ref=f66e871]:
+                          - text: Lighting budget — Exit sign
+                          - generic [ref=f66e872]: reference
+                        - cell [ref=f66e873]:
+                          - textbox [ref=f66e875]: "220"
+                        - cell "$220" [ref=f66e876]
+                      - row [ref=f66e877]:
+                        - cell "Lighting budget — Emergency unit reference" [ref=f66e878]:
+                          - text: Lighting budget — Emergency unit
+                          - generic [ref=f66e879]: reference
+                        - cell [ref=f66e880]:
+                          - textbox [ref=f66e882]: "300"
+                        - cell "$300" [ref=f66e883]
+                      - row [ref=f66e884]:
+                        - cell "Lighting budget — Exterior wall reference" [ref=f66e885]:
+                          - text: Lighting budget — Exterior wall
+                          - generic [ref=f66e886]: reference
+                        - cell [ref=f66e887]:
+                          - textbox [ref=f66e889]: "600"
+                        - cell "$600" [ref=f66e890]
+                      - row [ref=f66e891]:
+                        - cell "Lighting budget — Site pole reference" [ref=f66e892]:
+                          - text: Lighting budget — Site pole
+                          - generic [ref=f66e893]: reference
+                        - cell [ref=f66e894]:
+                          - textbox [ref=f66e896]: "4500"
+                        - cell "$4,500" [ref=f66e897]
+                      - row [ref=f66e898]:
+                        - cell "Lighting budget — Track reference" [ref=f66e899]:
+                          - text: Lighting budget — Track
+                          - generic [ref=f66e900]: reference
+                        - cell [ref=f66e901]:
+                          - textbox [ref=f66e903]: "180"
+                        - cell "$180" [ref=f66e904]
+                      - row [ref=f66e905]:
+                        - cell "Lighting budget — Continuous linear (per FT) reference" [ref=f66e906]:
+                          - text: Lighting budget — Continuous linear (per FT)
+                          - generic [ref=f66e907]: reference
+                        - cell [ref=f66e908]:
+                          - textbox [ref=f66e910]: "90"
+                        - cell "$90" [ref=f66e911]
+                      - row [ref=f66e912]:
+                        - cell "Lighting budget — Step / aisle (per FT) reference" [ref=f66e913]:
+                          - text: Lighting budget — Step / aisle (per FT)
+                          - generic [ref=f66e914]: reference
+                        - cell [ref=f66e915]:
+                          - textbox [ref=f66e917]: "90"
+                        - cell "$90" [ref=f66e918]
+                      - row [ref=f66e919]:
+                        - cell "Lighting budget — Vaportight reference" [ref=f66e920]:
+                          - text: Lighting budget — Vaportight
+                          - generic [ref=f66e921]: reference
+                        - cell [ref=f66e922]:
+                          - textbox [ref=f66e924]: "320"
+                        - cell "$320" [ref=f66e925]
+                      - row [ref=f66e926]:
+                        - cell "Lighting budget — Decorative reference" [ref=f66e927]:
+                          - text: Lighting budget — Decorative
+                          - generic [ref=f66e928]: reference
+                        - cell [ref=f66e929]:
+                          - textbox [ref=f66e931]: "1200"
+                        - cell "$1,200" [ref=f66e932]
+                      - row [ref=f66e933]:
+                        - cell "Lighting budget — Theatrical reference" [ref=f66e934]:
+                          - text: Lighting budget — Theatrical
+                          - generic [ref=f66e935]: reference
+                        - cell [ref=f66e936]:
+                          - textbox [ref=f66e938]: "3500"
+                        - cell "$3,500" [ref=f66e939]
+                      - row [ref=f66e940]:
+                        - cell "Lighting budget — Other reference" [ref=f66e941]:
+                          - text: Lighting budget — Other
+                          - generic [ref=f66e942]: reference
+                        - cell [ref=f66e943]:
+                          - textbox [ref=f66e945]: "450"
+                        - cell "$450" [ref=f66e946]
+                      - row [ref=f66e947]:
+                        - cell "Lighting budget — Emergency battery adder reference" [ref=f66e948]:
+                          - text: Lighting budget — Emergency battery adder
+                          - generic [ref=f66e949]: reference
+                        - cell [ref=f66e950]:
+                          - textbox [ref=f66e952]: "180"
+                        - cell "$180" [ref=f66e953]
+                - generic [ref=f66e954]:
+                  - textbox "Reason for this change (required)" [ref=f66e955]
+                  - button "Save as version 2 (0 changes)" [disabled]
+                - generic [ref=f66e956]:
+                  - heading "Version history" [level=4] [ref=f66e957]
+                  - list [ref=f66e958]:
+                    - listitem [ref=f66e959]:
+                      - generic [ref=f66e960]: v1
+                      - text: · automatic import · 12/18/2026, 1:50:09 PM · Initial company defaults imported from the historical Lumen defaults file.
+                      - generic [ref=f66e961]: "Source: src/lib/company/data/defaults.json sha256:3af02a03961496e238de454b63d1abe428de8d46d02a8a87549462845c55cc00 (import #2, preset candela)"
+            - generic [ref=f66e526]:
+              - generic [ref=f66e527]:
+                - generic [ref=f66e528]: Company knowledge & estimating practices
+                - generic [ref=f66e529]: What Lumen learned from Candela's estimating calls (historical, quoted verbatim) and how the current app handles each point. Notes here never change a calculation; numbers come from the estimating settings.
+              - generic [ref=f66e530]:
+                - paragraph [ref=f66e962]:
+                  - text: Source src/lib/company/data/learnings.json · SHA-256
+                  - generic [ref=f66e963]: 7a6154bbda3b…
+                  - text: · calls Nov 24 2026, Dec 2 2026, Dec 8 2026 · imported 12/18/2026
+                - navigation "Knowledge sections" [ref=f66e964]:
+                  - button "All (25)" [ref=f66e965]
+                  - button "Candela's pricing policy (6)" [ref=f66e966]
+                  - button "Candela's review rules (6)" [ref=f66e967]
+                  - button "What has cost Candela money (5)" [ref=f66e968]
+                  - button "How bids go out (5)" [ref=f66e969]
+                  - button "What past jobs and bids tell us (3)" [ref=f66e970]
+                - textbox "Search lessons, quotes, practices…" [ref=f66e975]
+                - generic [ref=f66e976]:
+                  - generic [ref=f66e977]:
+                    - heading "Candela's pricing policy" [level=3] [ref=f66e978]
+                    - paragraph [ref=f66e979]: The markups Candela puts on every bid, as Candela set them out on Dec 8.
+                  - generic [ref=f66e980]:
+                    - generic [ref=f66e981]:
+                      - heading "Labor is the job's prevailing wage, to the penny" [level=4] [ref=f66e982]
+                      - generic [ref=f66e983]: "Current: Implemented"
+                    - generic [ref=f66e984]:
+                      - generic [ref=f66e985]:
+                        - paragraph [ref=f66e986]: Historical lesson
+                        - paragraph [ref=f66e987]: "Candela pays union prevailing wage, so the labor rate isn't a choice. It changes with the job's location: North Colonie used $111.63 an hour, and another job's base pay was $162 (about $240 with overhead and profit)."
+                        - blockquote [ref=f66e988]: “That is our labor rate, period. We have no choice in that prevailing wage. … So we have to use that to the penny.”
+                        - paragraph [ref=f66e989]: Candela, Dec 8 call, 45:06 · call Dec 8 2026 · at 45:06
+                        - generic [ref=f66e990]:
+                          - generic [ref=f66e991]: Built (historical Lumen label)
+                          - paragraph [ref=f66e992]: "Lumen used (historical): The Candela policy preset starts at $111.63 an hour. Every estimate carries a reminder to set this job's prevailing wage."
+                      - generic [ref=f66e993]:
+                        - paragraph [ref=f66e994]: Current Candela practice
+                        - paragraph [ref=f66e995]: The Candela preset carries the historical $111.63/h wage, but it is used only after the estimator confirms the wage for this job; an unconfirmed wage blocks the complete total. Company defaults keep the wage marked 'requires project confirmation'.
+                        - paragraph [ref=f66e996]: "Where: src/lib/estimating/policy.ts (PRESETS.candela wage, wage.confirmed); Takeoff → Estimating policy panel"
+                        - paragraph [ref=f66e997]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e998] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1003]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1004]:
+                          - paragraph [ref=f66e1005]: Effective values
+                          - paragraph [ref=f66e1006]:
+                            - text: "Labor rate (prevailing wage): $111.63 (company defaults v1; app preset/ rule default $111.63)"
+                            - generic [ref=f66e1007]: requires project confirmation
+                    - generic [ref=f66e1008]:
+                      - button "Show version history (1)" [ref=f66e1009]
+                      - button "Add practice version" [ref=f66e1010]
+                  - generic [ref=f66e1011]:
+                    - generic [ref=f66e1012]:
+                      - heading "Overhead is 28.48% of labor only" [level=4] [ref=f66e1013]
+                      - generic [ref=f66e1014]: "Current: Implemented"
+                    - generic [ref=f66e1015]:
+                      - generic [ref=f66e1016]:
+                        - paragraph [ref=f66e1017]: Historical lesson
+                        - paragraph [ref=f66e1018]: The figure comes from Candela's accountant, and Candela considers it a little low. It goes on labor only; some contractors put about 15% on labor and material instead.
+                        - blockquote [ref=f66e1019]: “We have done the calculation and 28.48% is our overhead. … that is 28% of labor only.”
+                        - paragraph [ref=f66e1020]: Candela, Dec 8 call, 45:06 · call Dec 8 2026 · at 45:06
+                        - generic [ref=f66e1021]:
+                          - generic [ref=f66e1022]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1023]: "Lumen used (historical): Overhead = labor dollars × 28.48%, on every tab."
+                      - generic [ref=f66e1024]:
+                        - paragraph [ref=f66e1025]: Current Candela practice
+                        - paragraph [ref=f66e1026]: Overhead is a rate on labor cost only (28.48% in the Candela preset), shown as its own step in the pricing trace.
+                        - paragraph [ref=f66e1027]: "Where: src/lib/estimating/policy.ts (overhead rate 0.2848, base labor)"
+                        - paragraph [ref=f66e1028]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1029] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1034]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1035]:
+                          - paragraph [ref=f66e1036]: Effective values
+                          - paragraph [ref=f66e1037]: "Overhead (% of labor): 28.48% (company defaults v1; app preset/ rule default 28.48%)"
+                    - generic [ref=f66e1038]:
+                      - button "Show version history (1)" [ref=f66e1039]
+                      - button "Add practice version" [ref=f66e1040]
+                  - generic [ref=f66e1041]:
+                    - generic [ref=f66e1042]:
+                      - heading "Profit starts at 20% of labor + material, and it's the only number to negotiate" [level=4] [ref=f66e1043]
+                      - generic [ref=f66e1044]: "Current: Implemented"
+                    - generic [ref=f66e1045]:
+                      - generic [ref=f66e1046]:
+                        - paragraph [ref=f66e1047]: Historical lesson
+                        - paragraph [ref=f66e1048]: When a customer asks for a lower price, the money comes out of profit; labor and overhead don't move. Savings from buying better or installing faster come back as profit.
+                        - blockquote [ref=f66e1049]: “That's on materials and labor. The only place we can change is right here.”
+                        - paragraph [ref=f66e1050]: Candela, Dec 8 call, 46:11 · call Dec 8 2026 · at 46:11
+                        - generic [ref=f66e1051]:
+                          - generic [ref=f66e1052]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1053]: "Lumen used (historical): Profit = (labor + material) × 20%. To lower a price, lower this number, so the estimate still shows what was given up."
+                      - generic [ref=f66e1054]:
+                        - paragraph [ref=f66e1055]: Current Candela practice
+                        - paragraph [ref=f66e1056]: Profit is 20% of direct cost (material + labor) in the Candela preset and is editable per project. The app does not enforce that profit is the only negotiable number.
+                        - paragraph [ref=f66e1057]: "Where: src/lib/estimating/policy.ts (profit rate 0.20, base direct)"
+                        - paragraph [ref=f66e1058]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1059] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1064]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1065]:
+                          - paragraph [ref=f66e1066]: Effective values
+                          - paragraph [ref=f66e1067]: "Profit (% of labor + material): 20% (company defaults v1; app preset/ rule default 20%)"
+                    - generic [ref=f66e1068]:
+                      - button "Show version history (1)" [ref=f66e1069]
+                      - button "Add practice version" [ref=f66e1070]
+                  - generic [ref=f66e1071]:
+                    - generic [ref=f66e1072]:
+                      - heading "PM fees go on labor only (new policy)" [level=4] [ref=f66e1073]
+                      - generic [ref=f66e1074]: "Current: Implemented"
+                    - generic [ref=f66e1075]:
+                      - generic [ref=f66e1076]:
+                        - paragraph [ref=f66e1077]: Historical lesson
+                        - paragraph [ref=f66e1078]: Project-management time follows the hours, not the material. Candela's management agreed to the change; North Colonie was still bid the old way. On the Mason job, PM on labor and material came to about $400,000 against about $120,000 on labor only.
+                        - blockquote [ref=f66e1079]: “PM fees now are only going on a percentage of labor, not a percentage of the whole job. And it saves us quite a bit of money”
+                        - paragraph [ref=f66e1080]: Candela, Dec 8 call, 46:11 · call Dec 8 2026 · at 46:11
+                        - generic [ref=f66e1081]:
+                          - generic [ref=f66e1082]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1083]: "Lumen used (historical): PM fees = labor × 10% in the Candela policy preset. The \"PM fees apply to\" setting switches a project back to labor + material, as the North Colonie and Newburgh presets do."
+                      - generic [ref=f66e1084]:
+                        - paragraph [ref=f66e1085]: Current Candela practice
+                        - paragraph [ref=f66e1086]: The Candela preset puts PM at 10% of labor only; the North Colonie/Shaker comparison preset keeps the older whole-job basis for comparison.
+                        - paragraph [ref=f66e1087]: "Where: src/lib/estimating/policy.ts (candela: pm base labor; shaker: pm base direct)"
+                        - paragraph [ref=f66e1088]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1089] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1094]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1095]:
+                          - paragraph [ref=f66e1096]: Effective values
+                          - paragraph [ref=f66e1097]: "PM fee: 10% (company defaults v1; app preset/ rule default 10%)"
+                          - paragraph [ref=f66e1098]: "PM fee basis: labor only (company defaults v1; app preset/ rule default labor only)"
+                    - generic [ref=f66e1099]:
+                      - button "Show version history (1)" [ref=f66e1100]
+                      - button "Add practice version" [ref=f66e1101]
+                  - generic [ref=f66e1102]:
+                    - generic [ref=f66e1103]:
+                      - heading "Bond only when the bid requires one" [level=4] [ref=f66e1104]
+                      - generic [ref=f66e1105]: "Current: Implemented"
+                    - generic [ref=f66e1106]:
+                      - generic [ref=f66e1107]:
+                        - paragraph [ref=f66e1108]: Historical lesson
+                        - paragraph [ref=f66e1109]: The bond rate is fixed at 3.65%, but most bids don't call for a bond.
+                        - blockquote [ref=f66e1110]: “the bond is what it is. Most of the time we take this out.”
+                        - paragraph [ref=f66e1111]: Candela, Dec 8 call, 46:11 · call Dec 8 2026 · at 46:11
+                        - generic [ref=f66e1112]:
+                          - generic [ref=f66e1113]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1114]: "Lumen used (historical): Bond = 3.65% of everything above it. Each estimate shows the bond amount with a reminder to set it to 0 when the bid doesn't require one."
+                      - generic [ref=f66e1115]:
+                        - paragraph [ref=f66e1116]: Current Candela practice
+                        - paragraph [ref=f66e1117]: Bond rate 3.65% applies only after the estimator records that the bid requires a bond; undecided blocks the complete total. Never auto-confirmed.
+                        - paragraph [ref=f66e1118]: "Where: src/lib/estimating/policy.ts (bond.rate 0.0365, bond.required)"
+                        - paragraph [ref=f66e1119]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1120] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1125]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1126]:
+                          - paragraph [ref=f66e1127]: Effective values
+                          - paragraph [ref=f66e1128]:
+                            - text: "Bond (when the bid requires one): 3.65% (company defaults v1; app preset/ rule default 3.65%)"
+                            - generic [ref=f66e1129]: requires project confirmation
+                    - generic [ref=f66e1130]:
+                      - button "Show version history (1)" [ref=f66e1131]
+                      - button "Add practice version" [ref=f66e1132]
+                  - generic [ref=f66e1133]:
+                    - generic [ref=f66e1134]:
+                      - heading "The outside estimators' rates are placeholders" [level=4] [ref=f66e1135]
+                      - generic [ref=f66e1136]: "Current: Implemented"
+                    - generic [ref=f66e1137]:
+                      - generic [ref=f66e1138]:
+                        - paragraph [ref=f66e1139]: Historical lesson
+                        - paragraph [ref=f66e1140]: The outside estimator's and Constructum's files come back with their own rates and markups (the Newburgh estimate used $200 an hour, 10% overhead, 5% GL & WC and 10% profit). Candela replaces them with its own numbers every time.
+                        - blockquote [ref=f66e1141]: “he fills these in, we edit them to what we need for the job, so all these calculations we'll redo based on that”
+                        - paragraph [ref=f66e1142]: Candela, Nov 24 call, 25:00 · call Nov 24 2026 · at 25:00
+                        - generic [ref=f66e1143]:
+                          - generic [ref=f66e1144]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1145]: "Lumen used (historical): Lumen prices with Candela's numbers from the start. The Newburgh preset keeps the outside estimator's numbers only so that file can be compared."
+                      - generic [ref=f66e1146]:
+                        - paragraph [ref=f66e1147]: Current Candela practice
+                        - paragraph [ref=f66e1148]: Outside estimators' configurations exist only as labelled historical comparison presets; their wages require confirmation like any preset.
+                        - paragraph [ref=f66e1149]: "Where: src/lib/estimating/policy.ts (newburgh/ardsley presets labelled historical comparison)"
+                        - paragraph [ref=f66e1150]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1151]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1152]:
+                      - button "Show version history (1)" [ref=f66e1153]
+                      - button "Add practice version" [ref=f66e1154]
+                - generic [ref=f66e1155]:
+                  - generic [ref=f66e1156]:
+                    - heading "Candela's review rules" [level=3] [ref=f66e1157]
+                    - paragraph [ref=f66e1158]: What Candela changes when an outside estimate comes back.
+                  - generic [ref=f66e1159]:
+                    - generic [ref=f66e1160]:
+                      - heading "One or two of an item get at least an hour each" [level=4] [ref=f66e1161]
+                      - generic [ref=f66e1162]: "Current: Implemented"
+                    - generic [ref=f66e1163]:
+                      - generic [ref=f66e1164]:
+                        - paragraph [ref=f66e1165]: Historical lesson
+                        - paragraph [ref=f66e1166]: A single four-way switch still means walking to the van, getting the ladder and going back for the part you didn't bring. Three or more keep the estimator's time.
+                        - blockquote [ref=f66e1167]: “he rounds, quantities of ones and twos up to an hour a lot of times”
+                        - paragraph [ref=f66e1168]: Candela, Dec 2 call, 10:55 · call Dec 2 2026 · at 10:55
+                        - generic [ref=f66e1169]:
+                          - generic [ref=f66e1170]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1171]: "Lumen used (historical): Item and fixture lines with 1 or 2 units are raised to 1 hour each and noted in the line's Calc column. The review list shows the hours added. Lines you edited by hand are left alone."
+                      - generic [ref=f66e1172]:
+                        - paragraph [ref=f66e1173]: Current Candela practice
+                        - paragraph [ref=f66e1174]: EA lines with quantity ≤ 2 get at least 1 hour per item when the rule is enabled for the project (rules start disabled).
+                        - paragraph [ref=f66e1175]: "Where: src/lib/estimating/adjustments.ts (rule small_qty_min: max qty 2, 1 h minimum)"
+                        - paragraph [ref=f66e1176]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1177] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1182]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1183]:
+                          - paragraph [ref=f66e1184]: Effective values
+                          - paragraph [ref=f66e1185]: "Small quantity minimum hours per item: 1 h (company defaults v1; app preset/ rule default 1 h)"
+                    - generic [ref=f66e1186]:
+                      - button "Show version history (1)" [ref=f66e1187]
+                      - button "Add practice version" [ref=f66e1188]
+                  - generic [ref=f66e1189]:
+                    - generic [ref=f66e1190]:
+                      - heading "Don't pad lines that have many units" [level=4] [ref=f66e1191]
+                      - generic [ref=f66e1192]: "Current: Implemented"
+                    - generic [ref=f66e1193]:
+                      - generic [ref=f66e1194]:
+                        - paragraph [ref=f66e1195]: Historical lesson
+                        - paragraph [ref=f66e1196]: On North Colonie, Candela's own review added 0.2 hours to each of 141 items, about 28 hours. Candela wondered whether added time like this helped them lose the bid.
+                        - blockquote [ref=f66e1197]: “Now here, 0.2 hours added, but there's 141 of them. … Maybe part of it's us by adding these”
+                        - paragraph [ref=f66e1198]: Candela, Dec 8 call, 36:54 · call Dec 8 2026 · at 36:54
+                        - generic [ref=f66e1199]:
+                          - generic [ref=f66e1200]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1201]: "Lumen used (historical): The minimum-hours rule stops at 2 units, so it never adds time to a line of 141. Every hour Lumen adds is listed in the review flags, so you can see what it costs."
+                      - generic [ref=f66e1202]:
+                        - paragraph [ref=f66e1203]: Current Candela practice
+                        - paragraph [ref=f66e1204]: The minimum-hour rule is limited to small quantities, so lines with many units are not padded.
+                        - paragraph [ref=f66e1205]: "Where: src/lib/estimating/adjustments.ts (small_qty_min applies only to qty ≤ max qty)"
+                        - paragraph [ref=f66e1206]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1207]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1208]:
+                      - button "Show version history (1)" [ref=f66e1209]
+                      - button "Add practice version" [ref=f66e1210]
+                  - generic [ref=f66e1211]:
+                    - generic [ref=f66e1212]:
+                      - heading "Temporary lighting has to come down too" [level=4] [ref=f66e1213]
+                      - generic [ref=f66e1214]: "Current: Implemented"
+                    - generic [ref=f66e1215]:
+                      - generic [ref=f66e1216]:
+                        - paragraph [ref=f66e1217]: Historical lesson
+                        - paragraph [ref=f66e1218]: "Estimators price putting temporary lighting up and forget taking it down. Candela's master electrician raises it by half (100 hours to 150) and never below a week: the outside estimator's 26 hours became one 35-hour week of seven-hour days."
+                        - blockquote [ref=f66e1219]: “Nobody ever remembers. We got to go back and take it all down too. So make that 150 hours instead of a hundred”
+                        - paragraph [ref=f66e1220]: Candela, Nov 24 call, 42:46 · call Nov 24 2026 · at 42:46
+                        - generic [ref=f66e1221]:
+                          - generic [ref=f66e1222]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1223]: "Lumen used (historical): Temporary power and lighting = 3% of field hours (was 2%, the same +50%), never less than 35 hours, marked \"includes taking it down\"."
+                      - generic [ref=f66e1224]:
+                        - paragraph [ref=f66e1225]: Current Candela practice
+                        - paragraph [ref=f66e1226]: Temporary power/lighting (install + removal) is max(3% of baseline field hours, 35 h) per building when enabled for the project.
+                        - paragraph [ref=f66e1227]: "Where: src/lib/estimating/adjustments.ts (rule temp_power: 3% of hours, 35 h minimum per building)"
+                        - paragraph [ref=f66e1228]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1229] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1234]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1235]:
+                          - paragraph [ref=f66e1236]: Effective values
+                          - paragraph [ref=f66e1237]: "Temporary power (% of hours): 3% (company defaults v1; app preset/ rule default 3%)"
+                          - paragraph [ref=f66e1238]: "Temporary power minimum hours: 35 h (company defaults v1; app preset/ rule default 35 h)"
+                    - generic [ref=f66e1239]:
+                      - button "Show version history (1)" [ref=f66e1240]
+                      - button "Add practice version" [ref=f66e1241]
+                  - generic [ref=f66e1242]:
+                    - generic [ref=f66e1243]:
+                      - heading "Small fire alarm scopes are priced in-house" [level=4] [ref=f66e1244]
+                      - generic [ref=f66e1245]: "Current: Implemented"
+                    - generic [ref=f66e1246]:
+                      - generic [ref=f66e1247]:
+                        - paragraph [ref=f66e1248]: Historical lesson
+                        - paragraph [ref=f66e1249]: When the fire alarm work is a couple of pull stations or a strobe, Candela's master electrician knows the price and they finish the bid without waiting for a vendor. Larger systems go out for a quote.
+                        - blockquote [ref=f66e1250]: “If it's small and it's only a couple pull stations or a strobe, he knows what those are, basically. So to finish the [bid], we'll put them in ourselves. If it's a large one, we'll send it off for quote.”
+                        - paragraph [ref=f66e1251]: Candela, Nov 24 call, 42:46 · call Nov 24 2026 · at 42:46
+                        - generic [ref=f66e1252]:
+                          - generic [ref=f66e1253]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1254]: "Lumen used (historical): Up to 3 devices with no panel, Lumen puts the device price on the lines and sends no RFQ. That price is a placeholder from a whole-building quote, so a flag asks for your own."
+                      - generic [ref=f66e1255]:
+                        - paragraph [ref=f66e1256]: Current Candela practice
+                        - paragraph [ref=f66e1257]: A fire alarm scope of up to 3 devices can be priced in-house in the vendor package panel, but only after new-panel, compatibility and programming questions are answered and a supply rate is reviewed.
+                        - paragraph [ref=f66e1258]: "Where: src/lib/vendor/budgets.ts (DEFAULT_SMALL_FA maxDevices 3; panel/compatibility/programming must be confirmed)"
+                        - paragraph [ref=f66e1259]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1260] [cursor=pointer]:
+                          - /url: /vendors
+                        - paragraph [ref=f66e1265]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1266]:
+                          - paragraph [ref=f66e1267]: Effective values
+                          - paragraph [ref=f66e1268]: "Small fire alarm: max devices priced in-house: 3 (company defaults v1; app preset/ rule default 3)"
+                    - generic [ref=f66e1269]:
+                      - button "Show version history (1)" [ref=f66e1270]
+                      - button "Add practice version" [ref=f66e1271]
+                  - generic [ref=f66e1272]:
+                    - generic [ref=f66e1273]:
+                      - heading "Price the big breakers too" [level=4] [ref=f66e1274]
+                      - generic [ref=f66e1275]: "Current: Partial"
+                    - generic [ref=f66e1276]:
+                      - generic [ref=f66e1277]:
+                        - paragraph [ref=f66e1278]: Historical lesson
+                        - paragraph [ref=f66e1279]: The outside estimator stops pricing breakers at around 100–200 A and marks them "labor only". Candela's master electrician fills in what he knows they cost.
+                        - blockquote [ref=f66e1280]: “For whatever reason, once he gets to 100 or 200 amp breakers, he quits pricing.”
+                        - paragraph [ref=f66e1281]: Candela, Nov 24 call, 42:46 · call Nov 24 2026 · at 42:46
+                        - generic [ref=f66e1282]:
+                          - generic [ref=f66e1283]: Partial (historical Lumen label)
+                          - paragraph [ref=f66e1284]: "Lumen used (historical): The cost book prices breakers up to 600 A. The material prices above 100 A aren't Candela's yet (one is an industry figure), so check them in the Cost book."
+                      - generic [ref=f66e1285]:
+                        - paragraph [ref=f66e1286]: Current Candela practice
+                        - paragraph [ref=f66e1287]: The estimate has a breakers section and breakers can be priced from the cost book; large breakers are not automatically detected or forced to a quote.
+                        - paragraph [ref=f66e1288]: "Where: src/lib/takeoff/est/workbook.ts (BREAKERS section); cost books"
+                        - paragraph [ref=f66e1289]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1290] [cursor=pointer]:
+                          - /url: /price-book
+                        - paragraph [ref=f66e1295]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1296]:
+                      - button "Show version history (1)" [ref=f66e1297]
+                      - button "Add practice version" [ref=f66e1298]
+                  - generic [ref=f66e1299]:
+                    - generic [ref=f66e1300]:
+                      - 'heading "A red \"quote\" line means: go get a quote" [level=4] [ref=f66e1301]'
+                      - generic [ref=f66e1302]: "Current: Implemented"
+                    - generic [ref=f66e1303]:
+                      - generic [ref=f66e1304]:
+                        - paragraph [ref=f66e1305]: Historical lesson
+                        - paragraph [ref=f66e1306]: The outside estimator leaves vendor items at $0 in red. That's the signal that Candela has to get the price from a vendor (lighting, gear, fire alarm), so the file isn't finished until those come back.
+                        - blockquote [ref=f66e1307]: “So anytime I see this red, usually besides something that says quote, he's telling me, I need to go out and get quotes for the lights.”
+                        - paragraph [ref=f66e1308]: Candela, Dec 2 call, 8:50 · call Dec 2 2026 · at 8:50
+                        - generic [ref=f66e1309]:
+                          - generic [ref=f66e1310]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1311]: "Lumen used (historical): Lumen never leaves a package at $0. Until you enter the vendor's quote it carries a budget allowance in yellow with a high-priority flag, and the RFQ names who to ask."
+                      - generic [ref=f66e1312]:
+                        - paragraph [ref=f66e1313]: Current Candela practice
+                        - paragraph [ref=f66e1314]: Lines that need a quote are listed as readiness blockers and the complete total is withheld until a quote is entered; RFQs are prepared per vendor package.
+                        - paragraph [ref=f66e1315]: "Where: src/lib/takeoff/est/readiness.ts (blocker kind 'quote'); vendor packages/RFQ"
+                        - paragraph [ref=f66e1316]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1317] [cursor=pointer]:
+                          - /url: /vendors
+                        - paragraph [ref=f66e1322]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1323]:
+                      - button "Show version history (1)" [ref=f66e1324]
+                      - button "Add practice version" [ref=f66e1325]
+                - generic [ref=f66e1326]:
+                  - generic [ref=f66e1327]:
+                    - heading "What has cost Candela money" [level=3] [ref=f66e1328]
+                    - paragraph [ref=f66e1329]: Mistakes that turned into losses, and what Lumen does to catch them.
+                  - generic [ref=f66e1330]:
+                    - generic [ref=f66e1331]:
+                      - heading "Custom fixtures cost many times a standard one" [level=4] [ref=f66e1332]
+                      - generic [ref=f66e1333]: "Current: Implemented"
+                    - generic [ref=f66e1334]:
+                      - generic [ref=f66e1335]:
+                        - paragraph [ref=f66e1336]: Historical lesson
+                        - paragraph [ref=f66e1337]: "An 8-ft diameter ring fixture was priced as an 8-ft straight fixture: $700 each instead of $14,000, and there were eight. Nobody caught it before the contract was signed. It cost over $100,000 on a job with about $300,000 of profit."
+                        - blockquote [ref=f66e1338]: “Eight-foot diameters were custom, and as opposed to the $700 a piece they put in, they were $14,000, and there was eight of them.”
+                        - paragraph [ref=f66e1339]: Candela, Nov 24 call, 38:31 · call Nov 24 2026 · at 38:31
+                        - generic [ref=f66e1340]:
+                          - generic [ref=f66e1341]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1342]: "Lumen used (historical): Fixtures described as custom or special-order, or as a ring or round fixture 3 ft or more across, get a high-priority flag: get a firm quote."
+                      - generic [ref=f66e1343]:
+                        - paragraph [ref=f66e1344]: Current Candela practice
+                        - paragraph [ref=f66e1345]: Custom/special-order fixtures and ring fixtures of 3 FT or more get no generic budget and are flagged for firm quote review.
+                        - paragraph [ref=f66e1346]: "Where: src/lib/vendor/budgets.ts (specialOrderReview: custom/special-order, ring ≥ 3 FT)"
+                        - paragraph [ref=f66e1347]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1348] [cursor=pointer]:
+                          - /url: /vendors
+                        - paragraph [ref=f66e1353]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1354]:
+                      - button "Show version history (1)" [ref=f66e1355]
+                      - button "Add practice version" [ref=f66e1356]
+                  - generic [ref=f66e1357]:
+                    - generic [ref=f66e1358]:
+                      - heading "Some fixture schedules don't name a product" [level=4] [ref=f66e1359]
+                      - generic [ref=f66e1360]: "Current: Implemented"
+                    - generic [ref=f66e1361]:
+                      - generic [ref=f66e1362]:
+                        - paragraph [ref=f66e1363]: Historical lesson
+                        - paragraph [ref=f66e1364]: The engineer's schedule sometimes gives an exact part number and sometimes only "a four-foot fixture, 3000 K". Then the vendor chooses the product, and the price depends on what they chose.
+                        - blockquote [ref=f66e1365]: “sometimes it gives you the exact part number, sometimes it just tells you it's a four-foot fixture with, you know, 3,000 Kelvin.”
+                        - paragraph [ref=f66e1366]: Candela, Dec 2 call, 3:26 · call Dec 2 2026 · at 3:26
+                        - generic [ref=f66e1367]:
+                          - generic [ref=f66e1368]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1369]: "Lumen used (historical): Fixture types with no manufacturer or catalog number are listed in one flag, so you can check the vendor's proposal against the specification."
+                      - generic [ref=f66e1370]:
+                        - paragraph [ref=f66e1371]: Current Candela practice
+                        - paragraph [ref=f66e1372]: Fixture lines without a manufacturer/model are flagged for specification review instead of silently using a budget.
+                        - paragraph [ref=f66e1373]: "Where: src/lib/vendor/budgets.ts (specialOrderReview kind missing_model)"
+                        - paragraph [ref=f66e1374]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1375] [cursor=pointer]:
+                          - /url: /vendors
+                        - paragraph [ref=f66e1380]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1381]:
+                      - button "Show version history (1)" [ref=f66e1382]
+                      - button "Add practice version" [ref=f66e1383]
+                  - generic [ref=f66e1384]:
+                    - generic [ref=f66e1385]:
+                      - heading "High ceilings take more hours" [level=4] [ref=f66e1386]
+                      - generic [ref=f66e1387]: "Current: Partial"
+                    - generic [ref=f66e1388]:
+                      - generic [ref=f66e1389]:
+                        - paragraph [ref=f66e1390]: Historical lesson
+                        - paragraph [ref=f66e1391]: On a job priced by Constructum, Candela is running 1,000–1,900 hours behind. Candela's best guess is that the estimate came straight off the drawings without seeing the site, for example work 20 ft up priced as if it were 10 ft.
+                        - blockquote [ref=f66e1392]: “Are they seeing that it was 20-foot high instead of 10-foot high? I don't know if they see those things necessarily on the drawing.”
+                        - paragraph [ref=f66e1393]: Candela, Nov 24 call, 1:18:42 · call Nov 24 2026 · at 1:18:42
+                        - generic [ref=f66e1394]:
+                          - generic [ref=f66e1395]: Partial (historical Lumen label)
+                          - paragraph [ref=f66e1396]: "Lumen used (historical): Lumen reads ceiling heights on the sheets and flags work above 14 ft so a lift rental gets priced. It doesn't yet add labor hours for working at height."
+                      - generic [ref=f66e1397]:
+                        - paragraph [ref=f66e1398]: Current Candela practice
+                        - paragraph [ref=f66e1399]: Lift rental can be added as its own line (default $3,200/month, 0 months). There is no universal ceiling-height labor multiplier; extra hours for high ceilings are not applied automatically.
+                        - paragraph [ref=f66e1400]: "Where: src/lib/estimating/adjustments.ts (rule lift: months × $/month)"
+                        - paragraph [ref=f66e1401]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1402] [cursor=pointer]:
+                          - /url: /settings#company-defaults
+                        - paragraph [ref=f66e1407]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                        - generic [ref=f66e1408]:
+                          - paragraph [ref=f66e1409]: Effective values
+                          - paragraph [ref=f66e1410]: "Lift rental months: 0 months (company defaults v1; app preset/ rule default 0 months)"
+                          - paragraph [ref=f66e1411]: "Lift rental per month: $3,200/month (company defaults v1; app preset/ rule default $3,200/month)"
+                    - generic [ref=f66e1412]:
+                      - button "Show version history (1)" [ref=f66e1413]
+                      - button "Add practice version" [ref=f66e1414]
+                  - generic [ref=f66e1415]:
+                    - generic [ref=f66e1416]:
+                      - heading "Every bid comes with addenda" [level=4] [ref=f66e1417]
+                      - generic [ref=f66e1418]: "Current: Partial"
+                    - generic [ref=f66e1419]:
+                      - generic [ref=f66e1420]:
+                        - paragraph [ref=f66e1421]: Historical lesson
+                        - paragraph [ref=f66e1422]: Customers keep sending addenda as questions come in. The estimator needs the complete drawing set plus every addendum, and an addendum often reissues sheets already in the set.
+                        - blockquote [ref=f66e1423]: “So normally, he wants a complete drawing set and all addendums as they come in.”
+                        - paragraph [ref=f66e1424]: Candela, Dec 8 call, 27:50 · call Dec 8 2026 · at 27:50
+                        - generic [ref=f66e1425]:
+                          - generic [ref=f66e1426]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1427]: "Lumen used (historical): Upload the set and the addenda together (several PDFs at once). When a sheet number comes back with the same title, only the newest copy is selected, so nothing is counted twice; older copies are marked."
+                      - generic [ref=f66e1428]:
+                        - paragraph [ref=f66e1429]: Current Candela practice
+                        - paragraph [ref=f66e1430]: The historical record says the newest sheet title selects the current sheet — the app does NOT do that, and a title alone is unsafe. A sheet supersedes another only when a valid issue/revision-block date with an issue label (and consistent REV/ADDENDUM numbers) proves it; file order, upload order, filenames and title order are never evidence. Addenda files are classified on intake. Unresolved evidence is left for the estimator.
+                        - paragraph [ref=f66e1431]: "Where: src/lib/takeoff/issueEvidence.ts; src/lib/takeoff/lighting/intake.ts (addendum classification); src/lib/takeoff/bid/build.ts (supersededBy)"
+                        - paragraph [ref=f66e1432]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1433]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1434]:
+                      - button "Show version history (1)" [ref=f66e1435]
+                      - button "Add practice version" [ref=f66e1436]
+                  - generic [ref=f66e1437]:
+                    - generic [ref=f66e1438]:
+                      - heading "Scope hides in the project manual" [level=4] [ref=f66e1439]
+                      - generic [ref=f66e1440]: "Current: Partial"
+                    - generic [ref=f66e1441]:
+                      - generic [ref=f66e1442]:
+                        - paragraph [ref=f66e1443]: Historical lesson
+                        - paragraph [ref=f66e1444]: Who furnishes what is often written in the project manual or responsibility matrix, not on the drawings. On Newburgh the GC was responsible for the rigging, a first in 43 jobs; another bid made Candela responsible for a generator's concrete pad.
+                        - blockquote [ref=f66e1445]: “Now, normally, we bid the rigging. That's the first job of 43 that I've ever did where the GC was responsible for it.”
+                        - paragraph [ref=f66e1446]: Candela, Dec 8 call, 26:29 · call Dec 8 2026 · at 26:29
+                        - generic [ref=f66e1447]:
+                          - generic [ref=f66e1448]: Not built (historical Lumen label)
+                          - paragraph [ref=f66e1449]: "Lumen used (historical): Not built yet. Lumen reads the drawings only. It honors \"furnished by others\" notes it finds there, but it doesn't read the project manual."
+                      - generic [ref=f66e1450]:
+                        - paragraph [ref=f66e1451]: Current Candela practice
+                        - paragraph [ref=f66e1452]: Specification/project-manual text is read for responsibility and coverage evidence where it is uploaded; there is no complete scope extraction from the whole project manual.
+                        - paragraph [ref=f66e1453]: "Where: src/lib/takeoff/evidence/responsibility.ts; src/lib/takeoff/lighting/intake.ts"
+                        - paragraph [ref=f66e1454]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1455]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1456]:
+                      - button "Show version history (1)" [ref=f66e1457]
+                      - button "Add practice version" [ref=f66e1458]
+                - generic [ref=f66e1459]:
+                  - generic [ref=f66e1460]:
+                    - heading "How bids go out" [level=3] [ref=f66e1461]
+                    - paragraph [ref=f66e1462]: What vendors and customers get from Candela.
+                  - generic [ref=f66e1463]:
+                    - generic [ref=f66e1464]:
+                      - heading "Vendors do their own takeoffs" [level=4] [ref=f66e1465]
+                      - generic [ref=f66e1466]: "Current: Partial"
+                    - generic [ref=f66e1467]:
+                      - generic [ref=f66e1468]:
+                        - paragraph [ref=f66e1469]: Historical lesson
+                        - paragraph [ref=f66e1470]: Candela sends the whole bid package to the lighting, gear and fire alarm vendors at the same time as the estimator, and plugs in each quote as it comes back.
+                        - blockquote [ref=f66e1471]: “And then I send the same thing to the lighting people, the gear people, the fire alarm people, and say, do your own takeoff.”
+                        - paragraph [ref=f66e1472]: Candela, Nov 24 call, 27:17 · call Nov 24 2026 · at 27:17
+                        - generic [ref=f66e1473]:
+                          - generic [ref=f66e1474]: Partial (historical Lumen label)
+                          - paragraph [ref=f66e1475]: "Lumen used (historical): The Suppliers page and the Vendor RFQ list who gets each package and what Lumen counted, so a vendor's takeoff can be checked against Lumen's. Sending each vendor the drawings is still done by hand."
+                      - generic [ref=f66e1476]:
+                        - paragraph [ref=f66e1477]: Current Candela practice
+                        - paragraph [ref=f66e1478]: Vendor packages, RFQ preparation and quote entry exist; the app does not send email. Vendors' own takeoffs are compared only as entered quotes.
+                        - paragraph [ref=f66e1479]: "Where: src/services/db/vendorService.ts (packages, RFQ, quotes); /vendors"
+                        - paragraph [ref=f66e1480]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1481] [cursor=pointer]:
+                          - /url: /vendors
+                        - paragraph [ref=f66e1486]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1487]:
+                      - button "Show version history (1)" [ref=f66e1488]
+                      - button "Add practice version" [ref=f66e1489]
+                  - generic [ref=f66e1490]:
+                    - generic [ref=f66e1491]:
+                      - heading "Theatrical jobs are broken out into four tabs" [level=4] [ref=f66e1492]
+                      - generic [ref=f66e1493]: "Current: Partial"
+                    - generic [ref=f66e1494]:
+                      - generic [ref=f66e1495]:
+                        - paragraph [ref=f66e1496]: Historical lesson
+                        - paragraph [ref=f66e1497]: Theatrical customers want the price split into Electrical, AV, Theatrical and Rigging. All four are Candela's electrical work, split by system, and only the theatrical rigging (TR sheets) is broken out. Other jobs go on one tab.
+                        - blockquote [ref=f66e1498]: “So, these four tabs are just electrical. It's just broken out by base electrical, AV, theatrical, and rigging.”
+                        - paragraph [ref=f66e1499]: Candela, Dec 8 call, 49:04 · call Dec 8 2026 · at 49:04
+                        - generic [ref=f66e1500]:
+                          - generic [ref=f66e1501]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1502]: "Lumen used (historical): Lumen sorts lines into the four tabs by the sheet they came from: TS sheets to AV, TL to Theatrical Lighting, rigging plans to Rigging, the rest to Electrical. Jobs without theatrical sheets come out as one Electrical tab."
+                      - generic [ref=f66e1503]:
+                        - paragraph [ref=f66e1504]: Current Candela practice
+                        - paragraph [ref=f66e1505]: The Excel export is a five-sheet estimate (recap plus detail and material tabs per building) with a THEATRE section; theatrical work is not split into four dedicated tabs.
+                        - paragraph [ref=f66e1506]: "Where: src/lib/takeoff/est/workbook.ts (THEATRE section; one tab per building)"
+                        - paragraph [ref=f66e1507]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1508]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1509]:
+                      - button "Show version history (1)" [ref=f66e1510]
+                      - button "Add practice version" [ref=f66e1511]
+                  - generic [ref=f66e1512]:
+                    - generic [ref=f66e1513]:
+                      - heading "Sometimes the AV vendor does the AV work" [level=4] [ref=f66e1514]
+                      - generic [ref=f66e1515]: "Current: Partial"
+                    - generic [ref=f66e1516]:
+                      - generic [ref=f66e1517]:
+                        - paragraph [ref=f66e1518]: Historical lesson
+                        - paragraph [ref=f66e1519]: On some jobs Candela only does the electrical for the AV vendor, and the vendor installs the equipment. On others Candela's crew installs it.
+                        - blockquote [ref=f66e1520]: “We're only doing the electrical for the AV guy. He does all the AV part.”
+                        - paragraph [ref=f66e1521]: Candela, Dec 8 call, 49:04 · call Dec 8 2026 · at 49:04
+                        - generic [ref=f66e1522]:
+                          - generic [ref=f66e1523]: Not built (historical Lumen label)
+                          - paragraph [ref=f66e1524]: "Lumen used (historical): Not built yet: Lumen always prices installing AV and theatrical equipment. Until there's a switch, exclude those lines on the Estimate tab when the vendor installs."
+                      - generic [ref=f66e1525]:
+                        - paragraph [ref=f66e1526]: Current Candela practice
+                        - paragraph [ref=f66e1527]: A package responsibility model (who supplies / installs) exists and is being completed; vendor-installed AV is not yet fully reflected end to end.
+                        - paragraph [ref=f66e1528]: "Where: src/lib/vendor/packages.ts (Responsibility); src/lib/takeoff/evidence/responsibility.ts"
+                        - paragraph [ref=f66e1529]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - link "Open the relevant screen" [ref=f66e1530] [cursor=pointer]:
+                          - /url: /vendors
+                        - paragraph [ref=f66e1535]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1536]:
+                      - button "Show version history (1)" [ref=f66e1537]
+                      - button "Add practice version" [ref=f66e1538]
+                  - generic [ref=f66e1539]:
+                    - generic [ref=f66e1540]:
+                      - heading "Send the customer the estimate without prices" [level=4] [ref=f66e1541]
+                      - generic [ref=f66e1542]: "Current: Implemented"
+                    - generic [ref=f66e1543]:
+                      - generic [ref=f66e1544]:
+                        - paragraph [ref=f66e1545]: Historical lesson
+                        - paragraph [ref=f66e1546]: "Candela attaches the estimate with every price and hour column cut off. It shows the customer what's included and protects Candela: one customer spotted a $53,000 concrete pad they already had covered, and it came out of the bid."
+                        - blockquote [ref=f66e1547]: “I will cut all these columns off, anything that has pricing in it. Or, you know, our hours and just send them”
+                        - paragraph [ref=f66e1548]: Candela, Nov 24 call, 45:42 · call Nov 24 2026 · at 45:42
+                        - generic [ref=f66e1549]:
+                          - generic [ref=f66e1550]: Built (historical Lumen label)
+                          - paragraph [ref=f66e1551]: "Lumen used (historical): The \"Scope sheet, no prices\" download on each project: quantities, drawings and descriptions by tab, with no prices, hours, suppliers or internal allowances."
+                      - generic [ref=f66e1552]:
+                        - paragraph [ref=f66e1553]: Current Candela practice
+                        - paragraph [ref=f66e1554]: "A customer scope sheet is built from the prepared estimate lines by whitelist: item, drawing, CSI, description, quantity, unit and an inclusion phrase. Rates, hours, wages, markups, suppliers and generated allowance rows are never included."
+                        - paragraph [ref=f66e1555]: "Where: src/lib/takeoff/est/customerScope.ts; download route src/routes/api.scope-export.$id.tsx"
+                        - paragraph [ref=f66e1556]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid; unit tests in src/lib/takeoff/est/__tests__/customerScope.test.ts"
+                        - paragraph [ref=f66e1557]: Last review v2 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1558]:
+                      - button "Show version history (2)" [ref=f66e1559]
+                      - button "Add practice version" [ref=f66e1560]
+                  - generic [ref=f66e1561]:
+                    - generic [ref=f66e1562]:
+                      - heading "Customers ask for deducts, adders and tax both ways" [level=4] [ref=f66e1563]
+                      - generic [ref=f66e1564]: "Current: Partial"
+                    - generic [ref=f66e1565]:
+                      - generic [ref=f66e1566]:
+                        - paragraph [ref=f66e1567]: Historical lesson
+                        - paragraph [ref=f66e1568]: Customers may ask for fire alarm and communications priced as deducts, for tax included with a deduct for it, and for adders. On an adder Candela still has to put overhead, profit and tax on the vendor's price, and the order matters.
+                        - blockquote [ref=f66e1569]: “Does tax come before overhead and profit, after overhead? We're not accountants. We don't know.”
+                        - paragraph [ref=f66e1570]: Candela, Nov 24 call, 1:23:35 · call Nov 24 2026 · at 1:23:35
+                        - generic [ref=f66e1571]:
+                          - generic [ref=f66e1572]: Not built (historical Lumen label)
+                          - paragraph [ref=f66e1573]: "Lumen used (historical): Not built yet. Lumen has no tax line and no deduct or adder breakouts."
+                      - generic [ref=f66e1574]:
+                        - paragraph [ref=f66e1575]: Current Candela practice
+                        - paragraph [ref=f66e1576]: ADD/DEDUCT alternates and allowances are read from the drawings and kept as separate lines, and material/labor tax rates can be set; pricing the same bid both with and without tax side by side is not built.
+                        - paragraph [ref=f66e1577]: "Where: src/lib/takeoff/bid/build.ts (alternatesOf: ADD/DEDUCT alternates, allowances); src/lib/estimating/policy.ts (materialTax/laborTax rates)"
+                        - paragraph [ref=f66e1578]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1579]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1580]:
+                      - button "Show version history (1)" [ref=f66e1581]
+                      - button "Add practice version" [ref=f66e1582]
+                - generic [ref=f66e1583]:
+                  - generic [ref=f66e1584]:
+                    - heading "What past jobs and bids tell us" [level=3] [ref=f66e1585]
+                    - paragraph [ref=f66e1586]: Where the money goes, and what would make Lumen's numbers better.
+                  - generic [ref=f66e1587]:
+                    - generic [ref=f66e1588]:
+                      - heading "\"Loss\" means jobs that come in under water, and bids lost on price" [level=4] [ref=f66e1589]
+                      - generic [ref=f66e1590]: "Current: Background only"
+                    - generic [ref=f66e1591]:
+                      - generic [ref=f66e1592]:
+                        - paragraph [ref=f66e1593]: Historical lesson
+                        - paragraph [ref=f66e1594]: Delacorte (two years) and Valley (six months) came in at a wash. Ardsley, installed now, is over by 2,000–3,000 hours, probably about $400,000. Candela's read is that the outside estimators misjudge labor.
+                        - blockquote [ref=f66e1595]: “It seems to me like they don't know how to price the labor on the electrical side.”
+                        - paragraph [ref=f66e1596]: Candela, Dec 2 call, 21:00 · call Dec 2 2026 · at 21:00
+                        - generic [ref=f66e1597]:
+                          - generic [ref=f66e1598]: Background (historical Lumen label)
+                          - paragraph [ref=f66e1599]: "Lumen used (historical): Lumen's labor hours come from Candela's own estimates and can be corrected in the Cost book. Checking them against the actual hours of finished jobs is the next step."
+                      - generic [ref=f66e1600]:
+                        - paragraph [ref=f66e1601]: Current Candela practice
+                        - paragraph [ref=f66e1602]: Context for why estimates are reviewed; no calculation depends on it.
+                        - paragraph [ref=f66e1603]: "Where: —"
+                        - paragraph [ref=f66e1604]: "Verification: Background context; no app behaviour"
+                        - paragraph [ref=f66e1605]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1606]:
+                      - button "Show version history (1)" [ref=f66e1607]
+                      - button "Add practice version" [ref=f66e1608]
+                  - generic [ref=f66e1609]:
+                    - generic [ref=f66e1610]:
+                      - heading "North Colonie wasn't lost on markups" [level=4] [ref=f66e1611]
+                      - generic [ref=f66e1612]: "Current: Background only"
+                    - generic [ref=f66e1613]:
+                      - generic [ref=f66e1614]:
+                        - paragraph [ref=f66e1615]: Historical lesson
+                        - paragraph [ref=f66e1616]: Candela bid about $7.6M; the low bid was $5.9M and the second $6.7M. Candela's overhead ($400K), profit ($659K), PM ($327K) and package profits came to $1.667M, short of the $1.7M gap. Even at cost, they would have lost.
+                        - blockquote [ref=f66e1617]: “We'd have still lost if we did it for no overhead, no profit, no PM.”
+                        - paragraph [ref=f66e1618]: Candela, Dec 8 call, 33:24 · call Dec 8 2026 · at 33:24
+                        - generic [ref=f66e1619]:
+                          - generic [ref=f66e1620]: Background (historical Lumen label)
+                          - paragraph [ref=f66e1621]: "Lumen used (historical): Cutting markups can't close a gap like that; quantities, hours and vendor prices can. Every Lumen line shows where its count came from (the Sheets and Calc columns)."
+                      - generic [ref=f66e1622]:
+                        - paragraph [ref=f66e1623]: Current Candela practice
+                        - paragraph [ref=f66e1624]: Kept as a historical comparison preset only; it does not change current Candela defaults.
+                        - paragraph [ref=f66e1625]: "Where: src/lib/estimating/policy.ts (shaker comparison preset)"
+                        - paragraph [ref=f66e1626]: "Verification: Background context; no app behaviour"
+                        - paragraph [ref=f66e1627]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1628]:
+                      - button "Show version history (1)" [ref=f66e1629]
+                      - button "Add practice version" [ref=f66e1630]
+                  - generic [ref=f66e1631]:
+                    - generic [ref=f66e1632]:
+                      - heading "Actual hours are in Foundation" [level=4] [ref=f66e1633]
+                      - generic [ref=f66e1634]: "Current: Not implemented"
+                    - generic [ref=f66e1635]:
+                      - generic [ref=f66e1636]:
+                        - paragraph [ref=f66e1637]: Historical lesson
+                        - paragraph [ref=f66e1638]: Candela logs hours per job in Foundation's payroll, so the actual hours of finished jobs can be pulled. Candela also offered the Ardsley bid package.
+                        - blockquote [ref=f66e1639]: “I can pull up any job and show you how many hours we, we spent on through the payroll portion of the app.”
+                        - paragraph [ref=f66e1640]: Candela, Dec 2 call, 28:56 · call Dec 2 2026 · at 28:56
+                        - generic [ref=f66e1641]:
+                          - generic [ref=f66e1642]: Not built (historical Lumen label)
+                          - paragraph [ref=f66e1643]: "Lumen used (historical): Not built yet: an import of actual hours to correct the cost book's labor units job by job."
+                      - generic [ref=f66e1644]:
+                        - paragraph [ref=f66e1645]: Current Candela practice
+                        - paragraph [ref=f66e1646]: "Historical gap: actual hours from Foundation payroll are not imported; cost-book labor units are not corrected from finished jobs."
+                        - paragraph [ref=f66e1647]: "Where: —"
+                        - paragraph [ref=f66e1648]: "Verification: Code inspection of this app on 2026-12-18; not re-verified against a live bid"
+                        - paragraph [ref=f66e1649]: Last review v1 · effective 2026-12-18 · recorded by automatic import (no person)
+                    - generic [ref=f66e1650]:
+                      - button "Show version history (1)" [ref=f66e1651]
+                      - button "Add practice version" [ref=f66e1652]
+  - region "Notifications alt+T"

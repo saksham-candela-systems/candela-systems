@@ -35,10 +35,6 @@ import {
 import { matchRate, type RateRecord } from "@/lib/takeoff/rates";
 import { categoryOf, systemOfCategory } from "@/lib/takeoff/itemCategory";
 import {
-  catalogueRateSourceString,
-  matchCatalogueRate,
-} from "@/lib/takeoff/catalogueRates";
-import {
   makeErrorInfo,
   RETRY_POLICY,
   TAKEOFF_LOCK_MS,
@@ -1248,11 +1244,10 @@ export async function buildRows(run: Run): Promise<void> {
     ]),
   );
 
-  const catalogueIndex =
-    run.rateSource === "catalogue"
-      ? await (await import("./catalogueIndex")).loadCatalogueIndex()
-      : null;
-  // An explicitly selected project cost book takes over rate resolution.
+  // The shared Rate Catalogue is retired: runs that used it are priced only
+  // from the project's Price Book, otherwise left unpriced.
+  const retiredCatalogue = run.rateSource === "catalogue";
+  // An explicitly selected project Price Book takes over rate resolution.
   const costBook = run.projectId
     ? await (await import("@/server/costBook/store")).projectCostBook(
         run.projectId,
@@ -1352,26 +1347,17 @@ export async function buildRows(run: Run): Promise<void> {
           : ["missing_rate"]) as ReviewReason[],
       };
     }
-    if (catalogueIndex) {
-      // Shared catalogue: prefill the best unit-compatible candidate. It is
-      // "matched" only when clearly best; otherwise it stays "ambiguous" so
-      // the reviewer still confirms it in the picker.
-      const cm = matchCatalogueRate(
-        { tab, description, unit, ...extra },
-        catalogueIndex,
-      );
-      const best = cm.candidates.find((c) => c.unitCompatible);
+    if (retiredCatalogue)
       return {
-        materialRate: best?.materialRate ?? null,
-        laborHours: best?.laborHours ?? null,
-        rateSource: best ? catalogueRateSourceString(best.catalogue) : null,
-        rateStatus: best?.recommended ? ("matched" as const) : cm.status,
-        rateCandidates: JSON.stringify(cm.candidates),
+        materialRate: null,
+        laborHours: null,
+        rateSource: null,
+        rateStatus: "unmatched" as const,
+        rateCandidates: "[]",
         csi: null,
         referenceQty: null,
-        reasons: best?.recommended ? [] : cm.reasons,
+        reasons: ["missing_rate"] as ReviewReason[],
       };
-    }
     const m = matchRate({ tab, description, unit, ...extra }, rates);
     const chosen = m.chosen ? rateById.get(m.chosen.rateId) : undefined;
     return {

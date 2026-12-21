@@ -69,7 +69,6 @@ import {
 } from "@/lib/sheetExpressions";
 import { cn } from "@/lib/utils";
 import { EstimateEvidenceDialog } from "./estimate-evidence-dialog";
-import { EstimateRatePicker, type PickedRate } from "./estimate-rate-picker";
 
 export type EstimateRowPatch = {
   dwg?: string | null;
@@ -216,7 +215,6 @@ export function EstimateSheet({
 }) {
   const [tab, setTab] = useState<EstimateTab>("electrical");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [picker, setPicker] = useState<EstimateLine | null>(null);
   const [historyRow, setHistoryRow] = useState<{
     id: string;
     label: string;
@@ -272,10 +270,19 @@ export function EstimateSheet({
     if (!/[\t\n]/.test(text.trim())) return; // single value → normal paste
     e.preventDefault();
     const res = parseEstimatePaste(text, field);
+    // All-or-nothing: one invalid cell rejects the whole block, so a paste
+    // never half-applies. The report lists every row to fix.
+    if (res.problems.length) {
+      setPasteReport(res.problems);
+      toast.error(
+        `Nothing was pasted — ${res.problems.length} row(s) have entries that can't be used. Fix them and paste the block again.`,
+      );
+      return;
+    }
     onPasteLines(tab, res.byHeader ? null : rowId, res.lines, !res.byHeader);
-    setPasteReport(res.problems.length ? res.problems : null);
+    setPasteReport(null);
     toast.success(
-      `Pasted ${res.lines.length} line(s)${res.byHeader ? " by header name" : ""}${res.problems.length ? ` — ${res.problems.length} row(s) need a look` : ""}.`,
+      `Pasted ${res.lines.length} line(s)${res.byHeader ? " by header name" : ""}.`,
     );
   };
 
@@ -513,14 +520,17 @@ export function EstimateSheet({
           )}
         </td>
         <td className={cn(TD, "px-1")}>
-          <button
-            type="button"
-            className="w-full truncate rounded px-1 py-1 text-left text-xs hover:bg-muted"
-            title={l.rateSource ?? "Choose a rate"}
-            onClick={() => setPicker(l)}
+          <span
+            className="block w-full truncate px-1 py-1 text-xs"
+            title={
+              l.rateSource ??
+              "No rate — select a Price Book for this project, or type $/Unit mat and Unit hrs"
+            }
           >
-            {l.rateSource ?? <span className="text-primary">Choose rate…</span>}
-          </button>
+            {l.rateSource ?? (
+              <span className="text-muted-foreground">No rate</span>
+            )}
+          </span>
         </td>
         <td className={cn(TD, "px-1")}>
           {status && (
@@ -636,8 +646,8 @@ export function EstimateSheet({
         <Alert className="mx-4 w-auto border-amber-300 bg-amber-50 text-amber-900">
           <AlertTitle>Mixed editions</AlertTitle>
           <AlertDescription>
-            Catalogue rates on this estimate come from {editions.join(", ")}.
-            Check this is intended.
+            Earlier Rate Catalogue rates on this estimate come from{" "}
+            {editions.join(", ")}. Check this is intended.
           </AlertDescription>
         </Alert>
       )}
@@ -950,24 +960,6 @@ export function EstimateSheet({
         </p>
       </div>
 
-      {picker && (
-        <EstimateRatePicker
-          line={picker}
-          source={sourceById.get(picker.id) ?? null}
-          scopeId={scopeId}
-          otherEditions={editions}
-          onClose={() => setPicker(null)}
-          onPick={(p: PickedRate) => {
-            onRowChange(picker.id, {
-              matUnit: p.materialRate,
-              unitHours: p.laborHours,
-              rateSource: p.rateSource,
-              rateStatus: p.status,
-            });
-            setPicker(null);
-          }}
-        />
-      )}
       {historyTarget && (
         <ChangeHistoryDialog
           target={historyTarget}

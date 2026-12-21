@@ -484,6 +484,20 @@
       "when": 1797510698245,
       "tag": "0068_striped_kat_farrell",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797600937139,
+      "tag": "0069_strong_vance_astro",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797601184819,
+      "tag": "0070_keen_deathbird",
+      "breakpoints": true
     }
   ]
 }

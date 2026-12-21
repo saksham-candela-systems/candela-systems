@@ -3,7 +3,7 @@
  * profile is disabled until an estimator selects it for a project; every
  * generated quantity is an ASSUMED ALLOWANCE (never measured evidence).
  * Wire/conduit choices are historical estimating templates, not engineered
- * sizing. A constituent without a cost-book key or rate stays unresolved.
+ * sizing. A constituent without a Price Book key or rate stays unresolved.
  */
 import type { EstimateLine } from "../takeoff/est/workbook";
 
@@ -24,7 +24,7 @@ type Constituent = {
   label: string;
   /** Feet of this constituent per eligible point. */
   perPoint: number;
-  /** Selected cost-book key (historical template); null = unresolved. */
+  /** Selected Price Book key (historical template); null = unresolved. */
   key: string | null;
   kind: "raceway" | "conductor" | "cable";
   optional?: boolean;
@@ -231,12 +231,56 @@ export type AssemblyConfig = {
     points: number;
     reason: string;
   }[];
-  /** Feeder placeholders: 75 FT ONLY for each explicitly selected run. */
-  feeders: { id: string; building: string; label: string }[];
+  /**
+   * Individual feeders. Length is a 75 FT preliminary allowance unless an
+   * explicit measured length with evidence is given — never a measured fact.
+   */
+  feeders: FeederConfig[];
   /** Purchasing presentation: estimating increment / conduit stock length. */
   roundIncrementFt: number | null;
   conduitStockFt: number | null;
 };
+
+export const FEEDER_PLACEHOLDER_FT = 75;
+
+export type FeederConfig = {
+  id: string;
+  building: string;
+  label: string;
+  scope?: string;
+  /** "normal" and "generator" feeds to the same ATS stay separate runs. */
+  source?: "normal" | "generator" | "other";
+  /** Measured run length (FT) with evidence; null = 75 FT placeholder. */
+  measuredFt?: number | null;
+  evidence?: string | null;
+  sets?: number;
+  phases?: number;
+  neutrals?: number;
+  grounds?: number;
+};
+
+/** Pure feeder take-off: conductor/raceway feet for one feeder run. */
+export function feederQuantities(f: FeederConfig): {
+  lengthFt: number;
+  measured: boolean;
+  phaseFt: number;
+  neutralFt: number;
+  groundFt: number;
+  racewayFt: number;
+} {
+  const measured =
+    typeof f.measuredFt === "number" && f.measuredFt > 0 && !!f.evidence;
+  const L = measured ? (f.measuredFt as number) : FEEDER_PLACEHOLDER_FT;
+  const sets = f.sets ?? 1;
+  return {
+    lengthFt: L,
+    measured,
+    phaseFt: L * sets * (f.phases ?? 3),
+    neutralFt: L * sets * (f.neutrals ?? 1),
+    groundFt: L * sets * (f.grounds ?? 1),
+    racewayFt: L * sets,
+  };
+}
 
 export function defaultAssemblies(): AssemblyConfig {
   return {
@@ -335,11 +379,11 @@ export function generateAssemblies(
         const rate = key ? lookup(key) : null;
         if (!key)
           issues.push(
-            `${c.label}: no specification/cost-book item selected — unresolved.`,
+            `${c.label}: no specification/Price Book item selected — unresolved.`,
           );
         else if (!rate)
           issues.push(
-            `${c.label}: "${key}" not in the selected cost book — unresolved.`,
+            `${c.label}: "${key}" not in the selected Price Book — unresolved.`,
           );
         const inc = cfg.roundIncrementFt;
         const purchaseFt = inc ? Math.ceil(ft / inc) * inc : null;
@@ -383,31 +427,44 @@ export function generateAssemblies(
       report.push(rep);
     }
   }
-  for (const f of cfg.feeders)
-    out.push({
-      id: `asm:feeder:${f.id}`,
-      generated: {
-        kind: "assembly",
-        rule: "feeder_placeholder",
-        profile: ASSEMBLY_PROFILE,
-      },
-      building: f.building,
-      scope: "BASE",
-      section: "CONDUCTORS",
-      dwg: "",
-      detail: `PLACEHOLDER (unmeasured): 75 FT for "${f.label}" — explicitly selected for this run only`,
-      csi: "",
-      description: `Feeder placeholder — ${f.label}`,
-      qty: 75,
-      unit: "FT",
-      waste: null,
-      materialRate: null,
-      hoursPerUnit: null,
-      responsibility: "included",
-      status: "NO RATE",
-      source:
-        "feeder placeholder · size/material from design required — unresolved",
-    });
+  for (const f of cfg.feeders) {
+    const q = feederQuantities(f);
+    const basis = q.measured
+      ? `MEASURED ${q.lengthFt} FT (${f.evidence})`
+      : `PRELIMINARY ALLOWANCE (unmeasured): ${FEEDER_PLACEHOLDER_FT} FT — explicitly selected for this run only`;
+    const parts: [string, string, number][] = [
+      ["phase", "phase conductors", q.phaseFt],
+      ["neutral", "neutral conductors", q.neutralFt],
+      ["ground", "ground conductors", q.groundFt],
+      ["raceway", "raceway", q.racewayFt],
+    ];
+    for (const [k, what, qty] of parts) {
+      if (qty <= 0) continue;
+      out.push({
+        id: `asm:feeder:${f.id}:${k}`,
+        generated: {
+          kind: "assembly",
+          rule: "feeder_placeholder",
+          profile: ASSEMBLY_PROFILE,
+        },
+        building: f.building,
+        scope: f.scope ?? "BASE",
+        section: k === "raceway" ? "CONDUIT" : "CONDUCTORS",
+        dwg: "",
+        detail: `${basis}; ${f.sets ?? 1} set(s)${f.source ? ` · ${f.source} source` : ""}`,
+        csi: "",
+        description: `Feeder ${f.label} — ${what}`,
+        qty,
+        unit: "FT",
+        waste: null,
+        materialRate: null,
+        hoursPerUnit: null,
+        responsibility: "included",
+        status: "NO RATE",
+        source: `feeder ${q.measured ? "measured" : "placeholder"} · size/material from design required — unresolved`,
+      });
+    }
+  }
   return { lines: out, report };
 }
 
@@ -450,15 +507,52 @@ export function validateAssemblies(v: unknown): AssemblyConfig {
       );
     return { ...c, reason: c.reason.slice(0, 300) };
   });
-  const feeders = (Array.isArray(x.feeders) ? x.feeders : []).map((f) => {
+  const count = (n: unknown, def: number, name: string, min = 0) => {
+    if (n === undefined || n === null) return def;
+    if (!(typeof n === "number" && Number.isInteger(n) && n >= min && n <= 50))
+      throw new Error(`Feeder ${name} must be a whole number ${min}–50.`);
+    return n;
+  };
+  const feeders: FeederConfig[] = (
+    Array.isArray(x.feeders) ? x.feeders : []
+  ).map((f) => {
     if (!f.building || !f.label?.trim())
       throw new Error("A feeder placeholder needs a building and a run name.");
+    const m = f.measuredFt;
+    if (
+      m !== undefined &&
+      m !== null &&
+      !(typeof m === "number" && m > 0 && m <= 100_000)
+    )
+      throw new Error("Measured feeder length must be 0–100,000 FT.");
+    if (typeof m === "number" && !f.evidence?.trim())
+      throw new Error(
+        "A measured feeder length needs evidence (sheet / scale / note).",
+      );
     return {
       id: String(f.id || f.label).slice(0, 60),
       building: f.building,
       label: f.label.slice(0, 120),
+      scope: f.scope ? String(f.scope).slice(0, 40) : "BASE",
+      source:
+        f.source === "generator" || f.source === "other" ? f.source : "normal",
+      measuredFt: typeof m === "number" ? m : null,
+      evidence: typeof m === "number" ? String(f.evidence).slice(0, 300) : null,
+      sets: count(f.sets, 1, "sets", 1),
+      phases: count(f.phases, 3, "phases", 1),
+      neutrals: count(f.neutrals, 1, "neutrals"),
+      grounds: count(f.grounds, 1, "grounds"),
     };
   });
+  const ids2 = new Set<string>();
+  for (const f of feeders) {
+    const k = `${f.building}|${f.id}`;
+    if (ids2.has(k))
+      throw new Error(
+        `Two feeders share the id "${f.id}" in ${f.building}; give normal and generator feeds distinct names.`,
+      );
+    ids2.add(k);
+  }
   const inc = (n: unknown) =>
     n === null
       ? null

@@ -338,7 +338,7 @@ function countLineItems(payload: DraftPayload): number {
 export const saveDraft = createServerFn({ method: "POST" })
   .inputValidator((input: SaveDraftInput) => input)
   .handler(async ({ data }): Promise<SaveDraftResult> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projectDrafts } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const { getCurrentUser } = await import("@/server/currentUser");
@@ -478,7 +478,7 @@ export const saveDraft = createServerFn({ method: "POST" })
 
 export const listDrafts = createServerFn({ method: "GET" }).handler(
   async (): Promise<DraftListResult> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projectDrafts } = await import("@/server/db/schema");
     const { desc } = await import("drizzle-orm");
     const { getCurrentUser } = await import("@/server/currentUser");
@@ -538,7 +538,7 @@ export type GetDraftResult = {
 export const getDraft = createServerFn({ method: "GET" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }): Promise<GetDraftResult> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projectDrafts } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const { getCurrentUser } = await import("@/server/currentUser");
@@ -589,7 +589,7 @@ export type DeleteDraftInput = {
 export const deleteDraft = createServerFn({ method: "POST" })
   .inputValidator((input: DeleteDraftInput) => input)
   .handler(async ({ data }): Promise<{ deleted: boolean }> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenMessages, projectDrafts } = await import("@/server/db/schema");
     const { and, eq, isNull } = await import("drizzle-orm");
     const { requireViewer } = await import("@/server/viewer");
@@ -692,7 +692,7 @@ export const discardDraftAttachment = createServerFn({ method: "POST" })
       return { removed: false };
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs, files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

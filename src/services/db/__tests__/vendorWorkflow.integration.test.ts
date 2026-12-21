@@ -28,6 +28,23 @@ vi.mock("@/server/viewer", () => ({
       : { authenticated: false, email: null, name: null },
 }));
 
+// Concurrent server-function calls race vitest's mock resolution of the
+// dynamically imported viewer; resolve the session actor directly (same
+// rule: the session, never the request body).
+vi.mock("@/server/cellEdits", async (orig) => ({
+  ...(await orig<typeof import("@/server/cellEdits")>()),
+  sessionActor: async (action: string) => {
+    if (!session.user)
+      throw new Error(`You need to be signed in to ${action}.`);
+    return {
+      kind: "user" as const,
+      id: session.user.email,
+      name: session.user.name,
+      email: session.user.email,
+    };
+  },
+}));
+
 const enabled = process.env.RUN_DB_TESTS === "1" && !!process.env.DATABASE_URL;
 const d = enabled ? describe : describe.skip;
 const rid = () => crypto.randomUUID().replace(/-/g, "");
@@ -457,4 +474,247 @@ d("vendor workflow (live DB, synthetic)", () => {
     expect(events.some((e) => /send|deliver/.test(e.action))).toBe(false);
     session.user = { name: "Alice Synthetic", email: "alice@synthetic.test" };
   }, 180000);
+
+  it("defect fixes A/B/G/H/I through the real service functions", async () => {
+    const v = await svc();
+    session.user = { name: "Alice Synthetic", email: "alice@synthetic.test" };
+    const { db, S, eq, and } = await deps();
+    const [pkg] = await db
+      .select()
+      .from(S.vendorPackages)
+      .where(
+        and(
+          eq(S.vendorPackages.projectId, projectId),
+          eq(S.vendorPackages.packageType, "lighting"),
+        ),
+      );
+    const pkId = pkg.id;
+
+    // H: createPackage retry with the same request id returns the same id.
+    const req = rid();
+    const g1 = await v.createPackage({
+      data: {
+        projectId,
+        takeoffId,
+        requestId: req,
+        packageType: "gear",
+        buildings: [],
+        scopes: [],
+        fictional: true,
+      },
+    });
+    const g2 = await v.createPackage({
+      data: {
+        projectId,
+        takeoffId,
+        requestId: req,
+        packageType: "gear",
+        buildings: [],
+        scopes: [],
+        fictional: true,
+      },
+    });
+    expect(g2.status).toBe("duplicate");
+    expect(g2.id).toBe(g1.id);
+
+    // G + A: empty required package is a typed, non-acknowledgeable issue;
+    // the generic resolve is refused by the server.
+    let vw = await view();
+    const empty = vw.report?.issues.find(
+      (i) => i.packageId === g1.id && i.category === "empty_package",
+    );
+    expect(empty?.acknowledgeable).toBe(false);
+    await expect(
+      v.recordPackageDecision({
+        data: {
+          packageId: Number(g1.id),
+          requestId: rid(),
+          kind: "resolve_issue",
+          issueId: empty?.id ?? "",
+          reason: "fine",
+        },
+      }),
+    ).rejects.toThrow(/cannot be acknowledged/);
+
+    // H: concurrent package edits on the same base revision — one wins.
+    const [gp] = await db
+      .select()
+      .from(S.vendorPackages)
+      .where(eq(S.vendorPackages.id, Number(g1.id)));
+    const edits = await Promise.allSettled(
+      ["A", "B"].map((x) =>
+        v.updatePackage({
+          data: {
+            packageId: gp.id,
+            requestId: rid(),
+            baseRevision: gp.revision,
+            patch: { requirements: `edit ${x}` },
+          },
+        }),
+      ),
+    );
+    expect(edits.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const [gp2] = await db
+      .select()
+      .from(S.vendorPackages)
+      .where(eq(S.vendorPackages.id, gp.id));
+    expect(gp2.revision).toBe(gp.revision + 1);
+
+    // H: concurrent revisions of the same quote never share a version.
+    const [acc] = await db
+      .select()
+      .from(S.vendorQuotes)
+      .where(
+        and(
+          eq(S.vendorQuotes.packageId, pkId),
+          eq(S.vendorQuotes.status, "accepted"),
+        ),
+      );
+    const base = {
+      supplierId: null,
+      supplierName: "Fictional Rev Supplier (test)",
+      contact: null,
+      quoteNumber: "R",
+      quoteDate: null,
+      validUntil: null,
+      currency: "USD",
+      amountRaw: "100",
+      firm: true,
+      normalization: {
+        components: [{ component: "supply" as const, amount: 100 }],
+        taxStatus: "excluded" as const,
+      },
+      coverage: [],
+      allocations: [],
+      included: null,
+      excluded: null,
+      alternatives: null,
+      vendorItems: [],
+      subcontractTreatment: null,
+      status: "received" as const,
+    };
+    const revs = await Promise.all(
+      [1, 2].map(() =>
+        v.saveQuote({
+          data: {
+            packageId: pkId,
+            requestId: rid(),
+            reviseQuoteId: acc.id,
+            quote: base,
+          },
+        }),
+      ),
+    );
+    const nos = revs.map((r) => r.revisionNo);
+    expect(new Set(nos).size).toBe(2);
+
+    // B: accepted quote froze its scope; a qty change makes it stale until
+    // re-confirmed with a reason.
+    expect(JSON.parse(acc.scopeFingerprints ?? "[]")).toHaveLength(3);
+    const [run] = await db
+      .select()
+      .from(S.lightingTakeoffs)
+      .where(eq(S.lightingTakeoffs.id, takeoffId));
+    const original = run.result as string;
+    const changed = JSON.parse(original);
+    changed.bid.lines[0].qty = 20;
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ result: JSON.stringify(changed) })
+      .where(eq(S.lightingTakeoffs.id, takeoffId));
+    try {
+      vw = await view();
+      const st = vw.report?.issues.find(
+        (i) => i.category === "stale_coverage" && i.quoteId === acc.id,
+      );
+      expect(st?.message).toMatch(/qty 10 → 20/);
+      expect(
+        vw.report?.acceptedRefs.find((r) => r.quoteId === acc.id)?.provisional,
+      ).toBe(true);
+      const dash = (await v.vendorDashboard()).find((r) => r.id === pkId);
+      expect(dash?.ready).toBe(false);
+      const [a2] = await db
+        .select()
+        .from(S.vendorQuotes)
+        .where(eq(S.vendorQuotes.id, acc.id));
+      await v.reconfirmQuoteScope({
+        data: {
+          quoteId: acc.id,
+          requestId: rid(),
+          baseRevision: a2.revision,
+          reason: "vendor confirmed unit price holds for 20",
+        },
+      });
+      vw = await view();
+      expect(
+        vw.report?.issues.some(
+          (i) => i.category === "stale_coverage" && i.quoteId === acc.id,
+        ),
+      ).toBe(false);
+    } finally {
+      await db
+        .update(S.lightingTakeoffs)
+        .set({ result: original })
+        .where(eq(S.lightingTakeoffs.id, takeoffId));
+    }
+
+    // I: RFQ idempotent (identical bytes/version) and never contains
+    // internal supplier notes.
+    const sup = await v.saveSupplier({
+      data: {
+        requestId: rid(),
+        supplier: {
+          name: `Fictional Notes Supplier ${rid().slice(0, 6)} with a very long similar name`,
+          packageTypes: ["lighting"],
+          contacts: [],
+          email: null,
+          phone: null,
+          address: null,
+          notes:
+            "INTERNAL: historical Shaker HS price $4,321 — do not disclose",
+          preferredRank: null,
+          fictional: true,
+        },
+      } as never,
+    });
+    supplierIds.push(Number(sup.id));
+    const [pk2] = await db
+      .select()
+      .from(S.vendorPackages)
+      .where(eq(S.vendorPackages.id, pkId));
+    await v.setPackageSuppliers({
+      data: {
+        packageId: pkId,
+        requestId: rid(),
+        baseRevision: pk2.revision,
+        entries: [
+          { supplierId: Number(sup.id), customName: null, role: "preferred" },
+        ],
+      },
+    });
+    const rreq = rid();
+    const r1 = await v.prepareRfq({
+      data: { projectId, takeoffId, requestId: rreq, packageIds: [pkId] },
+    });
+    const r2 = await v.prepareRfq({
+      data: { projectId, takeoffId, requestId: rreq, packageIds: [pkId] },
+    });
+    expect(r2.base64).toBe(r1.base64);
+    expect(r2.version).toBe(r1.version);
+    expect(r2.fileSha256).toBe(r1.fileSha256);
+    const XLSX = await import("xlsx");
+    const wb = XLSX.read(Buffer.from(r1.base64, "base64"), { type: "buffer" });
+    const all = wb.SheetNames.map((n) =>
+      XLSX.utils.sheet_to_csv(wb.Sheets[n]),
+    ).join("\n");
+    expect(all).not.toMatch(/Shaker|INTERNAL|4,?321/);
+    const par = await Promise.all(
+      [1, 2].map(() =>
+        v.prepareRfq({
+          data: { projectId, takeoffId, requestId: rid(), packageIds: [pkId] },
+        }),
+      ),
+    );
+    expect(new Set(par.map((x) => x.version)).size).toBe(2);
+  }, 240000);
 });

@@ -309,7 +309,7 @@ type LoadedProject = {
 };
 
 async function loadProjectAndQuote(projectId: number): Promise<LoadedProject> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projects, quotes } = await import("@/server/db/schema");
   const { eq, asc } = await import("drizzle-orm");
   const db = await getDb();
@@ -409,7 +409,7 @@ async function projectToLineItems(
    */
   rowIds: Map<string, number>;
 }> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lineItems } = await import("@/server/db/schema");
   const { eq, inArray, asc } = await import("drizzle-orm");
   const db = await getDb();
@@ -537,7 +537,7 @@ async function filterChangedUpdates(
   updates: { id: number; values: Record<string, unknown> }[],
 ): Promise<{ id: number; values: Record<string, unknown> }[]> {
   if (updates.length === 0) return [];
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lineItems } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -579,7 +579,7 @@ async function filterChangedUpdates(
  * dashboard quoting a different number for the same job.
  */
 async function recomputeTotals(quoteId: number, model: "turnkey" | "labor") {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quotes, projects, lineItems, pricingSettings } = await import(
     "@/server/db/schema"
   );
@@ -788,7 +788,7 @@ export type EnsureSheetIdentityResult = {
 export async function ensureSheetIdentity(
   projectId: number,
 ): Promise<EnsureSheetIdentityResult> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projects, lineItems, quotes } = await import("@/server/db/schema");
   const { and, eq, asc } = await import("drizzle-orm");
   const db = await getDb();
@@ -1031,7 +1031,7 @@ async function recordReconciliation(quoteId: number): Promise<void> {
   }
 
   try {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quoteAuditLog } = await import("@/server/db/schema");
     const db = await getDb();
     await db.insert(quoteAuditLog).values({
@@ -1135,7 +1135,7 @@ async function stampRowIdsFromIdentity(
   }
   if (pending.length === 0) return;
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lineItems } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -1167,7 +1167,7 @@ async function stampRowIdsPositionally(
   const projected = projectLineItems(sheet);
   if (projected.length !== items.length) return;
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lineItems } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -1260,7 +1260,7 @@ function sheetMatchesRows(
 export async function applySheetOpsToProject(
   input: ApplySheetOpsInput,
 ): Promise<ApplySheetOpsResult> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projects } = await import("@/server/db/schema");
   const { and, eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -1512,7 +1512,7 @@ export async function applySheetOpsToProject(
 }
 
 async function requestApplied(requestId: string): Promise<boolean> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { changeEvents } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -1535,7 +1535,7 @@ async function historyInsert(o: {
   actor: SheetActor;
   events: SheetEvent[];
 }) {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { sql } = await import("drizzle-orm");
   const db = await getDb();
   const scope = sheetScopeKey(o.projectId);
@@ -1587,7 +1587,7 @@ async function latestChange(
   quoteId: number,
 ): Promise<{ userName: string | null; at: string | null }> {
   try {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quoteAuditLog } = await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -1631,7 +1631,7 @@ async function writeAuditEntries(input: {
   headline: string | null;
   fallbackDescription: string;
 }): Promise<void> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quoteAuditLog } = await import("@/server/db/schema");
   const db = await getDb();
 
@@ -1757,9 +1757,11 @@ export const applySheetOpsFromClient = createServerFn({ method: "POST" })
 export function viewerActor(v: {
   name?: string | null;
   email?: string | null;
+  subjectId?: string | null;
 }): SheetActor {
   const email = v.email ? v.email.toLowerCase() : null;
-  return { kind: "user", id: email, name: v.name ?? null, email };
+  const id = email ?? (v.subjectId ? `subject:${v.subjectId}` : null);
+  return { kind: "user", id, name: v.name ?? null, email };
 }
 
 /** The `sheet_row_id` of every budget, for a caller building ops by hand. */

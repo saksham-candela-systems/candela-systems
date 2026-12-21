@@ -14,6 +14,7 @@ import {
   type Cell,
   type CellStyle,
   type Sheet,
+  uniqueSheetNames,
   writeXlsx,
 } from "../xlsxWriter";
 
@@ -79,6 +80,11 @@ export type EstimateSettings = {
   supervisionPct: Input<number>;
   manLoad: Input<number>;
   prevailingWage: Input<number>;
+  /**
+   * Project workday (hours per man-day). Absent/null = not stated: man-days
+   * and duration stay blank — never an assumed 8-hour day.
+   */
+  workdayHours?: Input<number>;
   buildings: {
     code: string;
     tab: string;
@@ -160,8 +166,25 @@ type Totals = { mat: number; lab: number; hrs: number; out: number };
 
 export function buildEstimateSheets(
   lines: EstimateLine[],
-  st: EstimateSettings,
+  stIn: EstimateSettings,
 ): Sheet[] {
+  // Final sheet names are fixed BEFORE any formula references them, so the
+  // writer never renames a sheet a formula points at.
+  const names = uniqueSheetNames([
+    RECAP,
+    ...stIn.buildings.map((bd) => bd.tab),
+    ...stIn.buildings.map((bd) => bd.materialTab),
+    READINESS,
+  ]);
+  const nb = stIn.buildings.length;
+  const st: EstimateSettings = {
+    ...stIn,
+    buildings: stIn.buildings.map((bd, i) => ({
+      ...bd,
+      tab: names[1 + i],
+      materialTab: names[1 + nb + i],
+    })),
+  };
   const recap = new Grid();
   // inputs on the recap first, so detail tabs can link to fixed cells
   const P = st.policy ?? null;
@@ -310,6 +333,12 @@ export function buildEstimateSheets(
             Input<number>,
           ],
       );
+  inputs.push([
+    "workdayHours",
+    "Workday (hours per man-day)",
+    "inputHours",
+    st.workdayHours ?? { value: null, source: "workday hours not stated" },
+  ]);
   const IN: Record<string, string> = {};
   const inRow0 = pol ? 120 : 60;
   recap.put(
@@ -451,8 +480,8 @@ export function buildEstimateSheets(
         );
         g.put(R, 10, f(guard([`I${R}`, `J${R}`], `I${R}*J${R}`), "money"));
         g.put(R, 11, f(IN.laborRate, "money"));
-        g.put(R, 12, inp(l.hoursPerUnit, "inputDecimal"));
-        g.put(R, 13, f(guard([`I${R}`, `M${R}`], `I${R}*M${R}`), "decimal"));
+        g.put(R, 12, inp(l.hoursPerUnit, "inputHours"));
+        g.put(R, 13, f(guard([`I${R}`, `M${R}`], `I${R}*M${R}`), "hours"));
         g.put(R, 14, f(guard([`N${R}`, `L${R}`], `N${R}*L${R}`), "money"));
         g.put(
           R,
@@ -560,6 +589,8 @@ export function buildEstimateSheets(
       freezeRow: 8,
       printTitleRow: 7,
       landscape: true,
+      header: `&L${bd.name.replace(/&/g, "&&")}&R${st.projectName.replace(/&/g, "&&")}`,
+      footer: "&L&A&RPage &P of &N",
       colWidths: [
         7, 12, 22, 9, 60, 10, 6, 9, 10, 11, 12, 10, 10, 10, 12, 11, 12, 70,
       ],
@@ -622,6 +653,9 @@ export function buildEstimateSheets(
       name: bd.materialTab,
       rows: m.rows,
       freezeRow: 4,
+      printTitleRow: 3,
+      landscape: true,
+      footer: "&L&A&RPage &P of &N",
       colWidths: [7, 12, 26, 8, 60, 12, 9, 12, 6, 12, 13, 40],
     });
   }
@@ -715,7 +749,7 @@ export function buildEstimateSheets(
       f(
         guard(
           [`J${R}`, `'${RECAP}'!${areaRow[bd.code]}`],
-          `J${R}/'${RECAP}'!${areaRow[bd.code]}`,
+          `IF('${RECAP}'!${areaRow[bd.code]}>0,J${R}/'${RECAP}'!${areaRow[bd.code]},"")`,
         ),
         "money",
       ),
@@ -1019,10 +1053,16 @@ export function buildEstimateSheets(
       ),
       "decimal",
     ],
-    ["Man-days (8 h)", guard([`D${mh + 2}`], `D${mh + 2}/8`), "decimal"],
+    [
+      st.workdayHours?.value != null
+        ? `Man-days (${st.workdayHours.value} h workday)`
+        : "Man-days (workday hours not stated)",
+      `IF(AND(ISNUMBER(D${mh + 2}),ISNUMBER(${IN.workdayHours})),IF(${IN.workdayHours}>0,D${mh + 2}/${IN.workdayHours},""),"")`,
+      "decimal",
+    ],
     [
       "Duration in working days at man load",
-      guard([`D${mh + 3}`, IN.manLoad], `D${mh + 3}/${IN.manLoad}`),
+      `IF(AND(ISNUMBER(D${mh + 3}),ISNUMBER(${IN.manLoad})),IF(${IN.manLoad}>0,D${mh + 3}/${IN.manLoad},""),"")`,
       "decimal",
     ],
     ["Electrician rate", IN.laborRate, "money"],

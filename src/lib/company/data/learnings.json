@@ -1,0 +1,358 @@
+{
+  "_note": "What Lumen learned from Candela's estimating calls and how each rule is used. Shown on the app's Settings page. Quotes are verbatim from the call transcripts, attributed to Candela and not to a person; status is built, partial, not_built or background.",
+  "calls": [
+    "Nov 24 2026",
+    "Dec 2 2026",
+    "Dec 8 2026"
+  ],
+  "sections": [
+    {
+      "id": "policy",
+      "title": "Candela's pricing policy",
+      "intro": "The markups Candela puts on every bid, as Candela set them out on Dec 8."
+    },
+    {
+      "id": "review",
+      "title": "Candela's review rules",
+      "intro": "What Candela changes when an outside estimate comes back."
+    },
+    {
+      "id": "risks",
+      "title": "What has cost Candela money",
+      "intro": "Mistakes that turned into losses, and what Lumen does to catch them."
+    },
+    {
+      "id": "bids",
+      "title": "How bids go out",
+      "intro": "What vendors and customers get from Candela."
+    },
+    {
+      "id": "results",
+      "title": "What past jobs and bids tell us",
+      "intro": "Where the money goes, and what would make Lumen's numbers better."
+    }
+  ],
+  "items": [
+    {
+      "id": "labor-rate",
+      "section": "policy",
+      "status": "built",
+      "title": "Labor is the job's prevailing wage, to the penny",
+      "learned": "Candela pays union prevailing wage, so the labor rate isn't a choice. It changes with the job's location: North Colonie used $111.63 an hour, and another job's base pay was $162 (about $240 with overhead and profit).",
+      "quote": "That is our labor rate, period. We have no choice in that prevailing wage. … So we have to use that to the penny.",
+      "source": "Candela, Dec 8 call, 45:06",
+      "used": "The Candela policy preset starts at $111.63 an hour. Every estimate carries a reminder to set this job's prevailing wage.",
+      "settings": [
+        "labor_rate"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "overhead",
+      "section": "policy",
+      "status": "built",
+      "title": "Overhead is 28.48% of labor only",
+      "learned": "The figure comes from Candela's accountant, and Candela considers it a little low. It goes on labor only; some contractors put about 15% on labor and material instead.",
+      "quote": "We have done the calculation and 28.48% is our overhead. … that is 28% of labor only.",
+      "source": "Candela, Dec 8 call, 45:06",
+      "used": "Overhead = labor dollars × 28.48%, on every tab.",
+      "settings": [
+        "overhead_pct_of_labor"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "profit",
+      "section": "policy",
+      "status": "built",
+      "title": "Profit starts at 20% of labor + material, and it's the only number to negotiate",
+      "learned": "When a customer asks for a lower price, the money comes out of profit; labor and overhead don't move. Savings from buying better or installing faster come back as profit.",
+      "quote": "That's on materials and labor. The only place we can change is right here.",
+      "source": "Candela, Dec 8 call, 46:11",
+      "used": "Profit = (labor + material) × 20%. To lower a price, lower this number, so the estimate still shows what was given up.",
+      "settings": [
+        "profit_pct"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "pm-on-labor",
+      "section": "policy",
+      "status": "built",
+      "title": "PM fees go on labor only (new policy)",
+      "learned": "Project-management time follows the hours, not the material. Candela's management agreed to the change; North Colonie was still bid the old way. On the Mason job, PM on labor and material came to about $400,000 against about $120,000 on labor only.",
+      "quote": "PM fees now are only going on a percentage of labor, not a percentage of the whole job. And it saves us quite a bit of money",
+      "source": "Candela, Dec 8 call, 46:11",
+      "used": "PM fees = labor × 10% in the Candela policy preset. The \"PM fees apply to\" setting switches a project back to labor + material, as the North Colonie and Newburgh presets do.",
+      "settings": [
+        "pm_pct",
+        "pm_basis"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "bond",
+      "section": "policy",
+      "status": "built",
+      "title": "Bond only when the bid requires one",
+      "learned": "The bond rate is fixed at 3.65%, but most bids don't call for a bond.",
+      "quote": "the bond is what it is. Most of the time we take this out.",
+      "source": "Candela, Dec 8 call, 46:11",
+      "used": "Bond = 3.65% of everything above it. Each estimate shows the bond amount with a reminder to set it to 0 when the bid doesn't require one.",
+      "settings": [
+        "bond_pct"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "placeholders",
+      "section": "policy",
+      "status": "built",
+      "title": "The outside estimators' rates are placeholders",
+      "learned": "The outside estimator's and Constructum's files come back with their own rates and markups (the Newburgh estimate used $200 an hour, 10% overhead, 5% GL & WC and 10% profit). Candela replaces them with its own numbers every time.",
+      "quote": "he fills these in, we edit them to what we need for the job, so all these calculations we'll redo based on that",
+      "source": "Candela, Nov 24 call, 25:00",
+      "used": "Lumen prices with Candela's numbers from the start. The Newburgh preset keeps the outside estimator's numbers only so that file can be compared.",
+      "settings": [],
+      "where": "rates"
+    },
+    {
+      "id": "min-hour",
+      "section": "review",
+      "status": "built",
+      "title": "One or two of an item get at least an hour each",
+      "learned": "A single four-way switch still means walking to the van, getting the ladder and going back for the part you didn't bring. Three or more keep the estimator's time.",
+      "quote": "he rounds, quantities of ones and twos up to an hour a lot of times",
+      "source": "Candela, Dec 2 call, 10:55",
+      "used": "Item and fixture lines with 1 or 2 units are raised to 1 hour each and noted in the line's Calc column. The review list shows the hours added. Lines you edited by hand are left alone.",
+      "settings": [
+        "small_qty_min_hours"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "no-padding",
+      "section": "review",
+      "status": "built",
+      "title": "Don't pad lines that have many units",
+      "learned": "On North Colonie, Candela's own review added 0.2 hours to each of 141 items, about 28 hours. Candela wondered whether added time like this helped them lose the bid.",
+      "quote": "Now here, 0.2 hours added, but there's 141 of them. … Maybe part of it's us by adding these",
+      "source": "Candela, Dec 8 call, 36:54",
+      "used": "The minimum-hours rule stops at 2 units, so it never adds time to a line of 141. Every hour Lumen adds is listed in the review flags, so you can see what it costs.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "temp-power",
+      "section": "review",
+      "status": "built",
+      "title": "Temporary lighting has to come down too",
+      "learned": "Estimators price putting temporary lighting up and forget taking it down. Candela's master electrician raises it by half (100 hours to 150) and never below a week: the outside estimator's 26 hours became one 35-hour week of seven-hour days.",
+      "quote": "Nobody ever remembers. We got to go back and take it all down too. So make that 150 hours instead of a hundred",
+      "source": "Candela, Nov 24 call, 42:46",
+      "used": "Temporary power and lighting = 3% of field hours (was 2%, the same +50%), never less than 35 hours, marked \"includes taking it down\".",
+      "settings": [
+        "temp_power_pct_of_hours",
+        "temp_power_min_hours"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "small-fa",
+      "section": "review",
+      "status": "built",
+      "title": "Small fire alarm scopes are priced in-house",
+      "learned": "When the fire alarm work is a couple of pull stations or a strobe, Candela's master electrician knows the price and they finish the bid without waiting for a vendor. Larger systems go out for a quote.",
+      "quote": "If it's small and it's only a couple pull stations or a strobe, he knows what those are, basically. So to finish the [bid], we'll put them in ourselves. If it's a large one, we'll send it off for quote.",
+      "source": "Candela, Nov 24 call, 42:46",
+      "used": "Up to 3 devices with no panel, Lumen puts the device price on the lines and sends no RFQ. That price is a placeholder from a whole-building quote, so a flag asks for your own.",
+      "settings": [
+        "fa_inhouse_max_devices"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "breakers",
+      "section": "review",
+      "status": "partial",
+      "title": "Price the big breakers too",
+      "learned": "The outside estimator stops pricing breakers at around 100–200 A and marks them \"labor only\". Candela's master electrician fills in what he knows they cost.",
+      "quote": "For whatever reason, once he gets to 100 or 200 amp breakers, he quits pricing.",
+      "source": "Candela, Nov 24 call, 42:46",
+      "used": "The cost book prices breakers up to 600 A. The material prices above 100 A aren't Candela's yet (one is an industry figure), so check them in the Cost book.",
+      "settings": [],
+      "where": "costbook"
+    },
+    {
+      "id": "red-quote",
+      "section": "review",
+      "status": "built",
+      "title": "A red \"quote\" line means: go get a quote",
+      "learned": "The outside estimator leaves vendor items at $0 in red. That's the signal that Candela has to get the price from a vendor (lighting, gear, fire alarm), so the file isn't finished until those come back.",
+      "quote": "So anytime I see this red, usually besides something that says quote, he's telling me, I need to go out and get quotes for the lights.",
+      "source": "Candela, Dec 2 call, 8:50",
+      "used": "Lumen never leaves a package at $0. Until you enter the vendor's quote it carries a budget allowance in yellow with a high-priority flag, and the RFQ names who to ask.",
+      "settings": [],
+      "where": "suppliers"
+    },
+    {
+      "id": "custom-fixture",
+      "section": "risks",
+      "status": "built",
+      "title": "Custom fixtures cost many times a standard one",
+      "learned": "An 8-ft diameter ring fixture was priced as an 8-ft straight fixture: $700 each instead of $14,000, and there were eight. Nobody caught it before the contract was signed. It cost over $100,000 on a job with about $300,000 of profit.",
+      "quote": "Eight-foot diameters were custom, and as opposed to the $700 a piece they put in, they were $14,000, and there was eight of them.",
+      "source": "Candela, Nov 24 call, 38:31",
+      "used": "Fixtures described as custom or special-order, or as a ring or round fixture 3 ft or more across, get a high-priority flag: get a firm quote.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "generic-fixture",
+      "section": "risks",
+      "status": "built",
+      "title": "Some fixture schedules don't name a product",
+      "learned": "The engineer's schedule sometimes gives an exact part number and sometimes only \"a four-foot fixture, 3000 K\". Then the vendor chooses the product, and the price depends on what they chose.",
+      "quote": "sometimes it gives you the exact part number, sometimes it just tells you it's a four-foot fixture with, you know, 3,000 Kelvin.",
+      "source": "Candela, Dec 2 call, 3:26",
+      "used": "Fixture types with no manufacturer or catalog number are listed in one flag, so you can check the vendor's proposal against the specification.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "ceiling-height",
+      "section": "risks",
+      "status": "partial",
+      "title": "High ceilings take more hours",
+      "learned": "On a job priced by Constructum, Candela is running 1,000–1,900 hours behind. Candela's best guess is that the estimate came straight off the drawings without seeing the site, for example work 20 ft up priced as if it were 10 ft.",
+      "quote": "Are they seeing that it was 20-foot high instead of 10-foot high? I don't know if they see those things necessarily on the drawing.",
+      "source": "Candela, Nov 24 call, 1:18:42",
+      "used": "Lumen reads ceiling heights on the sheets and flags work above 14 ft so a lift rental gets priced. It doesn't yet add labor hours for working at height.",
+      "settings": [
+        "lift_rental_months",
+        "lift_rental_per_month"
+      ],
+      "where": "rates"
+    },
+    {
+      "id": "addenda",
+      "section": "risks",
+      "status": "built",
+      "title": "Every bid comes with addenda",
+      "learned": "Customers keep sending addenda as questions come in. The estimator needs the complete drawing set plus every addendum, and an addendum often reissues sheets already in the set.",
+      "quote": "So normally, he wants a complete drawing set and all addendums as they come in.",
+      "source": "Candela, Dec 8 call, 27:50",
+      "used": "Upload the set and the addenda together (several PDFs at once). When a sheet number comes back with the same title, only the newest copy is selected, so nothing is counted twice; older copies are marked.",
+      "settings": [],
+      "where": "new"
+    },
+    {
+      "id": "project-manual",
+      "section": "risks",
+      "status": "not_built",
+      "title": "Scope hides in the project manual",
+      "learned": "Who furnishes what is often written in the project manual or responsibility matrix, not on the drawings. On Newburgh the GC was responsible for the rigging, a first in 43 jobs; another bid made Candela responsible for a generator's concrete pad.",
+      "quote": "Now, normally, we bid the rigging. That's the first job of 43 that I've ever did where the GC was responsible for it.",
+      "source": "Candela, Dec 8 call, 26:29",
+      "used": "Not built yet. Lumen reads the drawings only. It honors \"furnished by others\" notes it finds there, but it doesn't read the project manual.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "vendor-takeoffs",
+      "section": "bids",
+      "status": "partial",
+      "title": "Vendors do their own takeoffs",
+      "learned": "Candela sends the whole bid package to the lighting, gear and fire alarm vendors at the same time as the estimator, and plugs in each quote as it comes back.",
+      "quote": "And then I send the same thing to the lighting people, the gear people, the fire alarm people, and say, do your own takeoff.",
+      "source": "Candela, Nov 24 call, 27:17",
+      "used": "The Suppliers page and the Vendor RFQ list who gets each package and what Lumen counted, so a vendor's takeoff can be checked against Lumen's. Sending each vendor the drawings is still done by hand.",
+      "settings": [],
+      "where": "suppliers"
+    },
+    {
+      "id": "four-tabs",
+      "section": "bids",
+      "status": "built",
+      "title": "Theatrical jobs are broken out into four tabs",
+      "learned": "Theatrical customers want the price split into Electrical, AV, Theatrical and Rigging. All four are Candela's electrical work, split by system, and only the theatrical rigging (TR sheets) is broken out. Other jobs go on one tab.",
+      "quote": "So, these four tabs are just electrical. It's just broken out by base electrical, AV, theatrical, and rigging.",
+      "source": "Candela, Dec 8 call, 49:04",
+      "used": "Lumen sorts lines into the four tabs by the sheet they came from: TS sheets to AV, TL to Theatrical Lighting, rigging plans to Rigging, the rest to Electrical. Jobs without theatrical sheets come out as one Electrical tab.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "vendor-installs",
+      "section": "bids",
+      "status": "not_built",
+      "title": "Sometimes the AV vendor does the AV work",
+      "learned": "On some jobs Candela only does the electrical for the AV vendor, and the vendor installs the equipment. On others Candela's crew installs it.",
+      "quote": "We're only doing the electrical for the AV guy. He does all the AV part.",
+      "source": "Candela, Dec 8 call, 49:04",
+      "used": "Not built yet: Lumen always prices installing AV and theatrical equipment. Until there's a switch, exclude those lines on the Estimate tab when the vendor installs.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "scope-sheet",
+      "section": "bids",
+      "status": "built",
+      "title": "Send the customer the estimate without prices",
+      "learned": "Candela attaches the estimate with every price and hour column cut off. It shows the customer what's included and protects Candela: one customer spotted a $53,000 concrete pad they already had covered, and it came out of the bid.",
+      "quote": "I will cut all these columns off, anything that has pricing in it. Or, you know, our hours and just send them",
+      "source": "Candela, Nov 24 call, 45:42",
+      "used": "The \"Scope sheet, no prices\" download on each project: quantities, drawings and descriptions by tab, with no prices, hours, suppliers or internal allowances.",
+      "settings": [],
+      "where": "downloads"
+    },
+    {
+      "id": "deducts",
+      "section": "bids",
+      "status": "not_built",
+      "title": "Customers ask for deducts, adders and tax both ways",
+      "learned": "Customers may ask for fire alarm and communications priced as deducts, for tax included with a deduct for it, and for adders. On an adder Candela still has to put overhead, profit and tax on the vendor's price, and the order matters.",
+      "quote": "Does tax come before overhead and profit, after overhead? We're not accountants. We don't know.",
+      "source": "Candela, Nov 24 call, 1:23:35",
+      "used": "Not built yet. Lumen has no tax line and no deduct or adder breakouts.",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "loss",
+      "section": "results",
+      "status": "background",
+      "title": "\"Loss\" means jobs that come in under water, and bids lost on price",
+      "learned": "Delacorte (two years) and Valley (six months) came in at a wash. Ardsley, installed now, is over by 2,000–3,000 hours, probably about $400,000. Candela's read is that the outside estimators misjudge labor.",
+      "quote": "It seems to me like they don't know how to price the labor on the electrical side.",
+      "source": "Candela, Dec 2 call, 21:00",
+      "used": "Lumen's labor hours come from Candela's own estimates and can be corrected in the Cost book. Checking them against the actual hours of finished jobs is the next step.",
+      "settings": [],
+      "where": "costbook"
+    },
+    {
+      "id": "north-colonie",
+      "section": "results",
+      "status": "background",
+      "title": "North Colonie wasn't lost on markups",
+      "learned": "Candela bid about $7.6M; the low bid was $5.9M and the second $6.7M. Candela's overhead ($400K), profit ($659K), PM ($327K) and package profits came to $1.667M, short of the $1.7M gap. Even at cost, they would have lost.",
+      "quote": "We'd have still lost if we did it for no overhead, no profit, no PM.",
+      "source": "Candela, Dec 8 call, 33:24",
+      "used": "Cutting markups can't close a gap like that; quantities, hours and vendor prices can. Every Lumen line shows where its count came from (the Sheets and Calc columns).",
+      "settings": [],
+      "where": null
+    },
+    {
+      "id": "actual-hours",
+      "section": "results",
+      "status": "not_built",
+      "title": "Actual hours are in Foundation",
+      "learned": "Candela logs hours per job in Foundation's payroll, so the actual hours of finished jobs can be pulled. Candela also offered the Ardsley bid package.",
+      "quote": "I can pull up any job and show you how many hours we, we spent on through the payroll portion of the app.",
+      "source": "Candela, Dec 2 call, 28:56",
+      "used": "Not built yet: an import of actual hours to correct the cost book's labor units job by job.",
+      "settings": [],
+      "where": null
+    }
+  ]
+}

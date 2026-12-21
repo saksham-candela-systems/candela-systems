@@ -36,7 +36,7 @@ const BRANDING_PREFIX = "branding";
 /** Metadata for every configured asset — no bytes, so it stays cheap. */
 export const listBrandingAssets = createServerFn({ method: "GET" }).handler(
   async (): Promise<BrandingAssetInfo[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { brandingAssets } = await import("@/server/db/schema");
     const { desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -79,7 +79,7 @@ export const listBrandingAssets = createServerFn({ method: "GET" }).handler(
 export const getBrandingAssetBytes = createServerFn({ method: "GET" })
   .inputValidator((role: string) => role)
   .handler(async ({ data: role }): Promise<BrandingAssetBytes> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { brandingAssets } = await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -162,7 +162,7 @@ export const uploadBrandingAsset = createServerFn({ method: "POST" })
       throw new Error(check.message);
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { brandingAssets } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const { imageSize } = await import("@/server/imageSize");
@@ -223,7 +223,7 @@ export const clearBrandingAsset = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("change the company branding");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { brandingAssets } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

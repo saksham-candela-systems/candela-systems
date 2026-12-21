@@ -33,6 +33,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  CompanyPreferencesCard,
+  SupplierImportCard,
+} from "@/components/company/supplier-preferences";
 import { Textarea } from "@/components/ui/textarea";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import {
@@ -83,7 +87,15 @@ function VendorsPage() {
           <Dashboard />
         </TabsContent>
         <TabsContent value="suppliers">
-          <Suppliers />
+          <div className="flex flex-col gap-4">
+            <Suppliers />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <CompanyPreferencesCard />
+              </div>
+              <SupplierImportCard />
+            </div>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
@@ -286,6 +298,12 @@ function Suppliers() {
                       {s.name}{" "}
                       {s.fictional && (
                         <Badge variant="outline">fictional</Badge>
+                      )}{" "}
+                      {s.origin === "seed" && (
+                        <Badge variant="outline">historical source</Badge>
+                      )}{" "}
+                      {!s.email && (
+                        <Badge variant="secondary">contact incomplete</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-xs">

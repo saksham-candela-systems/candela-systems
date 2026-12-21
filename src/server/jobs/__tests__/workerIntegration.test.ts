@@ -41,10 +41,6 @@ vi.mock("@/server/takeoff/ai", () => ({
   invalidateAiCheck: vi.fn(),
   promptFingerprint: async () => ({ model: "m", hash: "h" }),
 }));
-vi.mock("@/server/takeoff/catalogueIndex", async () => {
-  const { buildCatalogueIndex } = await import("@/lib/takeoff/catalogueRates");
-  return { loadCatalogueIndex: async () => buildCatalogueIndex([]) };
-});
 vi.mock("drizzle-orm", async (importOriginal) => {
   const actual = await importOriginal<typeof import("drizzle-orm")>();
   const stubs = await import("@/services/db/__tests__/fakeSql");

@@ -1,6 +1,6 @@
 /**
  * Save a reviewed unit rate from a priced takeoff line as a new company
- * version of its cost-book entry. The starter row is never edited and
+ * version of its Price Book entry. The starter row is never edited and
  * already-issued estimates keep the rates they were priced with.
  */
 import { useMutation, useQuery } from "@tanstack/react-query";

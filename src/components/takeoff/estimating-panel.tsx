@@ -29,6 +29,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RuleConfig, RuleState } from "@/lib/estimating/adjustments";
 import type { AssemblyId } from "@/lib/estimating/assemblies";
+import { AssemblyScopeForms } from "./assembly-scope-forms";
 import type { EstimatingConfig } from "@/lib/estimating/config";
 import {
   BASE_LABEL,
@@ -693,7 +694,7 @@ export function EstimatingPanel({
             Lumen PRELIMINARY ALLOWANCE profile — disabled until selected.
             Quantities are assumed allowances, never measured; wire/conduit are
             historical templates, not engineered sizing. Rates come from the
-            project's selected cost book.
+            project's selected Price Book.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 text-sm">
@@ -742,9 +743,9 @@ export function EstimatingPanel({
                         {c.label}: {asm.overrides[c.id]?.perPoint ?? c.perPoint}{" "}
                         FT/point ·
                         <Input
-                          aria-label={`${c.label} cost-book item`}
+                          aria-label={`${c.label} Price Book item`}
                           className="h-6 w-36 text-xs"
-                          placeholder="cost-book key"
+                          placeholder="Price Book key"
                           defaultValue={
                             asm.overrides[c.id]?.key === undefined
                               ? (c.key ?? "")
@@ -770,6 +771,17 @@ export function EstimatingPanel({
                 </div>
               ))}
             </div>
+          )}
+          {asm.enabled && (
+            <AssemblyScopeForms
+              asm={asm}
+              setAsm={setAsm}
+              buildings={[
+                ...new Set(
+                  (d.prepared?.assemblies ?? []).map((a) => a.building),
+                ),
+              ]}
+            />
           )}
           {(d.prepared?.assemblies.length ?? 0) > 0 && (
             <table className="w-full text-xs">

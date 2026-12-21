@@ -81,7 +81,7 @@ export type FileRow = {
 
 export const listAllFiles = createServerFn({ method: "GET" }).handler(
   async (): Promise<FileRow[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files, projects } = await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -109,7 +109,7 @@ export const listAllFiles = createServerFn({ method: "GET" }).handler(
 export const listFilesByProject = createServerFn({ method: "GET" })
   .inputValidator((projectId: number) => projectId)
   .handler(async ({ data: projectId }): Promise<FileRow[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files, projects } = await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -185,7 +185,7 @@ export const uploadAuditFile = createServerFn({ method: "POST" })
       }
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const db = await getDb();
 
@@ -267,7 +267,7 @@ export const reattachFileContent = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("re-attach a document");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -313,7 +313,7 @@ export type FileBytesForParsing =
 export const getFileBytesForParsing = createServerFn({ method: "GET" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }): Promise<FileBytesForParsing> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -432,7 +432,7 @@ export const deleteAuditFile = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("delete documents");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -479,7 +479,7 @@ export const deleteAuditFile = createServerFn({ method: "POST" })
 export const getFilePreview = createServerFn({ method: "GET" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }): Promise<FilePreviewResult> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -595,7 +595,7 @@ export const getFileDownloadUrlByKey = createServerFn({ method: "GET" })
 export const getFileDownloadUrl = createServerFn({ method: "GET" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }): Promise<FileDownloadResult> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

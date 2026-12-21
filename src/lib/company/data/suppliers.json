@@ -1,0 +1,68 @@
+{
+  "_note": "Who gets the vendor RFQ for each package. The first supplier is where the RFQ is sent; the others are alternates. A vendor typed on a project's quote overrides this for that project. Names and prices come from the Shaker HS estimate (bid due 2026-11-12). Contact details are blank until someone fills them in.",
+  "company": "Candela Systems Corporation",
+  "packages": {
+    "lighting": [
+      {
+        "name": "Quality Lighting",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "Quoted Shaker HS lighting: $588,750 base, $10,750 on an alternate"
+      }
+    ],
+    "gear": [
+      {
+        "name": "Aura",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "Quoted Shaker HS switchgear: $47,799 (carried as $50,000)"
+      }
+    ],
+    "fire_alarm": [
+      {
+        "name": "JCI",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "Quoted Shaker HS fire alarm: $355,000"
+      }
+    ],
+    "av": [
+      {
+        "name": "RKL",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "Priced Shaker HS AV: $530,783 after $25,000 of projection screens was removed; Candela added 10%"
+      },
+      {
+        "name": "Edward Simon & Company",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "Sent a Shaker HS AV price of $379,401 after the bid; the estimate notes it was missing rigging and of doubtful quality"
+      }
+    ],
+    "theatrical": [
+      {
+        "name": "RKL",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "Priced Shaker HS theatrical lighting and rigging together: $1,628,019; Candela added 10%"
+      }
+    ],
+    "rigging": [
+      {
+        "name": "RKL",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "note": "On Shaker HS, rigging was priced inside RKL's theatrical number"
+      }
+    ],
+    "generator": []
+  }
+}

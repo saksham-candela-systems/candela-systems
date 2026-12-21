@@ -4,6 +4,7 @@
  * issues and history. Every number shown comes from the server's prepared
  * estimate (the same one the policy trace, workbook and snapshots use).
  */
+import { PackageSupplierProposal } from "@/components/company/package-supplier-proposal";
 import {
   IconAlertTriangle,
   IconCheck,
@@ -77,6 +78,7 @@ import {
   saveQuote,
   saveVendorProjectSettings,
   setPackageSuppliers,
+  reconfirmQuoteScope,
   transitionQuote,
   updatePackage,
   uploadQuoteEvidence,
@@ -434,15 +436,11 @@ function IssueList({
               </span>
             )}
           </span>
-          {onResolve &&
-            !i.resolution &&
-            ["custom_fixture", "missing_model", "fa_small_scope"].includes(
-              i.category,
-            ) && (
-              <Button size="sm" variant="ghost" onClick={() => onResolve(i)}>
-                Record review
-              </Button>
-            )}
+          {onResolve && !i.resolution && i.acknowledgeable && (
+            <Button size="sm" variant="ghost" onClick={() => onResolve(i)}>
+              Record review
+            </Button>
+          )}
         </li>
       ))}
     </ul>
@@ -905,6 +903,35 @@ function QuoteRow({
               {LIFECYCLE_LABEL[s]}
             </Button>
           ))}
+          {q.status === "accepted" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                const reason = window.prompt(
+                  "Why does the accepted price still cover the current scope?",
+                );
+                if (!reason) return;
+                try {
+                  await reconfirmQuoteScope({
+                    data: {
+                      quoteId: q.id,
+                      requestId: rid(),
+                      baseRevision: q.revision,
+                      reason,
+                    },
+                  });
+                  onChanged();
+                } catch (e) {
+                  toast.error(
+                    e instanceof Error ? e.message : "Could not save.",
+                  );
+                }
+              }}
+            >
+              Re-confirm scope
+            </Button>
+          )}
           {q.status === "under_review" && (
             <Button size="sm" onClick={onAccept}>
               <IconCheck className="size-4" /> Accept…
@@ -1863,6 +1890,12 @@ function SupplierPicker({
           Add
         </Button>
       </div>
+      <PackageSupplierProposal
+        packageType={pkg.packageType}
+        selectedSupplierIds={pkg.suppliers.flatMap((s) =>
+          s.supplierId ? [s.supplierId] : [],
+        )}
+      />
       <p className="text-xs text-muted-foreground">
         Each supplier receives an alternative RFQ for the same package; their
         quotes never add together.

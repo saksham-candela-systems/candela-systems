@@ -35,7 +35,7 @@ export const searchSourceQuotes = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<SourceSearch> => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("search previous quotes");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes, projects, lineItems } = await import("@/server/db/schema");
     const { desc, eq, inArray } = await import("drizzle-orm");
     const { rankSourceQuotes } = await import("@/lib/quickQuoteSource");

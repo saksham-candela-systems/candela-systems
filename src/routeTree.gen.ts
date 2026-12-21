@@ -19,6 +19,7 @@ import { Route as ProtectedSettingsRouteImport } from './routes/_protected/setti
 import { Route as ProtectedRateCatalogueRouteImport } from './routes/_protected/rate-catalogue'
 import { Route as ProtectedPromptConfigsRouteImport } from './routes/_protected/prompt-configs'
 import { Route as ProtectedProfileRouteImport } from './routes/_protected/profile'
+import { Route as ProtectedPriceBookRouteImport } from './routes/_protected/price-book'
 import { Route as ProtectedNewQuoteRouteImport } from './routes/_protected/new-quote'
 import { Route as ProtectedManagerRouteImport } from './routes/_protected/manager'
 import { Route as ProtectedLumenAiRouteImport } from './routes/_protected/lumen-ai'
@@ -30,6 +31,7 @@ import { Route as ProtectedAuditsRouteImport } from './routes/_protected/audits'
 import { Route as ProtectedApprovalsRouteImport } from './routes/_protected/approvals'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api.trpc.$'
 import { Route as ApiTakeoffExportsIdRouteImport } from './routes/api.takeoff-exports.$id'
+import { Route as ApiScopeExportIdRouteImport } from './routes/api.scope-export.$id'
 import { Route as ApiLightingPageIdRouteImport } from './routes/api.lighting-page.$id'
 import { Route as ApiLightingExportIdRouteImport } from './routes/api.lighting-export.$id'
 import { Route as ApiFilesIdRouteImport } from './routes/api.files.$id'
@@ -89,6 +91,11 @@ const ProtectedProfileRoute = ProtectedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedPriceBookRoute = ProtectedPriceBookRouteImport.update({
+  id: '/price-book',
+  path: '/price-book',
+  getParentRoute: () => ProtectedRoute,
+} as any)
 const ProtectedNewQuoteRoute = ProtectedNewQuoteRouteImport.update({
   id: '/new-quote',
   path: '/new-quote',
@@ -142,6 +149,11 @@ const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
 const ApiTakeoffExportsIdRoute = ApiTakeoffExportsIdRouteImport.update({
   id: '/api/takeoff-exports/$id',
   path: '/api/takeoff-exports/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiScopeExportIdRoute = ApiScopeExportIdRouteImport.update({
+  id: '/api/scope-export/$id',
+  path: '/api/scope-export/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLightingPageIdRoute = ApiLightingPageIdRouteImport.update({
@@ -206,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/lumen-ai': typeof ProtectedLumenAiRoute
   '/manager': typeof ProtectedManagerRoute
   '/new-quote': typeof ProtectedNewQuoteRoute
+  '/price-book': typeof ProtectedPriceBookRoute
   '/profile': typeof ProtectedProfileRoute
   '/prompt-configs': typeof ProtectedPromptConfigsRoute
   '/rate-catalogue': typeof ProtectedRateCatalogueRoute
@@ -220,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/lighting-export/$id': typeof ApiLightingExportIdRoute
   '/api/lighting-page/$id': typeof ApiLightingPageIdRoute
+  '/api/scope-export/$id': typeof ApiScopeExportIdRoute
   '/api/takeoff-exports/$id': typeof ApiTakeoffExportsIdRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/library/import/$importId': typeof ProtectedLibraryImportImportIdRoute
@@ -236,6 +250,7 @@ export interface FileRoutesByTo {
   '/lumen-ai': typeof ProtectedLumenAiRoute
   '/manager': typeof ProtectedManagerRoute
   '/new-quote': typeof ProtectedNewQuoteRoute
+  '/price-book': typeof ProtectedPriceBookRoute
   '/profile': typeof ProtectedProfileRoute
   '/prompt-configs': typeof ProtectedPromptConfigsRoute
   '/rate-catalogue': typeof ProtectedRateCatalogueRoute
@@ -251,6 +266,7 @@ export interface FileRoutesByTo {
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/lighting-export/$id': typeof ApiLightingExportIdRoute
   '/api/lighting-page/$id': typeof ApiLightingPageIdRoute
+  '/api/scope-export/$id': typeof ApiScopeExportIdRoute
   '/api/takeoff-exports/$id': typeof ApiTakeoffExportsIdRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/library/import/$importId': typeof ProtectedLibraryImportImportIdRoute
@@ -269,6 +285,7 @@ export interface FileRoutesById {
   '/_protected/lumen-ai': typeof ProtectedLumenAiRoute
   '/_protected/manager': typeof ProtectedManagerRoute
   '/_protected/new-quote': typeof ProtectedNewQuoteRoute
+  '/_protected/price-book': typeof ProtectedPriceBookRoute
   '/_protected/profile': typeof ProtectedProfileRoute
   '/_protected/prompt-configs': typeof ProtectedPromptConfigsRoute
   '/_protected/rate-catalogue': typeof ProtectedRateCatalogueRoute
@@ -284,6 +301,7 @@ export interface FileRoutesById {
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/lighting-export/$id': typeof ApiLightingExportIdRoute
   '/api/lighting-page/$id': typeof ApiLightingPageIdRoute
+  '/api/scope-export/$id': typeof ApiScopeExportIdRoute
   '/api/takeoff-exports/$id': typeof ApiTakeoffExportsIdRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/_protected/library/import/$importId': typeof ProtectedLibraryImportImportIdRoute
@@ -303,6 +321,7 @@ export interface FileRouteTypes {
     | '/lumen-ai'
     | '/manager'
     | '/new-quote'
+    | '/price-book'
     | '/profile'
     | '/prompt-configs'
     | '/rate-catalogue'
@@ -317,6 +336,7 @@ export interface FileRouteTypes {
     | '/api/files/$id'
     | '/api/lighting-export/$id'
     | '/api/lighting-page/$id'
+    | '/api/scope-export/$id'
     | '/api/takeoff-exports/$id'
     | '/api/trpc/$'
     | '/library/import/$importId'
@@ -333,6 +353,7 @@ export interface FileRouteTypes {
     | '/lumen-ai'
     | '/manager'
     | '/new-quote'
+    | '/price-book'
     | '/profile'
     | '/prompt-configs'
     | '/rate-catalogue'
@@ -348,6 +369,7 @@ export interface FileRouteTypes {
     | '/api/files/$id'
     | '/api/lighting-export/$id'
     | '/api/lighting-page/$id'
+    | '/api/scope-export/$id'
     | '/api/takeoff-exports/$id'
     | '/api/trpc/$'
     | '/library/import/$importId'
@@ -365,6 +387,7 @@ export interface FileRouteTypes {
     | '/_protected/lumen-ai'
     | '/_protected/manager'
     | '/_protected/new-quote'
+    | '/_protected/price-book'
     | '/_protected/profile'
     | '/_protected/prompt-configs'
     | '/_protected/rate-catalogue'
@@ -380,6 +403,7 @@ export interface FileRouteTypes {
     | '/api/files/$id'
     | '/api/lighting-export/$id'
     | '/api/lighting-page/$id'
+    | '/api/scope-export/$id'
     | '/api/takeoff-exports/$id'
     | '/api/trpc/$'
     | '/_protected/library/import/$importId'
@@ -393,6 +417,7 @@ export interface RootRouteChildren {
   ApiFilesIdRoute: typeof ApiFilesIdRoute
   ApiLightingExportIdRoute: typeof ApiLightingExportIdRoute
   ApiLightingPageIdRoute: typeof ApiLightingPageIdRoute
+  ApiScopeExportIdRoute: typeof ApiScopeExportIdRoute
   ApiTakeoffExportsIdRoute: typeof ApiTakeoffExportsIdRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
 }
@@ -467,6 +492,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProtectedProfileRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/price-book': {
+      id: '/_protected/price-book'
+      path: '/price-book'
+      fullPath: '/price-book'
+      preLoaderRoute: typeof ProtectedPriceBookRouteImport
       parentRoute: typeof ProtectedRoute
     }
     '/_protected/new-quote': {
@@ -546,6 +578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTakeoffExportsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/scope-export/$id': {
+      id: '/api/scope-export/$id'
+      path: '/api/scope-export/$id'
+      fullPath: '/api/scope-export/$id'
+      preLoaderRoute: typeof ApiScopeExportIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/lighting-page/$id': {
       id: '/api/lighting-page/$id'
       path: '/api/lighting-page/$id'
@@ -622,6 +661,7 @@ interface ProtectedRouteChildren {
   ProtectedLumenAiRoute: typeof ProtectedLumenAiRoute
   ProtectedManagerRoute: typeof ProtectedManagerRoute
   ProtectedNewQuoteRoute: typeof ProtectedNewQuoteRoute
+  ProtectedPriceBookRoute: typeof ProtectedPriceBookRoute
   ProtectedProfileRoute: typeof ProtectedProfileRoute
   ProtectedPromptConfigsRoute: typeof ProtectedPromptConfigsRoute
   ProtectedRateCatalogueRoute: typeof ProtectedRateCatalogueRoute
@@ -646,6 +686,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedLumenAiRoute: ProtectedLumenAiRoute,
   ProtectedManagerRoute: ProtectedManagerRoute,
   ProtectedNewQuoteRoute: ProtectedNewQuoteRoute,
+  ProtectedPriceBookRoute: ProtectedPriceBookRoute,
   ProtectedProfileRoute: ProtectedProfileRoute,
   ProtectedPromptConfigsRoute: ProtectedPromptConfigsRoute,
   ProtectedRateCatalogueRoute: ProtectedRateCatalogueRoute,
@@ -672,6 +713,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFilesIdRoute: ApiFilesIdRoute,
   ApiLightingExportIdRoute: ApiLightingExportIdRoute,
   ApiLightingPageIdRoute: ApiLightingPageIdRoute,
+  ApiScopeExportIdRoute: ApiScopeExportIdRoute,
   ApiTakeoffExportsIdRoute: ApiTakeoffExportsIdRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
 }

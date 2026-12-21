@@ -2687,6 +2687,10 @@ export const vendorSuppliers = pgTable(
     notes: text("notes"),
     preferredRank: integer("preferred_rank"),
     fictional: boolean("fictional").notNull().default(false),
+    /** user | seed — seeded historical source records are never test fixtures. */
+    origin: text("origin").$type<"user" | "seed">().notNull().default("user"),
+    externalId: text("external_id"),
+    sourceRaw: text("source_raw"),
     active: boolean("active").notNull().default(true),
     revision: integer("revision").notNull().default(1),
     createdByKey: text("created_by_key"),
@@ -2738,6 +2742,8 @@ export const vendorPackages = pgTable(
     budgetException: text("budget_exception"),
     smallFa: text("small_fa"),
     resolutions: text("resolutions").notNull().default("[]"),
+    /** JSON {kind:"not_required", reason, by, at} — reviewed disposition. */
+    disposition: text("disposition"),
     fictional: boolean("fictional").notNull().default(false),
     revision: integer("revision").notNull().default(1),
     createdByKey: text("created_by_key"),
@@ -2812,6 +2818,10 @@ export const vendorQuotes = pgTable(
     vendorItems: text("vendor_items").notNull().default("[]"),
     evidence: text("evidence").notNull().default("[]"),
     subcontractTreatment: text("subcontract_treatment"),
+    /** JSON ScopeFingerprint[] frozen at acceptance (null = not frozen). */
+    scopeFingerprints: text("scope_fingerprints"),
+    /** JSON {reason, by, at, takeoffId} of the last scope re-confirmation. */
+    scopeConfirmation: text("scope_confirmation"),
     reviewerKey: text("reviewer_key"),
     decisionReason: text("decision_reason"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -2867,6 +2877,8 @@ export const vendorEvents = pgTable(
     payload: text("payload"),
     actorKey: text("actor_key"),
     actorName: text("actor_name"),
+    /** JSON result returned to the original request (idempotent retry). */
+    result: text("result"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2902,12 +2914,19 @@ export const vendorRfqs = pgTable(
     scopeHash: text("scope_hash").notNull(),
     fileSha256: text("file_sha256").notNull(),
     rows: text("rows").notNull(),
+    requestId: text("request_id"),
+    fileName: text("file_name"),
+    fileBase64: text("file_base64"),
+    generatedAt: text("generated_at"),
     createdByKey: text("created_by_key"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("vendor_rfqs_project_idx").on(t.projectId)],
+  (t) => [
+    index("vendor_rfqs_project_idx").on(t.projectId),
+    uniqueIndex("vendor_rfqs_project_version_idx").on(t.projectId, t.version),
+  ],
 );
 
 export const vendorPackagesRelations = relations(
@@ -2923,3 +2942,152 @@ export const vendorQuotesRelations = relations(vendorQuotes, ({ one }) => ({
 export type VendorSupplier = typeof vendorSuppliers.$inferSelect;
 export type VendorPackage = typeof vendorPackages.$inferSelect;
 export type VendorQuote = typeof vendorQuotes.$inferSelect;
+
+// ─── Part 5: company knowledge, supplier preferences, company defaults ─────
+
+/** Immutable versioned source imports (learnings.json, suppliers.json, defaults.json). */
+export const companySourceImports = pgTable(
+  "company_source_imports",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    kind: text("kind")
+      .$type<"learnings" | "suppliers" | "defaults">()
+      .notNull(),
+    sourceName: text("source_name").notNull(),
+    sha256: text("sha256").notNull(),
+    byteLength: integer("byte_length").notNull(),
+    raw: text("raw").notNull(),
+    result: text("result").notNull().default("{}"),
+    actorKey: text("actor_key"),
+    actorName: text("actor_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("company_source_imports_sha_idx").on(t.kind, t.sha256)],
+);
+
+/** One immutable row per historical learning record. */
+export const companyKnowledgeItems = pgTable(
+  "company_knowledge_items",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    importId: integer("import_id")
+      .notNull()
+      .references(() => companySourceImports.id),
+    externalId: text("external_id").notNull(),
+    position: integer("position").notNull(),
+    sectionId: text("section_id").notNull(),
+    sectionTitle: text("section_title").notNull(),
+    sectionIntro: text("section_intro").notNull(),
+    title: text("title").notNull(),
+    learned: text("learned").notNull(),
+    quote: text("quote").notNull(),
+    source: text("source").notNull(),
+    callDate: text("call_date"),
+    timecode: text("timecode"),
+    settingsKeys: text("settings_keys").notNull().default("[]"),
+    lumenWhere: text("lumen_where"),
+    lumenStatus: text("lumen_status").notNull(),
+    lumenUsed: text("lumen_used").notNull(),
+    raw: text("raw").notNull(),
+  },
+  (t) => [
+    uniqueIndex("company_knowledge_items_ext_idx").on(t.importId, t.externalId),
+  ],
+);
+
+/** Append-only current Candela practice versions mapped to a knowledge record. */
+export const companyPractices = pgTable(
+  "company_practices",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    knowledgeExternalId: text("knowledge_external_id").notNull(),
+    version: integer("version").notNull(),
+    status: text("status")
+      .$type<"implemented" | "partial" | "not_implemented" | "background">()
+      .notNull(),
+    verificationScope: text("verification_scope").notNull(),
+    location: text("location").notNull(),
+    explanation: text("explanation").notNull(),
+    linkPath: text("link_path"),
+    effectiveDate: text("effective_date").notNull(),
+    owner: text("owner"),
+    reviewer: text("reviewer"),
+    reason: text("reason").notNull(),
+    requestId: text("request_id").notNull(),
+    actorKey: text("actor_key"),
+    actorName: text("actor_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("company_practices_ver_idx").on(
+      t.knowledgeExternalId,
+      t.version,
+    ),
+    uniqueIndex("company_practices_req_idx").on(t.requestId),
+  ],
+);
+
+/** Company per-package supplier preference (distinct from project assignment). */
+export const vendorSupplierPreferences = pgTable(
+  "vendor_supplier_preferences",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    workspaceKey: text("workspace_key").notNull().default("default"),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => vendorSuppliers.id),
+    packageType: text("package_type").notNull(),
+    rank: integer("rank").notNull(),
+    note: text("note"),
+    origin: text("origin").$type<"user" | "seed">().notNull().default("user"),
+    externalId: text("external_id"),
+    sourceRaw: text("source_raw"),
+    userEdited: boolean("user_edited").notNull().default(false),
+    revision: integer("revision").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("vendor_supplier_prefs_idx").on(
+      t.workspaceKey,
+      t.packageType,
+      t.supplierId,
+    ),
+  ],
+);
+
+/** Versioned company estimating defaults (policy / adjustments / assemblies). */
+export const companyDefaultVersions = pgTable(
+  "company_default_versions",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    workspaceKey: text("workspace_key").notNull().default("default"),
+    version: integer("version").notNull(),
+    values: text("values").notNull(),
+    source: text("source").notNull(),
+    reason: text("reason").notNull(),
+    requestId: text("request_id").notNull(),
+    actorKey: text("actor_key"),
+    actorName: text("actor_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("company_default_versions_ver_idx").on(
+      t.workspaceKey,
+      t.version,
+    ),
+    uniqueIndex("company_default_versions_req_idx").on(t.requestId),
+  ],
+);
+export type CompanyKnowledgeItem = typeof companyKnowledgeItems.$inferSelect;
+export type CompanyPractice = typeof companyPractices.$inferSelect;

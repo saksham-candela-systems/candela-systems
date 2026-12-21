@@ -2,7 +2,7 @@
  * Builds the multi-trade bid takeoff from page records and the lighting
  * result: sheet index, items per trade from legends/schedules, per-sheet
  * drawn counts on the latest issue, CSI sections from the specs, and the
- * open-item list. Pricing is applied separately (`applyRates`). Pure.
+ * open-item list. Pricing is applied separately (`applyCostBookRates`). Pure.
  */
 import {
   normalizeType,

@@ -7,7 +7,7 @@ export const locateDrawingRead = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("view drawing results");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files, takeoffRuns, projectDrafts } = await import(
       "@/server/db/schema"
     );
@@ -109,7 +109,7 @@ export const addDrawingItems = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireViewer } = await import("@/server/viewer");
     const viewer = await requireViewer("add drawing items");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const S = await import("@/server/db/schema");
     const { eq, and, inArray } = await import("drizzle-orm");
     const db = await getDb();
@@ -206,7 +206,7 @@ export const applyDrawingChange = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireViewer } = await import("@/server/viewer");
     const viewer = await requireViewer("apply a reviewed drawing change");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const S = await import("@/server/db/schema");
     const { and, eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -314,7 +314,7 @@ export const getDrawingEvidence = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("view drawing evidence");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const S = await import("@/server/db/schema");
     const { and, eq, inArray } = await import("drizzle-orm");
     const db = await getDb();

@@ -67,6 +67,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ReferenceComparePanel } from "./reference-compare-panel";
 import {
   LIGHTING_PROCESSING,
   LIGHTING_STATUS_LABEL,
@@ -203,6 +204,15 @@ export function LightingTakeoffView({
                 <IconDownload className="size-4" /> Export Excel
               </Button>
             )}
+            {r?.bid && (
+              <a
+                href={`/api/scope-export/${v.id}`}
+                download
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                <IconDownload className="size-4" /> Scope sheet (no prices)
+              </a>
+            )}
           </div>
         </CardHeader>
         {(processing || v.error || driver.error) && (
@@ -268,7 +278,15 @@ export function LightingTakeoffView({
             <TabsTrigger value="policy">Estimating policy</TabsTrigger>
           )}
           {r?.bid && <TabsTrigger value="vendors">Vendor quotes</TabsTrigger>}
+          {r?.bid && (
+            <TabsTrigger value="reference">Reference check</TabsTrigger>
+          )}
         </TabsList>
+        {r?.bid && (
+          <TabsContent value="reference">
+            <ReferenceComparePanel projectId={projectId} takeoffId={v.id} />
+          </TabsContent>
+        )}
         {r?.bid && (
           <TabsContent value="bid">
             <BidEstimateCard view={v} />
@@ -865,7 +883,7 @@ function BidEstimateCard({ view }: { view: View }) {
         </p>
         {view.result?.bid?.costBook && (
           <p className="text-xs text-muted-foreground">
-            Rates from cost book "{view.result.bid.costBook.title}" —{" "}
+            Rates from Price Book "{view.result.bid.costBook.title}" —{" "}
             {view.result.bid.costBook.label}.
           </p>
         )}

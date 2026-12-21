@@ -1,0 +1,102 @@
+{
+  "_comment": "Default estimate settings. Every value can be changed per project in the app. Sources are noted next to each group.",
+  "presets": {
+    "candela": {
+      "label": "Candela policy (Dec 2026): PM on labor only",
+      "_source": "Candela policy from the Dec 8 2026 call: labor at the job's prevailing wage to the penny (North Colonie used $111.63), overhead 28.48% of labor only (their accountant's figure), profit starts at 20% of labor + material and is the only number to negotiate, PM fees now 10% of labor only (agreed by Candela's management; North Colonie still had it on the whole job), GL & WC inside overhead, bond 3.65% when the bid requires one.",
+      "labor_rate": 111.63,
+      "overhead_pct_of_labor": 28.48,
+      "gl_wc_pct_of_labor": 0,
+      "profit_pct": 20,
+      "pm_pct": 10,
+      "pm_basis": "labor",
+      "bond_pct": 3.65
+    },
+    "shs": {
+      "label": "North Colonie / Shaker HS as bid (Nov 2026): PM on whole job",
+      "labor_rate": 111.63,
+      "overhead_pct_of_labor": 28.48,
+      "gl_wc_pct_of_labor": 0,
+      "profit_pct": 20,
+      "pm_pct": 10,
+      "bond_pct": 3.65,
+      "pm_basis": "total"
+    },
+    "nfa": {
+      "label": "Newburgh NFA, outside estimator's file as sent (placeholder rates)",
+      "labor_rate": 200,
+      "overhead_pct_of_labor": 10,
+      "gl_wc_pct_of_labor": 5,
+      "profit_pct": 10,
+      "pm_pct": 10,
+      "bond_pct": 3.65,
+      "pm_basis": "total"
+    }
+  },
+  "default_preset": "candela",
+  "adjustments": {
+    "_comment": "Costs the past estimates did not carry as separate lines. Each shows as its own line so it can be switched off.",
+    "renovation_labor_factor_pct": 10,
+    "renovation_factor_auto": true,
+    "small_tools_consumables_pct_of_labor": 3,
+    "material_waste_pct": 5,
+    "contingency_pct": 5,
+    "material_escalation_pct": 0,
+    "lift_rental_months": 0,
+    "lift_rental_per_month": 3200,
+    "supervision_pct_of_hours": 0,
+    "_review_rules": "Candela's review rules from the Nov 24 and Dec 2 2026 calls: a line with 1 or 2 items gets at least 1 hour each (walk to the van, ladder, wrong part); temporary power and lighting includes taking it down, never less than one 35-hour week (7-hour days). A fire alarm scope of a few devices (\"a couple pull stations or a strobe\", Nov 24 call) is priced by Candela instead of going out for a quote.",
+    "small_qty_min_hours": 1,
+    "small_qty_max": 2,
+    "temp_power_pct_of_hours": 3,
+    "temp_power_min_hours": 35,
+    "fa_inhouse_max_devices": 3
+  },
+  "wiring_allowances": {
+    "_comment": "Branch circuit conduit and wire per point. Calibrated from the past estimates: SHS ~19 LF of 3/4in conduit per lighting/device point, NFA ~21.",
+    "lighting_lf_per_point": 20,
+    "lighting_wires": 3,
+    "device_lf_per_point": 30,
+    "device_wires": 3,
+    "equipment_lf_per_connection": 50,
+    "equipment_wires": 3,
+    "fa_lf_per_device": 40,
+    "data_cables_per_outlet": 2,
+    "data_lf_per_cable": 120,
+    "security_lf_per_device": 150,
+    "av_lf_per_device": 60,
+    "theatrical_lf_per_device": 60,
+    "default_feeder_length_ft": 75
+  },
+  "lighting_budget_per_fixture": {
+    "_comment": "Used only when no lighting vendor quote is entered. Calibrated so a school mix averages ~$520/fixture (SHS Quality Lighting quote $588,750 for ~1,070 fixtures + 536 LF).",
+    "downlight": 380,
+    "troffer_flat_panel": 320,
+    "linear_suspended": 650,
+    "linear_recessed": 420,
+    "linear_surface_strip": 220,
+    "wall_sconce": 450,
+    "high_bay": 650,
+    "exit_sign": 220,
+    "emergency_unit": 300,
+    "exterior_wall": 600,
+    "site_pole": 4500,
+    "track": 180,
+    "linear_per_ft": 90,
+    "step_aisle_per_ft": 90,
+    "vaportight": 320,
+    "decorative": 1200,
+    "theatrical": 3500,
+    "other": 450,
+    "emergency_battery_adder": 180
+  },
+  "packages": {
+    "lighting": "Lighting fixture package",
+    "gear": "Switchgear / panelboards / transformers",
+    "fire_alarm": "Fire alarm system (vendor)",
+    "av": "Audio-visual equipment",
+    "theatrical": "Theatrical lighting & controls",
+    "rigging": "Rigging & stage curtains",
+    "generator": "Generator"
+  }
+}

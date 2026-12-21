@@ -43,6 +43,7 @@ vi.mock("drizzle-orm", async (importOriginal) => {
  * race.
  */
 await import("@/lib/db");
+await import("@/server/dbHandle");
 
 const { FakeDb } = await import("./fakeDb");
 const schema = await import("@/server/db/schema");

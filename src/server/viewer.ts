@@ -40,12 +40,18 @@ export type ViewerIdentity = {
   /** Lower-cased email, or null when the platform couldn't tell us. */
   email: string | null;
   name: string | null;
+  /**
+   * The platform's stable user id when it reports one. Used for attribution
+   * when no email/name profile is available; never derived from the token.
+   */
+  subjectId?: string | null;
 };
 
 const ANONYMOUS: ViewerIdentity = {
   authenticated: false,
   email: null,
   name: null,
+  subjectId: null,
 };
 
 /** The raw workspace token, when the request carries one. */
@@ -64,9 +70,11 @@ export function hasPlatformSession(): boolean {
  * Null on any failure — an unreachable platform must degrade to "unknown",
  * never to "somebody else".
  */
-async function resolvePlatformUser(
-  token: string,
-): Promise<{ email: string | null; name: string | null } | null> {
+async function resolvePlatformUser(token: string): Promise<{
+  email: string | null;
+  name: string | null;
+  subjectId: string | null;
+} | null> {
   try {
     const apiBase =
       process.env.VITE_API_BASE_URL ?? process.env.AIS_API_BASE_URL ?? "";
@@ -84,9 +92,17 @@ async function resolvePlatformUser(
     );
     if (!res.ok) return null;
     const json = (await res.json()) as {
-      data?: { attributes?: { email?: string; name?: string } };
+      data?: {
+        id?: string | number;
+        attributes?: { email?: string; name?: string };
+      };
     };
+    const rawId = json.data?.id;
     return {
+      subjectId:
+        rawId === undefined || rawId === null || String(rawId).trim() === ""
+          ? null
+          : String(rawId).trim(),
       email: json.data?.attributes?.email?.toLowerCase().trim() || null,
       name: json.data?.attributes?.name?.trim() || null,
     };
@@ -114,7 +130,22 @@ export async function getViewerIdentity(): Promise<ViewerIdentity> {
     authenticated: true,
     email: user?.email ?? null,
     name: user?.name ?? null,
+    subjectId: user?.subjectId ?? null,
   };
+}
+
+/**
+ * Stable attribution key: lower-cased email, else the platform subject id
+ * (`subject:<id>`), else null. A missing profile is reported truthfully as
+ * unknown — never replaced by a guessed name.
+ */
+export function actorKeyOf(v: {
+  email?: string | null;
+  subjectId?: string | null;
+}): string | null {
+  if (v.email) return v.email.toLowerCase();
+  if (v.subjectId) return `subject:${v.subjectId}`;
+  return null;
 }
 
 /**

@@ -117,7 +117,7 @@ export const getManagerReport = createServerFn({ method: "GET" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("see the manager view");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const {
       projects,
       quotes,

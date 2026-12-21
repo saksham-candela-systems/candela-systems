@@ -58,7 +58,7 @@ export type BidLine = {
    * the mere presence of a definition or tag.
    */
   category?: import("../itemCategory").ItemCategory;
-  /** Cost-book rate trace (set:key[+company@vN]) and match reasons. */
+  /** Price Book rate trace (set:key[+company@vN]) and match reasons. */
   costRef?: {
     ref: string | null;
     setCode: string;
@@ -129,6 +129,6 @@ export type BidResult = {
   responsibilities?: import("../evidence/responsibility").Responsibility[];
   /** Systems found in the drawings vs systems an active reader counted. */
   systems?: import("../evidence/scope").SystemCoverage[];
-  /** The explicitly selected cost book that priced the lines, if any. */
+  /** The explicitly selected Price Book that priced the lines, if any. */
   costBook?: { setCode: string; title: string; label: string } | null;
 };

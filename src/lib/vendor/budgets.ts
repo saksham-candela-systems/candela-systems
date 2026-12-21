@@ -189,6 +189,12 @@ export type SmallFaConfig = {
   supplyRatePerDevice: number | null;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
+  /**
+   * Independent FA system identity. Without it (or without a reviewer) the
+   * device count is the whole project FA scope across ALL packages.
+   */
+  systemId?: string | null;
+  systemReviewedBy?: string | null;
 };
 
 export const DEFAULT_SMALL_FA: SmallFaConfig = {
@@ -201,8 +207,9 @@ export const DEFAULT_SMALL_FA: SmallFaConfig = {
 };
 
 /**
- * Device count is the WHOLE selected project FA scope (every FA line of
- * the package), so a large system cannot be split into small groups.
+ * Device count is the WHOLE project (or reviewed independent system) FA
+ * scope across every package, so a large system cannot be split into small
+ * packages that each qualify.
  */
 export function smallFaEligibility(
   cfg: SmallFaConfig,

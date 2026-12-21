@@ -39,7 +39,7 @@ export const recordSuggestionDecision = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
     try {
-      const { getDb } = await import("@/lib/db");
+      const { getDb } = await import("@/server/dbHandle");
       const { aiSuggestions } = await import("@/server/db/schema");
       const { eq } = await import("drizzle-orm");
       const db = await getDb();
@@ -80,7 +80,7 @@ export type AiSuggestionRow = {
  */
 export const listAiSuggestions = createServerFn({ method: "GET" }).handler(
   async (): Promise<AiSuggestionRow[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { aiSuggestions } = await import("@/server/db/schema");
     const { desc } = await import("drizzle-orm");
     const db = await getDb();

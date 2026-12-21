@@ -14,7 +14,7 @@ export function generateQuoteNumber(projectId: number): string {
 export const getQuoteByProject = createServerFn({ method: "GET" })
   .inputValidator((projectId: number) => projectId)
   .handler(async ({ data: projectId }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes, lineItems } = await import("@/server/db/schema");
     const { eq, asc } = await import("drizzle-orm");
     const db = await getDb();
@@ -46,7 +46,7 @@ export const createQuote = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("create a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes } = await import("@/server/db/schema");
     const db = await getDb();
     const [row] = await db.insert(quotes).values(data).returning();
@@ -68,7 +68,7 @@ export const updateQuote = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("edit a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -118,7 +118,7 @@ export const deleteQuote = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("delete a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -132,7 +132,7 @@ export const recalcQuoteTotals = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("recalculate a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotes, lineItems, pricingSettings, projects } = await import(
       "@/server/db/schema"
     );

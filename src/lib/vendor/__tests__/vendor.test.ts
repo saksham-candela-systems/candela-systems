@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultEstimating } from "../../estimating/config";
 import { policyFromPreset } from "../../estimating/policy";
-import { prepareEstimateLines } from "../../estimating/prepare";
+import { prepareEstimateLines as prepareRaw } from "../../estimating/prepare";
 import { writeXlsx } from "../../takeoff/xlsxWriter";
 import {
   type EstimateLine,
@@ -12,6 +12,7 @@ import {
 import { readBook } from "../../takeoff/__tests__/miniExcel";
 import {
   type AcceptedQuote,
+  fingerprintLine,
   normalizationProblems,
   type VendorInput,
   type VendorPackageInput,
@@ -28,7 +29,8 @@ import {
   packageLifecycle,
   packageTypeOfLine,
 } from "../packages";
-import { buildRfqSheets, sanitizeText } from "../rfq";
+import { buildRfqSheets, sanitizeText, uniqueTabName } from "../rfq";
+import { compareQuote, scopeDeclarable, type VendorItem } from "../compare";
 
 const v = (value: number | null, source = "test") => ({ value, source });
 const settings = (alts: string[] = []): EstimateSettings => ({
@@ -121,6 +123,13 @@ const pkg = (o: Partial<VendorPackageInput> = {}): VendorPackageInput => ({
   budgetException: null,
   smallFa: null,
   resolutions: [],
+  responsibility: {
+    furnish: "vendor",
+    install: "candela",
+    connect: "candela",
+    program: "candela",
+  },
+  disposition: null,
   ...o,
 });
 const quote = (o: Partial<AcceptedQuote> = {}): AcceptedQuote => ({
@@ -142,8 +151,31 @@ const quote = (o: Partial<AcceptedQuote> = {}): AcceptedQuote => ({
   allocations: [],
   subcontractTreatment: null,
   evidence: [],
+  fingerprints: null,
   ...o,
 });
+/** Accept-time freeze: unfrozen fixture quotes get the current lines. */
+const freeze = (lines: EstimateLine[], vi: VendorInput): VendorInput => ({
+  ...vi,
+  accepted: vi.accepted.map((q) =>
+    q.fingerprints
+      ? q
+      : {
+          ...q,
+          fingerprints: q.coverage
+            .map((c) => lines.find((l) => l.id === c.lineId))
+            .filter((l): l is EstimateLine => !!l)
+            .map((l) => fingerprintLine(l, "t1")),
+        },
+  ),
+});
+const prepareEstimateLines = (
+  lines: EstimateLine[],
+  st: EstimateSettings,
+  sv: unknown,
+  lk: typeof noRates,
+  vi: VendorInput | null = null,
+) => prepareRaw(lines, st, sv, lk, vi && freeze(lines, vi));
 const vin = (o: Partial<VendorInput> = {}): VendorInput => ({
   asOf: "2026-12-17",
   packages: [],
@@ -730,6 +762,11 @@ describe("H. RFQ workbook — reviewed scope, vendor-facing only", () => {
     const bytes = writeXlsx(sheets, { title: "RFQ" });
     const { files } = readBook(bytes);
     const xml = Object.values(files).join("\n");
+    // Cell values and shared/inline text only (layout attributes such as
+    // row heights are not data).
+    const cellText = (
+      xml.match(/<t[^>]*>[^<]*<\/t>|<v>[^<]*<\/v>/g) ?? []
+    ).join("\n");
     for (const bad of [
       "99.5",
       "1.25",
@@ -742,9 +779,640 @@ describe("H. RFQ workbook — reviewed scope, vendor-facing only", () => {
       "contingency",
       "budget",
     ])
-      expect(xml.toLowerCase()).not.toContain(bad.toLowerCase());
+      expect(cellText.toLowerCase()).not.toContain(bad.toLowerCase());
     expect(xml).not.toMatch(/<f>/);
     expect(xml).not.toMatch(/comments/);
     expect(sanitizeText("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
+  });
+});
+
+// ─── Part 4 defect fixes (A–I) ───────────────────────────────────────────
+
+const openBlockers = (r: ReturnType<typeof prepareEstimateLines>) =>
+  (r.vendor?.issues ?? []).filter(
+    (i) => i.severity === "blocker" && !i.resolution,
+  );
+/** accepted = allocated + provisional, and provisional money always blocks. */
+const assertReconciled = (r: ReturnType<typeof prepareEstimateLines>) => {
+  const rep = r.vendor;
+  expect(rep).not.toBeNull();
+  for (const x of rep?.reconciliation ?? []) {
+    expect(Math.round((x.allocated + x.provisional) * 100)).toBe(
+      Math.round(x.accepted * 100),
+    );
+    const priced = (rep?.rows ?? [])
+      .filter((row) => row.quoteId === x.quoteId && row.component !== "tax")
+      .reduce((a, row) => a + row.amount, 0);
+    expect(Math.round(priced * 100)).toBe(Math.round(x.allocated * 100));
+    if (Math.round(x.provisional * 100) !== 0) {
+      expect(rep?.complete).toBe(false);
+      expect(
+        openBlockers(r).some(
+          (i) => i.quoteId === x.quoteId && !i.acknowledgeable,
+        ),
+      ).toBe(true);
+    }
+  }
+};
+
+describe("Fix A. generic Resolve never clears financial blockers", () => {
+  const lines = [
+    line(),
+    fixture("f@AMS", { qty: 1 }),
+    fixture("f@CRES", { building: "CRES", qty: 1 }),
+  ];
+  const cov = ["f@AMS", "f@CRES"].map((lineId) => ({
+    lineId,
+    components: ["supply" as const],
+  }));
+  const run = (resolutions: VendorPackageInput["resolutions"]) =>
+    prepareEstimateLines(
+      lines,
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [pkg({ lineIds: ["f@AMS", "f@CRES"], resolutions })],
+        accepted: [quote({ coverage: cov, allocations: [] })],
+      }),
+    );
+  it("resolving every issue of an unallocated $10,000 quote leaves the bid blocked (no $2,886.45 'complete' bid)", () => {
+    const first = run([]);
+    const ids = first.vendor?.issues.map((i) => i.id) ?? [];
+    expect(ids.length).toBeGreaterThan(0);
+    const r = run(
+      ids.map((issueId) => ({
+        issueId,
+        decision: "accepted exception",
+        reason: "looks fine",
+        by: "x",
+        at: "2026-12-17",
+      })),
+    );
+    expect(
+      r.vendor?.issues.find((i) => i.category === "allocation")
+        ?.acknowledgeable,
+    ).toBe(false);
+    expect(openBlockers(r).some((i) => i.category === "allocation")).toBe(true);
+    expect(summarizeEstimate(r.lines, r.st).baseBid).toBeNull();
+    expect(r.vendor?.complete).toBe(false);
+    expect(r.vendor?.reconciliation).toEqual([
+      { quoteId: 11, accepted: 10_000, allocated: 0, provisional: 10_000 },
+    ]);
+    expect(r.vendor?.acceptedRefs[0].provisional).toBe(true);
+    assertReconciled(r);
+  });
+  it("double-count / normalization / stale issues are not acknowledgeable either", () => {
+    const r = prepareEstimateLines(
+      [fixture("f@AMS", { qty: 1 })],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [pkg({ lineIds: ["f@AMS"] })],
+        accepted: [
+          quote({
+            coverage: [{ lineId: "f@AMS", components: ["supply"] }],
+            normalization: {
+              components: [{ component: "supply", amount: 9000 }],
+              taxStatus: "excluded",
+            },
+          }),
+        ],
+      }),
+    );
+    const n = r.vendor?.issues.find((i) => i.category === "normalization");
+    expect(n?.acknowledgeable).toBe(false);
+    assertReconciled(r);
+  });
+  it("invariant holds for the fully allocated control case and is complete", () => {
+    const r = prepareEstimateLines(
+      [line(), fixture("fx@AMS", { qty: 1 })],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [pkg({ lineIds: ["fx@AMS"] })],
+        accepted: [
+          quote({ coverage: [{ lineId: "fx@AMS", components: ["supply"] }] }),
+        ],
+      }),
+    );
+    expect(r.trace?.total).toBe(15_324.45);
+    expect(r.vendor?.complete).toBe(true);
+    expect(r.vendor?.packages[0].ready).toBe(true);
+    assertReconciled(r);
+  });
+});
+
+describe("Fix B. stale accepted scope (frozen fingerprints)", () => {
+  const fx = fixture("fx@AMS", { qty: 1 });
+  const accepted = quote({
+    coverage: [{ lineId: "fx@AMS", components: ["supply"] }],
+    fingerprints: [fingerprintLine(fx, "t1")],
+  });
+  const run = (lines: EstimateLine[], lineIds = ["fx@AMS"]) =>
+    prepareRaw(
+      [line(), ...lines],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({ packages: [pkg({ lineIds })], accepted: [accepted] }),
+    );
+  it("unchanged scope → not stale", () => {
+    const r = run([fx]);
+    expect(r.vendor?.issues.some((i) => i.category === "stale_coverage")).toBe(
+      false,
+    );
+    expect(r.trace?.total).toBe(15_324.45);
+  });
+  it("qty 1 → 20 on the same line id raises a typed blocker; old amount stays visible as provisional", () => {
+    const r = run([{ ...fx, qty: 20 }]);
+    const st = r.vendor?.issues.find((i) => i.category === "stale_coverage");
+    expect(st?.severity).toBe("blocker");
+    expect(st?.acknowledgeable).toBe(false);
+    expect(st?.message).toMatch(/qty 1 → 20/);
+    expect(r.vendor?.acceptedRefs[0]).toMatchObject({
+      amount: 10_000,
+      provisional: true,
+    });
+    expect(step(r.trace, "M")).toBe(11_000);
+    expect(summarizeEstimate(r.lines, r.st).baseBid).toBeNull();
+  });
+  it("model change, removed line and newly required uncovered line all block", () => {
+    expect(
+      run([{ ...fx, model: "FL-99" }]).vendor?.issues.some(
+        (i) => i.category === "stale_coverage" && /model/.test(i.message),
+      ),
+    ).toBe(true);
+    expect(
+      run([], ["fx@AMS"]).vendor?.issues.some(
+        (i) => i.category === "stale_coverage" && i.severity === "blocker",
+      ),
+    ).toBe(true);
+    const added = run([fx, fixture("new@AMS")], ["fx@AMS", "new@AMS"]);
+    expect(
+      openBlockers(added).some((i) => i.category === "partial_coverage"),
+    ).toBe(true);
+  });
+  it("never-frozen acceptance requires re-confirmation", () => {
+    const r = prepareRaw(
+      [fx],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [pkg({ lineIds: ["fx@AMS"] })],
+        accepted: [{ ...accepted, fingerprints: null }],
+      }),
+    );
+    expect(openBlockers(r).some((i) => i.category === "stale_coverage")).toBe(
+      true,
+    );
+  });
+});
+
+describe("Fix C. package responsibility is part of the calculation", () => {
+  it("owner-furnished supply needs no vendor purchase and adds no supply cost", () => {
+    const r = prepareEstimateLines(
+      [line(), fixture("fx@AMS", { qty: 1 })],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [
+          pkg({
+            lineIds: ["fx@AMS"],
+            budget: { kind: "cost_book", source: "book", date: null },
+            responsibility: {
+              furnish: "owner",
+              install: "candela",
+              connect: "candela",
+              program: "others",
+            },
+          }),
+        ],
+      }),
+    );
+    expect(r.vendor?.packages[0].basis).toBe("furnished_by_others");
+    expect(
+      r.vendor?.issues.some((i) =>
+        ["missing_quote", "budget_only"].includes(i.category),
+      ),
+    ).toBe(false);
+    expect(r.lines.some((l) => /BUDGET/.test(l.description))).toBe(false);
+    expect(r.trace?.total).toBe(2886.45);
+    expect(summarizeEstimate(r.lines, r.st).baseBid).toBe(2886.45);
+  });
+  it("owner-furnished package with a supply quote conflicts; unknown responsibility blocks", () => {
+    const conflict = prepareEstimateLines(
+      [fixture("fx@AMS", { qty: 1 })],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [
+          pkg({
+            lineIds: ["fx@AMS"],
+            responsibility: {
+              furnish: "owner",
+              install: "candela",
+              connect: "candela",
+              program: "candela",
+            },
+          }),
+        ],
+        accepted: [
+          quote({ coverage: [{ lineId: "fx@AMS", components: ["supply"] }] }),
+        ],
+      }),
+    );
+    expect(
+      openBlockers(conflict).some(
+        (i) => i.category === "responsibility" && i.quoteId === 11,
+      ),
+    ).toBe(true);
+    const unknown = prepareEstimateLines(
+      [fixture("fx@AMS", { qty: 1 })],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [pkg({ lineIds: ["fx@AMS"], responsibility: null })],
+        accepted: [
+          quote({ coverage: [{ lineId: "fx@AMS", components: ["supply"] }] }),
+        ],
+      }),
+    );
+    expect(
+      openBlockers(unknown).some((i) => i.category === "responsibility"),
+    ).toBe(true);
+    expect(summarizeEstimate(unknown.lines, unknown.st).baseBid).toBeNull();
+  });
+  it("vendor-installed AV: only covered installation removed, Candela connections kept; connections in quote conflict", () => {
+    const av = line({
+      id: "av@AMS",
+      category: "av",
+      description: "Projector",
+      materialRate: 20,
+      hoursPerUnit: 4,
+      awaitingQuote: { package: "av", budgetPerUnit: null },
+    });
+    const conn = line({
+      id: "jb@AMS",
+      description: "AV junction box + conduit",
+      materialRate: 30,
+      hoursPerUnit: 2,
+    });
+    const avPkg = pkg({
+      type: "av",
+      label: "AV",
+      lineIds: ["av@AMS"],
+      responsibility: {
+        furnish: "vendor",
+        install: "vendor",
+        connect: "candela",
+        program: "vendor",
+      },
+    });
+    const q = (comps: AcceptedQuote["normalization"]["components"]) =>
+      quote({
+        amount: comps.reduce((a, c) => a + c.amount, 0),
+        normalization: { components: comps, taxStatus: "excluded" },
+        subcontractTreatment: "material_base",
+        coverage: [
+          { lineId: "av@AMS", components: comps.map((c) => c.component) },
+        ],
+      });
+    const ok = prepareEstimateLines(
+      [av, conn],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [avPkg],
+        accepted: [
+          q([
+            { component: "supply", amount: 3000 },
+            { component: "installation", amount: 1500 },
+            { component: "programming", amount: 500 },
+          ]),
+        ],
+      }),
+    );
+    expect(step(ok.trace, "H")).toBe(2);
+    expect(step(ok.trace, "M")).toBe(30 + 5000);
+    expect(openBlockers(ok).some((i) => i.category === "responsibility")).toBe(
+      false,
+    );
+    const bad = prepareEstimateLines(
+      [av, conn],
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [avPkg],
+        accepted: [
+          q([
+            { component: "supply", amount: 3000 },
+            { component: "installation", amount: 1500 },
+            { component: "connections", amount: 500 },
+          ]),
+        ],
+      }),
+    );
+    expect(
+      openBlockers(bad).some(
+        (i) => i.category === "responsibility" && /Connections/.test(i.message),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("Fix D. small-FA rule counts devices across all packages", () => {
+  const cfg = {
+    ...DEFAULT_SMALL_FA,
+    enabled: true,
+    newPanel: false,
+    compatibilityConfirmed: true,
+    programmingResolved: true,
+    supplyRatePerDevice: 150,
+  };
+  const fa = (i: number) =>
+    line({
+      id: `sd${i}@AMS`,
+      category: "fire_alarm",
+      description: "Smoke detector",
+      qty: 1,
+      materialRate: 5,
+      hoursPerUnit: 1,
+      awaitingQuote: { package: "fire_alarm", budgetPerUnit: null },
+    });
+  const run = (sys: (i: number) => Partial<typeof cfg>) =>
+    prepareEstimateLines(
+      [1, 2, 3, 4].map(fa),
+      settings(),
+      saved(policy()),
+      noRates,
+      vin({
+        packages: [1, 2, 3, 4].map((i) =>
+          pkg({
+            id: i,
+            type: "fire_alarm",
+            label: `FA ${i}`,
+            lineIds: [`sd${i}@AMS`],
+            smallFa: { ...cfg, ...sys(i) },
+          }),
+        ),
+      }),
+    );
+  it("four one-device packages do not each qualify", () => {
+    const r = run(() => ({}));
+    expect(r.vendor?.packages.map((p) => p.smallFa?.eligible)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(r.vendor?.packages[0].smallFa?.reasons.join()).toMatch(/4 devices/);
+  });
+  it("unreviewed system ids do not split; reviewed independent systems do", () => {
+    expect(
+      run((i) => ({ systemId: `S${i}` })).vendor?.packages.some(
+        (p) => p.smallFa?.eligible,
+      ),
+    ).toBe(false);
+    expect(
+      run((i) => ({
+        systemId: `S${i}`,
+        systemReviewedBy: "PM",
+      })).vendor?.packages.every((p) => p.smallFa?.eligible),
+    ).toBe(true);
+  });
+});
+
+describe("Fix E. quote tax status in the policy", () => {
+  const effTax = (r: ReturnType<typeof prepareEstimateLines>) =>
+    (step(r.trace, "MT") ?? 0) +
+    (r.trace?.steps
+      .filter((s) => /^CA:vq\d+:taxcredit/.test(s.key))
+      .reduce((a, s) => a + (s.amount ?? 0), 0) ?? 0);
+  const run = (
+    components: AcceptedQuote["normalization"]["components"],
+    taxStatus: AcceptedQuote["normalization"]["taxStatus"],
+    o: Partial<AcceptedQuote> = {},
+    alts: string[] = [],
+  ) =>
+    prepareEstimateLines(
+      [line(), fixture("fx@AMS", { qty: 1 })],
+      settings(alts),
+      saved(policy({ tax: 0.08 })),
+      noRates,
+      vin({
+        packages: [pkg({ lineIds: ["fx@AMS"] })],
+        accepted: [
+          quote({
+            amount: components.reduce((a, c) => a + c.amount, 0),
+            normalization: { components, taxStatus },
+            coverage: [{ lineId: "fx@AMS", components: ["supply"] }],
+            ...o,
+          }),
+        ],
+      }),
+    );
+  it("not_applicable $10,000 supply: tax $80 (not $880); supply still in M and markups", () => {
+    const r = run([{ component: "supply", amount: 10_000 }], "not_applicable");
+    expect(step(r.trace, "M")).toBe(11_000);
+    expect(effTax(r)).toBeCloseTo(80, 6);
+    // D = M 11,000 + tax 80 + L 1,000; profit 20% of D (tax only on $1,000)
+    expect(step(r.trace, "D")).toBe(12_080);
+    expect(step(r.trace, "P")).toBe(2416);
+    const excluded = run([{ component: "supply", amount: 10_000 }], "excluded");
+    expect(effTax(excluded)).toBeCloseTo(880, 6);
+  });
+  it("freight and rental follow the quote's tax status; subcontract under material base too", () => {
+    const r = run(
+      [
+        { component: "supply", amount: 8000 },
+        { component: "freight", amount: 1500 },
+        { component: "rental", amount: 500 },
+      ],
+      "not_applicable",
+    );
+    expect(effTax(r)).toBeCloseTo(80, 6);
+    const sub = run(
+      [{ component: "subcontract", amount: 10_000 }],
+      "not_applicable",
+      {
+        subcontractTreatment: "material_base",
+        coverage: [{ lineId: "fx@AMS", components: ["subcontract"] }],
+      },
+    );
+    expect(effTax(sub)).toBeCloseTo(80, 6);
+  });
+  it("itemized included tax is not taxed again; unknown tax blocks; alternates cannot take a credit", () => {
+    const it = run(
+      [
+        { component: "supply", amount: 10_000 },
+        { component: "tax", amount: 800 },
+      ],
+      "included_itemized",
+    );
+    expect(effTax(it)).toBeCloseTo(80, 6);
+    const unk = run([{ component: "supply", amount: 10_000 }], "unknown");
+    expect(openBlockers(unk).some((i) => i.category === "tax_ambiguous")).toBe(
+      true,
+    );
+    assertReconciled(unk);
+    const alt = run(
+      [{ component: "supply", amount: 10_000 }],
+      "not_applicable",
+      {
+        allocations: [{ building: "AMS", scope: "EC-1", amount: 10_000 }],
+      },
+      ["EC-1"],
+    );
+    expect(openBlockers(alt).some((i) => i.category === "tax_ambiguous")).toBe(
+      true,
+    );
+  });
+});
+
+describe("Fix F. vendor comparison grouping", () => {
+  const scope = [
+    fixture("F1@AMS", {
+      qty: 10,
+      model: "AMS-24",
+      definitionKey: "AMS|lighting|F1|0",
+    }),
+    fixture("F1@CRES", {
+      building: "CRES",
+      qty: 20,
+      model: "CRES-48",
+      definitionKey: "CRES|lighting|F1|0",
+    }),
+  ];
+  const item = (o: Partial<VendorItem>): VendorItem => ({
+    item: "F1",
+    description: "Type F1",
+    qty: null,
+    unit: "EA",
+    manufacturer: null,
+    model: null,
+    building: null,
+    ...o,
+  });
+  const cmp = (items: VendorItem[]) =>
+    compareQuote({
+      scope,
+      lineIds: ["F1@AMS", "F1@CRES"],
+      items,
+      validUntil: null,
+      asOf: "2026-12-17",
+      amount: null,
+      allocations: [],
+    });
+  it("same tag, different building/model with two correct vendor rows → no discrepancy", () => {
+    expect(
+      cmp([
+        item({ building: "AMS", qty: 10, model: "AMS-24" }),
+        item({ building: "CRES", qty: 20, model: "CRES-48" }),
+      ]),
+    ).toEqual([]);
+  });
+  it("multiple vendor rows per product are summed", () => {
+    expect(
+      cmp([
+        item({ building: "AMS", qty: 4, model: "AMS-24" }),
+        item({ building: "AMS", qty: 6, model: "AMS-24" }),
+        item({ building: "CRES", qty: 20, model: "CRES-48" }),
+      ]),
+    ).toEqual([]);
+  });
+  it("an aggregate row across buildings must be mapped before scope is complete", () => {
+    const d = cmp([item({ qty: 30 })]);
+    expect(d.map((x) => x.kind)).toEqual(["unmapped"]);
+    expect(scopeDeclarable(d)).toBe(false);
+  });
+});
+
+describe("Fix G. empty packages", () => {
+  it("required package without lines is a typed blocker; not-required needs a reviewed reason", () => {
+    const r = (p: Partial<VendorPackageInput>) =>
+      prepareEstimateLines(
+        [line()],
+        settings(),
+        saved(policy()),
+        noRates,
+        vin({ packages: [pkg({ lineIds: [], ...p })] }),
+      );
+    expect(
+      openBlockers(r({})).some((i) => i.category === "empty_package"),
+    ).toBe(true);
+    expect(
+      openBlockers(r({ notRequired: true })).some(
+        (i) => i.category === "empty_package",
+      ),
+    ).toBe(true);
+    const ok = r({
+      notRequired: true,
+      disposition: { reason: "owner scope", by: "PM", at: "2026-12-17" },
+    });
+    expect(openBlockers(ok)).toEqual([]);
+    expect(ok.vendor?.packages[0].basis).toBe("not_required");
+  });
+});
+
+describe("Fix I. RFQ tab names", () => {
+  it("similar long supplier names get unique ≤31-char Excel-safe tabs", () => {
+    const { sheets } = buildRfqSheets({
+      projectName: "S",
+      addenda: "",
+      version: 1,
+      generatedAt: "2026-12-17T00:00:00Z",
+      draft: false,
+      draftReasons: [],
+      scope: [fixture("f@AMS")],
+      packages: [
+        {
+          id: 1,
+          type: "lighting",
+          label: "Lighting",
+          csi: "265100",
+          csiTitle: null,
+          lineIds: ["f@AMS"],
+          responsibility: {
+            furnish: "vendor",
+            install: "candela",
+            connect: "candela",
+            program: "candela",
+          },
+          requirements: null,
+          suppliers: [
+            {
+              name: "Fictional Lighting Distributors: North [A]",
+              role: "preferred",
+            },
+            {
+              name: "Fictional Lighting Distributors: North [B]",
+              role: "alternate",
+            },
+            {
+              name: "fictional lighting distributors: north [c]",
+              role: "alternate",
+            },
+          ],
+        },
+      ],
+    });
+    const names = sheets.map((s) => s.name);
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(names.length);
+    for (const n of names) {
+      expect(n.length).toBeLessThanOrEqual(31);
+      expect(n).not.toMatch(/[[\]:*?/\\]/);
+    }
+    expect(uniqueTabName("x".repeat(40), new Set(["x".repeat(31)]))).toBe(
+      `${"x".repeat(27)} (2)`,
+    );
   });
 });

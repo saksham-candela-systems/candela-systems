@@ -563,7 +563,7 @@ export const listFixtureSuggestions = createServerFn({ method: "GET" })
     (input: { excludeProjectId?: number | null } | undefined) => input ?? {},
   )
   .handler(async ({ data }): Promise<FixtureSuggestion[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lineItems, pricingSettings, projects, quotes } = await import(
       "@/server/db/schema"
     );

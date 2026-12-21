@@ -4,7 +4,11 @@ import {
   defaultRules,
   type RuleConfig,
 } from "../adjustments";
-import { defaultAssemblies, generateAssemblies } from "../assemblies";
+import {
+  defaultAssemblies,
+  generateAssemblies,
+  validateAssemblies,
+} from "../assemblies";
 import { defaultEstimating, validateEstimating } from "../config";
 import { dec, mul, round, toNum } from "../decimal";
 import { computePolicy, policyFromPreset, validatePolicy } from "../policy";
@@ -435,7 +439,66 @@ describe("E. assemblies", () => {
       { ...cfg, feeders: [{ id: "f1", building: "AMS", label: "MDP to P1" }] },
       lookup,
     );
-    expect(f.lines.find((l) => l.id === "asm:feeder:f1")?.qty).toBe(75);
+    expect(f.lines.find((l) => l.id === "asm:feeder:f1:raceway")?.qty).toBe(75);
+    expect(f.lines.find((l) => l.id === "asm:feeder:f1:phase")?.qty).toBe(225);
+    expect(
+      f.lines.find((l) => l.id === "asm:feeder:f1:raceway")?.detail,
+    ).toMatch(/PRELIMINARY ALLOWANCE/);
+  });
+  it("feeder L100 sets2 phases3 N1 G1 → 600/200/200/200 FT; normal + generator to one ATS stay separate", async () => {
+    const { feederQuantities } = await import("@/lib/estimating/assemblies");
+    expect(
+      feederQuantities({
+        id: "x",
+        building: "AMS",
+        label: "x",
+        measuredFt: 100,
+        evidence: "E-601 scaled 1/8in",
+        sets: 2,
+        phases: 3,
+        neutrals: 1,
+        grounds: 1,
+      }),
+    ).toEqual({
+      lengthFt: 100,
+      measured: true,
+      phaseFt: 600,
+      neutralFt: 200,
+      groundFt: 200,
+      racewayFt: 200,
+    });
+    // Without evidence a typed length is NOT treated as measured.
+    expect(
+      feederQuantities({
+        id: "y",
+        building: "AMS",
+        label: "y",
+        measuredFt: 100,
+      }).measured,
+    ).toBe(false);
+    const v = validateAssemblies({
+      feeders: [
+        {
+          id: "ats-n",
+          building: "AMS",
+          label: "Normal to ATS-1",
+          source: "normal",
+        },
+        {
+          id: "ats-g",
+          building: "AMS",
+          label: "Gen to ATS-1",
+          source: "generator",
+        },
+      ],
+    });
+    const g = generateAssemblies([], { ...v, enabled: true }, () => null);
+    expect(g.lines.filter((l) => l.id?.endsWith(":raceway"))).toHaveLength(2);
+    expect(() =>
+      validateAssemblies({
+        feeders: [{ id: "f", building: "AMS", label: "f", measuredFt: 50 }],
+      }),
+    ).toThrow(/evidence/);
   });
   it("validation refuses unknown rules and replacement without reason", () => {
     expect(() => validateEstimating({ rules: [{ id: "bogus" }] })).toThrow(

@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 async function deps() {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const S = await import("@/server/db/schema");
   const o = await import("drizzle-orm");
   return { db: await getDb(), S, ...o };

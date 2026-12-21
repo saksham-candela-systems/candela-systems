@@ -41,7 +41,7 @@ async function applyPendingChanges(opts: {
 }): Promise<ApplyPendingResult> {
   const { quoteId, userName, selection } = opts;
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const {
     quotes,
     lineItems,

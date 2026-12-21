@@ -297,7 +297,7 @@ export const buildQuoteFromWizard = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("build a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems } = await import("@/server/db/schema");
     const db = await getDb();
 

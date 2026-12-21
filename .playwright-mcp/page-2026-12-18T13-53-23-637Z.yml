@@ -1,0 +1,66 @@
+- generic [active] [ref=f66e1]:
+  - generic [ref=f66e2]:
+    - generic [ref=f66e6]:
+      - list [ref=f66e8]:
+        - listitem [ref=f66e9]:
+          - button [ref=f66e10]
+      - generic [ref=f66e15]:
+        - generic [ref=f66e16]:
+          - generic: Navigation
+          - list [ref=f66e18]:
+            - listitem [ref=f66e19]:
+              - link "Projects" [ref=f66e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f66e31]:
+              - link "Drafts" [ref=f66e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f66e36]:
+              - link "Audits & Files" [ref=f66e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f66e42]:
+              - link "Equipment & Material Prices" [ref=f66e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f66e46]:
+              - link "Installation Time" [ref=f66e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f66e51]:
+              - link "Vendors & Packages" [ref=f66e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f66e57]:
+              - link "Approvals" [ref=f66e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f66e63]:
+              - link "Settings" [ref=f66e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f66e68]:
+              - link "Profile" [ref=f66e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f66e74]:
+          - generic: Tools
+          - list [ref=f66e76]:
+            - listitem [ref=f66e77]:
+              - link "Lumen AI" [ref=f66e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f66e86]:
+              - link "Background jobs" [ref=f66e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f66e92]:
+              - link "Price Book" [ref=f66e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=f66e99]
+    - main [ref=f66e102]:
+      - generic [ref=f66e103]:
+        - generic [ref=f66e104]:
+          - generic [ref=f66e105]:
+            - button "Toggle Sidebar" [ref=f66e106]
+            - separator [ref=f66e108]
+            - navigation "breadcrumb" [ref=f66e109]:
+              - list [ref=f66e110]:
+                - listitem [ref=f66e111]:
+                  - generic [ref=f66e112]: Candela Systems
+                - listitem [ref=f66e113]
+                - listitem [ref=f66e116]:
+                  - link "Settings" [disabled] [ref=f66e117]
+          - textbox "Search projects…" [ref=f66e119]
+        - main [ref=f66e120]
+  - region "Notifications alt+T"

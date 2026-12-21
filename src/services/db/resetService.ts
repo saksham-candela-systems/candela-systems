@@ -25,7 +25,7 @@ export const resetWorkspace = createServerFn({ method: "POST" }).handler(
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("reset the workspace");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { sql } = await import("drizzle-orm");
     const db = await getDb();
 

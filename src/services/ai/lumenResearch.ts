@@ -109,7 +109,7 @@ function parseJsonArray<T>(raw: string | null | undefined): T[] {
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function db() {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   return getDb();
 }
 

@@ -27,7 +27,9 @@ export type CellStyle =
   | "title"
   | "bold"
   | "note"
-  | "totalDecimal";
+  | "totalDecimal"
+  | "hours"
+  | "inputHours";
 
 const STYLE_INDEX: Record<CellStyle, number> = {
   default: 0,
@@ -44,6 +46,8 @@ const STYLE_INDEX: Record<CellStyle, number> = {
   bold: 11,
   note: 12,
   totalDecimal: 13,
+  hours: 14,
+  inputHours: 15,
 };
 
 export type Cell =
@@ -72,6 +76,14 @@ export type Sheet = {
   /** 1-based header row repeated on every printed page. */
   printTitleRow?: number;
   landscape?: boolean;
+  /** Printed page header/footer (Excel &-codes allowed, e.g. "&P of &N"). */
+  header?: string;
+  footer?: string;
+  /**
+   * Row heights in points by 1-based row. Rows not listed that contain a
+   * wrapped text cell get an estimated height from the column width.
+   */
+  rowHeights?: Record<number, number>;
 };
 
 export function colName(i: number): string {
@@ -104,10 +116,20 @@ export function xmlEscape(s: string): string {
 /** Excel's hard cell limit. */
 const MAX_CELL_TEXT = 32_767;
 
+/**
+ * Unique Excel-legal sheet names (≤31 chars, no []:*?/\\, case-insensitive
+ * unique). Names that collide after truncation get a numbered suffix.
+ */
+export function uniqueSheetNames(names: string[]): string[] {
+  const taken = new Set<string>();
+  return names.map((n) => sanitizeSheetName(n, taken));
+}
+
 export function sanitizeSheetName(name: string, taken: Set<string>): string {
   let base =
     name
       .replace(/[\\/?*[\]:]/g, " ")
+      .replace(/^'+|'+$/g, "")
       .trim()
       .slice(0, 31) || "Sheet";
   let candidate = base;
@@ -127,7 +149,7 @@ function cellXml(cell: Cell, r: string): string {
   const sAttr = s ? ` s="${s}"` : "";
   if (cell.t === "b") return sAttr ? `<c r="${r}"${sAttr}/>` : "";
   if (cell.t === "s") {
-    const text = xmlEscape(cell.v.slice(0, MAX_CELL_TEXT));
+    const text = xmlEscape(String(cell.v ?? "").slice(0, MAX_CELL_TEXT));
     return `<c r="${r}" t="inlineStr"${sAttr}><is><t xml:space="preserve">${text}</t></is></c>`;
   }
   if (cell.t === "n") {
@@ -136,6 +158,7 @@ function cellXml(cell: Cell, r: string): string {
     }
     return `<c r="${r}"${sAttr}><v>${cell.v}</v></c>`;
   }
+  if (!cell.f.trim()) throw new Error(`Empty formula at ${r}`);
   const f = `<f>${xmlEscape(cell.f)}</f>`;
   if (typeof cell.cached === "number" && Number.isFinite(cell.cached)) {
     return `<c r="${r}"${sAttr}>${f}<v>${cell.cached}</v></c>`;
@@ -146,12 +169,33 @@ function cellXml(cell: Cell, r: string): string {
   return `<c r="${r}"${sAttr}>${f}</c>`;
 }
 
+/** Estimated wrapped-row height (points) from text length and col width. */
+export function estimateRowHeight(
+  row: Cell[],
+  colWidths: number[] | undefined,
+): number | null {
+  if (!colWidths?.length) return null;
+  let lines = 1;
+  row.forEach((c, ci) => {
+    if (!c || c.t !== "s" || (c.s !== "wrap" && c.s !== "note")) return;
+    const w = Math.max(4, (colWidths[ci] ?? 10) - 1);
+    const n = String(c.v ?? "")
+      .split("\n")
+      .reduce((a, part) => a + Math.max(1, Math.ceil(part.length / w)), 0);
+    lines = Math.max(lines, n);
+  });
+  return lines > 1 ? Math.min(409, lines * 12.75 + 2) : null;
+}
+
 function sheetXml(sheet: Sheet): string {
   const rowsXml = sheet.rows
     .map((row, ri) => {
       const r1 = ri + 1;
       const cells = row.map((c, ci) => cellXml(c, ref(ci, r1))).join("");
-      return `<row r="${r1}">${cells}</row>`;
+      const ht =
+        sheet.rowHeights?.[r1] ?? estimateRowHeight(row, sheet.colWidths);
+      const hAttr = ht ? ` ht="${ht}" customHeight="1"` : "";
+      return `<row r="${r1}"${hAttr}>${cells}</row>`;
     })
     .join("");
   const cols = sheet.colWidths?.length
@@ -170,19 +214,23 @@ function sheetXml(sheet: Sheet): string {
   const filter = sheet.autoFilter
     ? `<autoFilter ref="${sheet.autoFilter}"/>`
     : "";
-  const setup = `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="${sheet.landscape === false ? "portrait" : "landscape"}" fitToWidth="1" fitToHeight="0"/>`;
+  const setup = `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="${sheet.landscape === false ? "portrait" : "landscape"}" fitToWidth="1" fitToHeight="0"/>${
+    sheet.header || sheet.footer
+      ? `<headerFooter>${sheet.header ? `<oddHeader>${xmlEscape(sheet.header)}</oddHeader>` : ""}${sheet.footer ? `<oddFooter>${xmlEscape(sheet.footer)}</oddFooter>` : ""}</headerFooter>`
+      : ""
+  }`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${views}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${rowsXml}</sheetData>${filter}${setup}</worksheet>`;
 }
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.####"/><numFmt numFmtId="166" formatCode="0.00%"/></numFmts>
+<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.####"/><numFmt numFmtId="166" formatCode="0.00%"/><numFmt numFmtId="167" formatCode="#,##0.0000&quot; h&quot;"/></numFmts>
 <fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF9C0006"/><name val="Arial"/></font><font><b/><sz val="13"/><name val="Arial"/></font><font><i/><sz val="9"/><color rgb="FF555555"/><name val="Arial"/></font></fonts>
 <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill></fills>
 <borders count="2"><border/><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="14">
+<cellXfs count="16">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="center" horizontal="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
@@ -197,6 +245,8 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
 <xf numFmtId="165" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="167" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;

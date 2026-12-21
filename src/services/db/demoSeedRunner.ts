@@ -268,7 +268,7 @@ async function seedApproval(
   // The services stamp `resolvedAt` as now, correctly. A four-day-old
   // pending approval is the whole point of the one on Roosevelt Square, so
   // the two dates are corrected here.
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { approvals } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -340,7 +340,7 @@ async function seedQuoteState(
     },
   });
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quotes } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -363,7 +363,7 @@ async function seedSnapshots(
   const { saveQuoteSnapshotFor } = await import(
     "@/services/db/snapshotService"
   );
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quoteSnapshots } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -409,7 +409,7 @@ async function seedChat(
    * nothing — and by `projectId` as well as `quoteId` so this cannot reach
    * into another project's conversation if two ever shared wording.
    */
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lumenMessages } = await import("@/server/db/schema");
   const { and, eq } = await import("drizzle-orm");
   const db = await getDb();
@@ -444,7 +444,7 @@ async function seedPendingProposal(
   const spec = project.pendingProposal;
   if (!spec) return;
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lineItems } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const { demoRowId } = await import("@/lib/demoWorkspace");
@@ -512,7 +512,7 @@ async function seedAuditLog(
 ): Promise<number> {
   if (project.audit.length === 0) return 0;
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { quoteAuditLog } = await import("@/server/db/schema");
   const db = await getDb();
 
@@ -556,7 +556,7 @@ async function backdateProject(
   quoteId: number,
   clock: Clock,
 ): Promise<void> {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projects, quotes } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const { generateReferenceCode } = await import(
@@ -610,7 +610,7 @@ async function backdateProject(
 
 async function seedDrafts(clock: Clock): Promise<number[]> {
   const { saveDraft } = await import("@/services/db/draftService");
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { projectDrafts } = await import("@/server/db/schema");
   const { eq } = await import("drizzle-orm");
   const db = await getDb();

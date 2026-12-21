@@ -1,5 +1,5 @@
 /**
- * Cost-book parsing and normalisation (pure).
+ * Price Book parsing and normalisation (pure).
  *
  * The Lumen starter book is historical material / unit-labour / budget data
  * supplied by the estimator, not verified current prices. Every field is kept

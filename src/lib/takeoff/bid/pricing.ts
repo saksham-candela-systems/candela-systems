@@ -1,20 +1,15 @@
 /**
- * Prices bid lines from the shared rate catalogue. A catalogue rate is used
- * only when the matcher marks one candidate as the clear best (recommended);
- * otherwise the price stays blank and the line is flagged "NO RATE". Rates
- * are never invented. Removal / relocation work has no entry in the
- * labour-hours table, so it is flagged rather than borrowed from install
- * hours.
+ * Bid line pricing. Rates come only from the project's explicitly selected
+ * Price Book (`applyCostBookRates`). Without one every line stays unpriced
+ * with a "NO RATE" note — rates are never invented.
  */
-import {
-  type CatalogueIndex,
-  catalogueRateSourceString,
-  matchCatalogueRate,
-} from "../catalogueRates";
 import { categoryOf, systemOfCategory } from "../itemCategory";
 import type { BidLine } from "./types";
 
-/** The item noun the catalogue should match: no action, code or tag. */
+export const NO_PRICE_BOOK_NOTE =
+  "NO RATE — select a Price Book for this project.";
+
+/** The item noun to match: no action, code or tag. */
 export function catalogueQuery(l: BidLine): string {
   return l.description
     .replace(
@@ -25,58 +20,23 @@ export function catalogueQuery(l: BidLine): string {
     .replace(/\s+-\s+.*$/, (m) => m.slice(0, 60));
 }
 
-export function applyRates(
-  lines: BidLine[],
-  index: CatalogueIndex,
-  laborTableRows: number,
-): BidLine[] {
-  return lines.map((l) => {
-    const notes = [...l.notes];
-    if (l.scope === "remain")
-      return { ...l, notes: [...notes, "Not priced (no work)."] };
-    if (l.scope !== "new") {
-      notes.push(
-        `NO RATE — material: removal/relocation has no catalogue material price. Labour: the labour-hours table ${laborTableRows ? "has no matching removal/relocation entry" : "is empty"}; enter unit hours.`,
-      );
-      return { ...l, notes };
-    }
-    const m = matchCatalogueRate(
-      { tab: l.trade, description: catalogueQuery(l), unit: l.unit },
-      index,
-    );
-    const best = m.candidates.find((c) => c.recommended);
-    if (!best) {
-      const near = m.candidates[0];
-      notes.push(
-        `NO RATE — no clear catalogue match for "${catalogueQuery(l)}"${near ? ` (closest, not used: ${near.catalogue.itemCode} "${near.description.slice(0, 70)}")` : ""}.`,
-      );
-      return { ...l, notes };
-    }
-    const source = catalogueRateSourceString({
-      itemCode: best.catalogue.itemCode,
-      sourceCode: best.catalogue.sourceCode,
-      editionYear: best.catalogue.editionYear,
-      rateType: best.catalogue.rateType,
-      pageRef: best.catalogue.pageRef,
-    });
-    notes.push(
-      `Rate: ${source} — "${best.description.slice(0, 90)}". Verify the match.`,
-    );
-    if (best.materialRate === null)
-      notes.push("NO RATE — material price missing in the catalogue entry.");
-    if (best.laborHours === null)
-      notes.push("NO RATE — labour hours missing in the catalogue entry.");
-    return {
-      ...l,
-      materialRate: best.materialRate,
-      laborHours: best.laborHours,
-      rateSource: source,
-      notes,
-    };
-  });
+/** No Price Book selected: every line keeps a blank rate and says why. */
+export function markUnpriced(lines: BidLine[]): BidLine[] {
+  return lines.map((l) =>
+    l.scope === "remain"
+      ? { ...l, notes: [...l.notes, "Not priced (no work)."] }
+      : {
+          ...l,
+          materialRate: null,
+          laborHours: null,
+          rateSource: null,
+          costRef: null,
+          notes: [...l.notes, NO_PRICE_BOOK_NOTE],
+        },
+  );
 }
 
-// ─── selected cost book (explicit per project) ──────────────────────────
+// ─── selected Price Book (explicit per project) ──────────────────────────
 
 export type SelectedCostBook = {
   entries: import("@/lib/costBook/resolve").CostBookEntry[];
@@ -89,7 +49,7 @@ export type SelectedCostBook = {
 const BID_UNIT: Record<string, string> = { LF: "FT" };
 
 /**
- * Prices bid lines from the project's explicitly selected cost book. Match
+ * Prices bid lines from the project's explicitly selected Price Book. Match
  * evidence is unit → system → action → family/size → description; a line
  * with no compatible entry keeps a blank rate and says why. Package supply
  * is flagged as awaiting vendor pricing; the package budget is never used as
@@ -167,9 +127,9 @@ export function applyCostBookRates(
       `Rate: ${r.ref} (historical starter data, requires review) — ${r.reasons.slice(3).join("; ")}.`,
     );
     if (r.material === null)
-      notes.push("NO RATE — material blank in the cost book.");
+      notes.push("NO RATE — material blank in the Price Book.");
     if (r.laborHours === null)
-      notes.push("NO RATE — labour hours blank in the cost book.");
+      notes.push("NO RATE — labour hours blank in the Price Book.");
     return {
       ...l,
       materialRate: r.material,

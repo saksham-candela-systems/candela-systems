@@ -3,7 +3,7 @@ import type { NewPricingSettings } from "@/server/db/schema";
 
 export const getPricingSettings = createServerFn({ method: "GET" }).handler(
   async () => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { pricingSettings } = await import("@/server/db/schema");
     const db = await getDb();
     const [row] = await db.select().from(pricingSettings).limit(1);
@@ -18,7 +18,7 @@ export const savePricingSettings = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("change workspace settings");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { pricingSettings } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

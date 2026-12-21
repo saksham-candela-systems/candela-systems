@@ -89,9 +89,7 @@ export function TakeoffSetup({
     ...DISCIPLINES,
   ]);
   const [templateId, setTemplateId] = useState<number | null>(null);
-  const [rateSource, setRateSource] = useState<
-    "template" | "catalogue" | "none"
-  >("none");
+  const [rateSource, setRateSource] = useState<"template" | "none">("none");
   const [laborRate, setLaborRate] = useState("");
   const [uploadPurpose, setUploadPurpose] =
     useState<TakeoffFilePurpose>("drawing");
@@ -380,9 +378,7 @@ export function TakeoffSetup({
                   className="w-full max-w-md"
                   value={rateSource}
                   onChange={(e) =>
-                    setRateSource(
-                      e.target.value as "template" | "catalogue" | "none",
-                    )
+                    setRateSource(e.target.value as "template" | "none")
                   }
                 >
                   <NativeSelectOption value="none">
@@ -394,15 +390,11 @@ export function TakeoffSetup({
                   >
                     Rates from the selected workbook
                   </NativeSelectOption>
-                  <NativeSelectOption value="catalogue">
-                    Shared rate catalogue — I'll choose from candidates
-                  </NativeSelectOption>
                 </NativeSelect>
                 <FieldDescription>
                   Imported rates are supplied estimating inputs, not verified
-                  current quotations. Catalogue rates are historical or sample
-                  estimating inputs, not supplier quotes, and are never applied
-                  without your choice.
+                  current quotations. When this project has a Price Book
+                  selected, its rates are used instead.
                 </FieldDescription>
               </Field>
               <Field>

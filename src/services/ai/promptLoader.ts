@@ -20,7 +20,7 @@ export async function loadPrompt(key: string): Promise<LoadedPrompt> {
   if (!def) throw new Error(`No prompt found for key: ${key}`);
 
   try {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { promptConfigs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

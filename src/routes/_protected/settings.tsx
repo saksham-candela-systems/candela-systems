@@ -27,6 +27,8 @@ import { DocumentAnalysisCard } from "@/components/settings/document-analysis-ca
 import { ManagerViewCard } from "@/components/settings/manager-view-card";
 import { HeaderFieldsEditor } from "@/components/quote/header-fields-editor";
 import { BrandingCard } from "@/components/settings/branding-card";
+import { CompanyDefaultsEditor } from "@/components/company/defaults-editor";
+import { CompanyKnowledgeSection } from "@/components/company/knowledge-section";
 import {
   HEADER_FIELD_COLUMN,
   type HeaderField,
@@ -628,6 +630,9 @@ function SettingsPage() {
           </Button>
         </CardFooter>
       </Card>
+
+      <CompanyDefaultsEditor />
+      <CompanyKnowledgeSection />
     </div>
   );
 }

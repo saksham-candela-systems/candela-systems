@@ -166,7 +166,7 @@ export const enqueueAnalysisJobs = createServerFn({ method: "POST" })
       const { requireDocumentAi } = await import("@/server/analysisQueue");
       await requireDocumentAi("manual");
 
-      const { getDb } = await import("@/lib/db");
+      const { getDb } = await import("@/server/dbHandle");
       const { analysisJobs } = await import("@/server/db/schema");
       const { and, eq, inArray, isNull } = await import("drizzle-orm");
       const { getCurrentUser } = await import("@/server/currentUser");
@@ -247,7 +247,7 @@ export const enqueueAnalysisJobs = createServerFn({ method: "POST" })
 export const listAnalysisJobs = createServerFn({ method: "GET" })
   .inputValidator((input: AnalysisQueueScope) => input)
   .handler(async ({ data }): Promise<AnalysisJobView[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { desc, eq, inArray, or } = await import("drizzle-orm");
     const db = await getDb();
@@ -292,7 +292,7 @@ export const listAllAnalysisJobs = createServerFn({ method: "GET" })
       input ?? {},
   )
   .handler(async ({ data }): Promise<AnalysisJobView[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs, projects } = await import("@/server/db/schema");
     const { desc, eq, inArray } = await import("drizzle-orm");
     const db = await getDb();
@@ -331,7 +331,7 @@ export const listAllAnalysisJobs = createServerFn({ method: "GET" })
 export const clearFinishedAnalysisJobs = createServerFn({
   method: "POST",
 }).handler(async (): Promise<{ removed: number }> => {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { analysisJobs } = await import("@/server/db/schema");
   const { inArray } = await import("drizzle-orm");
   const db = await getDb();
@@ -352,7 +352,7 @@ export const clearFinishedAnalysisJobs = createServerFn({
 export const countPendingAnalysisJobs = createServerFn({
   method: "GET",
 }).handler(async (): Promise<{ queued: number; running: number }> => {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { analysisJobs } = await import("@/server/db/schema");
   const { sql } = await import("drizzle-orm");
   const db = await getDb();
@@ -389,7 +389,7 @@ export const runNextAnalysisJob = createServerFn({ method: "POST" })
       return { ran: false, reason: "nothing_queued" };
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { eq, sql } = await import("drizzle-orm");
     const db = await getDb();
@@ -560,7 +560,7 @@ export const runNextAnalysisJob = createServerFn({ method: "POST" })
 export const retryAnalysisJob = createServerFn({ method: "POST" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -590,7 +590,7 @@ export const retryAnalysisJob = createServerFn({ method: "POST" })
 export const cancelAnalysisJob = createServerFn({ method: "POST" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -611,7 +611,7 @@ export const cancelAnalysisJob = createServerFn({ method: "POST" })
 export const deleteAnalysisJob = createServerFn({ method: "POST" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -632,7 +632,7 @@ export const deleteAnalysisJobsForFiles = createServerFn({ method: "POST" })
     const ids = (data.fileIds ?? []).filter((n) => Number.isInteger(n));
     if (keys.length === 0 && ids.length === 0) return { removed: 0 };
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { inArray, or } = await import("drizzle-orm");
     const db = await getDb();
@@ -651,7 +651,7 @@ export const deleteAnalysisJobsForFiles = createServerFn({ method: "POST" })
 export const markAnalysisJobReviewed = createServerFn({ method: "POST" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { analysisJobs } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

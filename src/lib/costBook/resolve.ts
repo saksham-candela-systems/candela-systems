@@ -1,5 +1,5 @@
 /**
- * Rate resolution against a selected cost-book set (pure).
+ * Rate resolution against a selected Price Book set (pure).
  *
  * Order of evidence: unit → system → work action → family + size/rating →
  * description similarity. A request above the largest available size is
@@ -306,7 +306,7 @@ export function resolveRate(
   try {
     unit = normalizeUnit(req.unit);
   } catch {
-    return MISSING([`unit "${req.unit}" has no cost-book equivalent`]);
+    return MISSING([`unit "${req.unit}" has no Price Book equivalent`]);
   }
   const reasons = [
     `unit ${unit}`,

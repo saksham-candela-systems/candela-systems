@@ -6,6 +6,8 @@
  * "$1,234" and "11.00" becomes numbers. Rows that can't be read are reported,
  * never silently dropped.
  */
+import { evaluateCell, isPlainNumber } from "@/lib/numericExpression";
+import { ESTIMATE_SPECS } from "@/lib/sheetExpressions";
 import { normaliseUnit, parseNumberCell } from "./model";
 
 export type EstimateField =
@@ -118,6 +120,8 @@ export type PastedLine = {
   matUnit?: number | null;
   unitHours?: number | null;
   rateSource?: string | null;
+  /** Raw arithmetic exactly as pasted (e.g. "1+1"), kept beside the number. */
+  rawInputs?: { qty?: string; matUnit?: string; unitHours?: string };
 };
 
 export type PasteResult = {
@@ -214,12 +218,24 @@ export function parseEstimatePaste(
         case "qty":
         case "matUnit":
         case "unitHours": {
-          const n = parseNumberCell(v);
-          if (n === null)
-            bad.push(
-              `${f === "qty" ? "Qty" : f === "matUnit" ? "$/Unit mat" : "Unit hrs"} “${v}” is not a number`,
-            );
-          else line[f] = n;
+          // Spreadsheet-formatted numbers ("$1,200", "(5)") stay plain
+          // numbers; anything else goes through the shared safe grammar so
+          // "1+1" keeps its raw text and stores 2. Never eval().
+          const plain = parseNumberCell(v);
+          const label =
+            f === "qty" ? "Qty" : f === "matUnit" ? "$/Unit mat" : "Unit hrs";
+          if (plain !== null && !/[*/^]|\d\s*[+]\s*\d/.test(v)) {
+            if (plain < 0) bad.push(`${label} “${v}” must not be negative`);
+            else line[f] = plain;
+            break;
+          }
+          const r = evaluateCell(v, ESTIMATE_SPECS[f]);
+          if (!r.ok) bad.push(`${label} “${v}”: ${r.error}`);
+          else {
+            line[f] = r.stored;
+            if (!isPlainNumber(r.raw))
+              line.rawInputs = { ...(line.rawInputs ?? {}), [f]: r.raw };
+          }
           break;
         }
         default:

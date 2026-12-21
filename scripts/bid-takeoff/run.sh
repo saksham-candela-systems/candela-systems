@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Bid takeoff pipeline: renders + OCRs every page, builds the sheet index,
-# extracts electrical/LV/FA items, prices them from the rate catalogue and
+# extracts electrical/LV/FA items, leaves every line unpriced (the Rate Catalogue is retired; price
+# lines from the project's Price Book in the app) and
 # writes the workbook with cached formula values.
 # Usage: scripts/bid-takeoff/run.sh <bid.pdf> <workdir> <out.xlsx>
 # Needs: poppler-utils (pdftoppm/pdftotext), tesseract-ocr, python3, bun.
@@ -26,7 +27,7 @@ for p in $(seq 1 "$N"); do
     tesseract ocr/r"$p"-*.png "ocr/$p" --psm 11 >/dev/null 2>&1; rm -f ocr/r"$p"-*.png
   fi
 done
-(cd "$APP" && bun --env-file=.env.local "$HERE/export_catalogue.ts" "$WORK")
+echo "[]" > catalogue.json
 python3 idx.py > idx.log
 python3 build.py
 python3 layout.py

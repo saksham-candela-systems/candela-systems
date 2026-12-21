@@ -37,12 +37,14 @@ import {
   COMPONENT_LABEL,
   PACKAGE_DEFS,
   type PackageType,
+  packageTypeOfLine,
   REMOVES_LABOR,
+  type Responsibility,
   SUPPLY_SIDE,
   WORK_SIDE,
 } from "./packages";
 
-export const VENDOR_CALC_VERSION = "vendor-alloc@1";
+export const VENDOR_CALC_VERSION = "vendor-alloc@2";
 
 export type TaxStatus =
   | "excluded"
@@ -59,6 +61,68 @@ export type QuoteNormalization = {
 };
 
 export type Allocation = { building: string; scope: string; amount: number };
+
+/**
+ * Identity of one covered estimate line, frozen when a quote is accepted.
+ * A later difference (quantity, unit, product, building/scope, definition)
+ * makes the acceptance stale until re-confirmed or revised.
+ */
+export type ScopeFingerprint = {
+  lineId: string;
+  building: string;
+  scope: string;
+  definitionKey: string | null;
+  qty: number | null;
+  unit: string;
+  manufacturer: string | null;
+  model: string | null;
+  spec: string;
+  /** Recorded for audit; not compared (identical lines in a re-run stay valid). */
+  takeoffVersion: string | null;
+};
+
+const fpNorm = (s: string | null | undefined) =>
+  (s ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+
+export function fingerprintLine(
+  l: EstimateLine,
+  takeoffVersion: string | null,
+): ScopeFingerprint {
+  return {
+    lineId: l.id ?? "",
+    building: l.building,
+    scope: l.scope,
+    definitionKey: l.definitionKey ?? null,
+    qty: l.qty,
+    unit: fpNorm(l.unit),
+    manufacturer: l.manufacturer ? fpNorm(l.manufacturer) : null,
+    model: l.model ? fpNorm(l.model) : null,
+    spec: fpNorm(`${l.description} ${l.detail ?? ""}`),
+    takeoffVersion,
+  };
+}
+
+/** Human-readable differences between a frozen and a current fingerprint. */
+export function fingerprintDiff(
+  was: ScopeFingerprint,
+  now: ScopeFingerprint,
+): string[] {
+  const out: string[] = [];
+  const keys = [
+    "building",
+    "scope",
+    "definitionKey",
+    "qty",
+    "unit",
+    "manufacturer",
+    "model",
+    "spec",
+  ] as const;
+  for (const k of keys)
+    if ((was[k] ?? null) !== (now[k] ?? null))
+      out.push(`${k} ${String(was[k] ?? "—")} → ${String(now[k] ?? "—")}`);
+  return out;
+}
 
 export type AcceptedQuote = {
   quoteId: number;
@@ -81,6 +145,8 @@ export type AcceptedQuote = {
     | "after_markup"
     | null;
   evidence: { name: string; sha256: string | null; key: string | null }[];
+  /** Covered-line fingerprints frozen at acceptance; null = never frozen. */
+  fingerprints: ScopeFingerprint[] | null;
 };
 
 export type PackageBudget =
@@ -118,6 +184,10 @@ export type VendorPackageInput = {
   budgetException: { reason: string; by: string | null; at: string } | null;
   smallFa: SmallFaConfig | null;
   resolutions: Resolution[];
+  /** Furnish / install / connect / program (null party = unknown). */
+  responsibility: Responsibility | null;
+  /** Reviewed not-required disposition (reason is mandatory). */
+  disposition: { reason: string; by: string | null; at: string } | null;
 };
 
 export type VendorInput = {
@@ -145,7 +215,21 @@ export type VendorIssueCategory =
   | "unknown_quantity"
   | "budget_only"
   | "partial_coverage"
-  | "stale_coverage";
+  | "stale_coverage"
+  | "empty_package";
+
+/**
+ * Only these issues may be cleared by a recorded acknowledgement. Financial
+ * issues (allocation, normalization, tax, double count, stale scope,
+ * responsibility, missing/partial supply…) are fixed by repairing the data
+ * — a saved "resolution" never removes an accepted cost from the bid.
+ */
+export const ACKNOWLEDGEABLE: ReadonlySet<VendorIssueCategory> = new Set([
+  "expired_quote",
+  "custom_fixture",
+  "missing_model",
+  "fa_small_scope",
+]);
 
 export type VendorIssue = {
   id: string;
@@ -161,6 +245,8 @@ export type VendorIssue = {
   /** Known $ impact, or null = unknown (never shown as $0). */
   impact: number | null;
   sourceVersion: string;
+  /** false = cannot be acknowledged away; fix the data. */
+  acknowledgeable: boolean;
   resolution: Resolution | null;
 };
 
@@ -194,13 +280,31 @@ export type VendorReport = {
       | "budget_exception"
       | "unknown"
       | "not_required"
-      | "in_house_small_fa";
+      | "in_house_small_fa"
+      | "furnished_by_others"
+      | "in_house_supply";
     accepted: number | null;
     budget: number | null;
     coveredLines: number;
     uncoveredLines: number;
     smallFa: { eligible: boolean; reasons: string[] } | null;
+    /** Same readiness as the prepared estimate: no open blocker. */
+    ready: boolean;
+    openBlockers: number;
   }[];
+  /**
+   * Per accepted quote: accepted = allocated (priced into buckets) +
+   * provisional (known but not priced; always paired with an open,
+   * non-acknowledgeable blocker).
+   */
+  reconciliation: {
+    quoteId: number;
+    accepted: number;
+    allocated: number;
+    provisional: number;
+  }[];
+  /** True only when no accepted money is missing and nothing blocks. */
+  complete: boolean;
   acceptedRefs: {
     quoteId: number;
     revisionNo: number;
@@ -208,6 +312,8 @@ export type VendorReport = {
     amount: number;
     supplier: string;
     evidence: AcceptedQuote["evidence"];
+    /** Stale/unallocated/unpriced: the amount is shown, but provisional. */
+    provisional: boolean;
   }[];
 };
 
@@ -278,7 +384,10 @@ export function applyVendor(
   const byId = new Map(input.map((l) => [l.id ?? "", l]));
   const pkgById = new Map(v.packages.map((p) => [p.id, p]));
   const issue = (
-    o: Omit<VendorIssue, "id" | "sourceVersion" | "resolution" | "lineIds"> & {
+    o: Omit<
+      VendorIssue,
+      "id" | "sourceVersion" | "resolution" | "lineIds" | "acknowledgeable"
+    > & {
       lineIds?: string[];
     },
   ) => {
@@ -288,13 +397,17 @@ export function applyVendor(
       ),
     );
     const pkg = o.packageId === null ? null : pkgById.get(o.packageId);
-    const resolution = pkg?.resolutions.find((r) => r.issueId === id) ?? null;
+    const acknowledgeable = ACKNOWLEDGEABLE.has(o.category);
+    const resolution = acknowledgeable
+      ? (pkg?.resolutions.find((r) => r.issueId === id) ?? null)
+      : null;
     if (issues.some((x) => x.id === id)) return;
     issues.push({
       ...o,
       lineIds: o.lineIds ?? [],
       id,
       sourceVersion: VENDOR_CALC_VERSION,
+      acknowledgeable,
       resolution,
     });
   };
@@ -303,6 +416,10 @@ export function applyVendor(
   // are reported, never summed).
   const covered = new Map<string, Map<Component, number>>();
   const acceptedOk: AcceptedQuote[] = [];
+  const staleQuotes = new Set<number>();
+  const pricedByQuote = new Map<number, number>();
+  const addPriced = (id: number, amt: number) =>
+    pricedByQuote.set(id, (pricedByQuote.get(id) ?? 0) + amt);
   for (const q of v.accepted) {
     const pkg = pkgById.get(q.packageId);
     if (!pkg) continue;
@@ -373,6 +490,7 @@ export function applyVendor(
         m.set(comp, q.quoteId);
       }
       covered.set(c.lineId, m);
+      if (!byId.has(c.lineId)) staleQuotes.add(q.quoteId);
       if (!byId.has(c.lineId))
         issue({
           category: "stale_coverage",
@@ -386,6 +504,41 @@ export function applyVendor(
           evidence: null,
           impact: null,
         });
+    }
+    // Frozen scope fingerprints vs the current reviewed lines.
+    const stale: string[] = [];
+    if (q.fingerprints === null) {
+      if (q.coverage.length)
+        stale.push("covered scope was not frozen when accepted");
+    } else
+      for (const c of q.coverage) {
+        const cur = byId.get(c.lineId);
+        if (!cur) continue; // removed line: reported above
+        const was = q.fingerprints.find((f) => f.lineId === c.lineId);
+        if (!was) {
+          stale.push(`line ${c.lineId} was not part of the accepted scope`);
+          continue;
+        }
+        const d = fingerprintDiff(
+          was,
+          fingerprintLine(cur, was.takeoffVersion),
+        );
+        if (d.length) stale.push(`line ${c.lineId}: ${d.join(", ")}`);
+      }
+    if (stale.length) {
+      staleQuotes.add(q.quoteId);
+      issue({
+        category: "stale_coverage",
+        severity: "blocker",
+        packageId: pkg.id,
+        quoteId: q.quoteId,
+        building: null,
+        scope: null,
+        lineIds: q.coverage.map((c) => c.lineId),
+        message: `${pkg.label}: scope changed since ${q.supplier} quote ${q.quoteNumber ?? `#${q.quoteId}`} was accepted (${stale.join("; ")}) — re-confirm the scope with a reason or record a quote revision; the accepted $${q.amount.toFixed(2)} is shown as PROVISIONAL`,
+        evidence: null,
+        impact: q.amount,
+      });
     }
     if (ok) acceptedOk.push(q);
   }
@@ -505,6 +658,7 @@ export function applyVendor(
             base: "material (M)",
             explanation: `${explanation} → direct material; policy tax/markups/bond apply on their configured bases`,
           });
+          addPriced(q.quoteId, amt);
         } else {
           if (a.scope !== "BASE") {
             issue({
@@ -527,6 +681,7 @@ export function applyVendor(
           };
           if (treat === "direct_adjustment") costAdjustments.push(item);
           else additional.push(item);
+          addPriced(q.quoteId, amt);
           rows.push({
             quoteId: q.quoteId,
             revisionNo: q.revisionNo,
@@ -546,13 +701,22 @@ export function applyVendor(
           });
         }
       }
-      // Vendor-charged tax already paid: remove policy material tax on it.
+      // Vendor-charged tax already paid, or material tax not applicable to
+      // this quote: remove the policy material tax on the amount that
+      // entered M (it still stays in M for markups/bond).
+      const exemptStatus = q.normalization.taxStatus;
       if (
-        q.normalization.taxStatus === "included_itemized" &&
+        (exemptStatus === "included_itemized" ||
+          exemptStatus === "not_applicable") &&
         (ctx.materialTaxRate ?? 0) > 0
       ) {
         const tx = q.normalization.components
-          .filter((c) => SUPPLY_SIDE.has(c.component))
+          .filter(
+            (c) =>
+              SUPPLY_SIDE.has(c.component) ||
+              (exemptStatus === "not_applicable" &&
+                q.subcontractTreatment === "material_base"),
+          )
           .reduce((s, c) => s + c.amount, 0);
         const share = total === 0 ? 0 : (a.amount * tx) / total;
         if (a.scope !== "BASE")
@@ -563,7 +727,7 @@ export function applyVendor(
             quoteId: q.quoteId,
             building: a.building,
             scope: a.scope,
-            message: `${pkg.label}: tax-inclusive quote in alternate ${a.scope} would be taxed again by the policy material tax — enter it tax-exclusive or set material tax to 0`,
+            message: `${pkg.label}: ${exemptStatus === "not_applicable" ? "tax-exempt (not applicable)" : "tax-inclusive"} quote in alternate ${a.scope} would be taxed by the policy material tax — alternates carry no tax credit; enter it as BASE or set material tax to 0`,
             evidence: null,
             impact: null,
           });
@@ -571,7 +735,10 @@ export function applyVendor(
           const credit = -(share * (ctx.materialTaxRate as number));
           costAdjustments.push({
             key: `vq${q.quoteId}:taxcredit:${a.building}`,
-            label: `Vendor tax already included in quote #${q.quoteId} — policy material tax not charged again`,
+            label:
+              exemptStatus === "not_applicable"
+                ? `Material tax not applicable to quote #${q.quoteId} — policy material tax not charged on $${share.toFixed(2)}`
+                : `Vendor tax already included in quote #${q.quoteId} — policy material tax not charged again`,
             amount: credit,
           });
           rows.push({
@@ -583,7 +750,10 @@ export function applyVendor(
             component: "tax",
             amount: credit,
             base: "direct cost adjustment",
-            explanation: `−(tax-inclusive supply $${share.toFixed(2)} × policy material tax) — the vendor already charged tax`,
+            explanation:
+              exemptStatus === "not_applicable"
+                ? `−($${share.toFixed(2)} × policy material tax) — tax not applicable to this quote; amount stays in M for markups/bond`
+                : `−(tax-inclusive supply $${share.toFixed(2)} × policy material tax) — the vendor already charged tax`,
           });
         }
       }
@@ -626,6 +796,40 @@ export function applyVendor(
   const budgetRows: EstimateLine[] = [];
   const pkgReport: VendorReport["packages"] = [];
   const outById = new Map(out.map((l) => [l.id ?? "", l]));
+  // Small-FA: count unique FA devices across ALL fire-alarm packages (and
+  // FA scope lines in no package) of the same system. Only a reviewed,
+  // explicit system identity separates an independent system.
+  const faSystem = (p: VendorPackageInput) =>
+    p.smallFa?.systemId?.trim() && p.smallFa.systemReviewedBy
+      ? `sys:${p.smallFa.systemId.trim()}`
+      : "project";
+  const faLines = new Map<string, Set<string>>();
+  const inAnyPkg = new Set(v.packages.flatMap((p) => p.lineIds));
+  for (const p of v.packages) {
+    if (p.type !== "fire_alarm" || p.notRequired) continue;
+    const set = faLines.get(faSystem(p)) ?? new Set<string>();
+    for (const id of p.lineIds) if (outById.has(id)) set.add(id);
+    faLines.set(faSystem(p), set);
+  }
+  for (const l of out)
+    if (
+      !inAnyPkg.has(l.id ?? "") &&
+      !l.generated &&
+      packageTypeOfLine(l) === "fire_alarm"
+    ) {
+      const set = faLines.get("project") ?? new Set<string>();
+      set.add(l.id ?? "");
+      faLines.set("project", set);
+    }
+  const faCount = (sys: string): number | null => {
+    let n = 0;
+    for (const id of faLines.get(sys) ?? []) {
+      const q = outById.get(id)?.qty ?? null;
+      if (q === null) return null;
+      n += q;
+    }
+    return n;
+  };
   for (const pkg of v.packages) {
     const lines = pkg.lineIds
       .map((id) => outById.get(id))
@@ -656,11 +860,115 @@ export function applyVendor(
     if (pkg.notRequired) basis = "not_required";
     else if (accepted.length && !uncovered.length) basis = "accepted";
 
-    if (!pkg.notRequired && pkg.type === "fire_alarm" && pkg.smallFa?.enabled) {
+    // Reviewed disposition: not-required needs a reason; a required
+    // package with no (current) covered lines is a typed issue.
+    if (pkg.notRequired && !pkg.disposition?.reason?.trim())
+      issue({
+        category: "empty_package",
+        severity: "blocker",
+        packageId: pkg.id,
+        quoteId: null,
+        building: null,
+        scope: null,
+        message: `${pkg.label}: marked not required without a reviewed reason — record the reason`,
+        evidence: null,
+        impact: null,
+      });
+    if (!pkg.notRequired && !lines.length)
+      issue({
+        category: "empty_package",
+        severity: "blocker",
+        packageId: pkg.id,
+        quoteId: null,
+        building: null,
+        scope: null,
+        message: `${pkg.label}: required package has no covered estimate lines — add its scope lines, or mark it not required with a reason`,
+        evidence: null,
+        impact: null,
+      });
+
+    // Responsibility: who furnishes / installs / connects / programs.
+    const resp = pkg.responsibility;
+    const parties = ["furnish", "install", "connect", "program"] as const;
+    const unknownResp = parties.filter((k) => !resp?.[k]);
+    if (!pkg.notRequired && lines.length && unknownResp.length)
+      issue({
+        category: "responsibility",
+        severity: "blocker",
+        packageId: pkg.id,
+        quoteId: null,
+        building: null,
+        scope: null,
+        message: `${pkg.label}: ${unknownResp.join("/")} responsibility not confirmed — final pricing needs it`,
+        evidence: null,
+        impact: null,
+      });
+    if (resp && !pkg.notRequired)
+      for (const q of v.accepted.filter((x) => x.packageId === pkg.id)) {
+        const comps = new Set<Component>([
+          ...q.normalization.components
+            .filter((c) => c.amount !== 0)
+            .map((c) => c.component),
+          ...q.coverage.flatMap((c) => c.components),
+        ]);
+        const has = (...cs: Component[]) => cs.some((c) => comps.has(c));
+        const conflicts: string[] = [];
+        const check = (
+          k: (typeof parties)[number],
+          cs: Component[],
+          label: string,
+        ) => {
+          const party = resp[k];
+          if (!party) return;
+          if (party === "vendor" && !has(...cs, "subcontract"))
+            conflicts.push(
+              `${label} is by the vendor but the quote has no ${label.toLowerCase()} component`,
+            );
+          if (party !== "vendor" && has(...cs))
+            conflicts.push(`${label} is by ${party} but the quote includes it`);
+        };
+        check("furnish", ["supply"], "Supply");
+        check("install", ["installation"], "Installation");
+        check("connect", ["connections"], "Connections");
+        check("program", ["programming"], "Programming");
+        if (resp.furnish !== "vendor" && comps.has("subcontract"))
+          conflicts.push(
+            `a lump subcontract includes supply, but supply is by ${resp.furnish}`,
+          );
+        if (conflicts.length)
+          issue({
+            category: "responsibility",
+            severity: "blocker",
+            packageId: pkg.id,
+            quoteId: q.quoteId,
+            building: null,
+            scope: null,
+            message: `${pkg.label}: ${q.supplier} quote ${q.quoteNumber ?? `#${q.quoteId}`} conflicts with the package responsibility — ${conflicts.join("; ")}`,
+            evidence: null,
+            impact: q.amount,
+          });
+      }
+    // Owner/others-furnished: no vendor purchase, no supply cost. Candela-
+    // furnished: priced on the line itself (its own readiness applies).
+    const furnish = resp?.furnish ?? null;
+    const vendorSupply = furnish === "vendor" || furnish === null;
+    if (!pkg.notRequired && !vendorSupply) {
+      basis = furnish === "candela" ? "in_house_supply" : "furnished_by_others";
+      if (furnish !== "candela")
+        for (const l of lines) {
+          const i = out.findIndex((x) => x.id === l.id);
+          if (i >= 0) out[i] = { ...out[i], awaitingQuote: null };
+        }
+    }
+
+    if (
+      !pkg.notRequired &&
+      vendorSupply &&
+      pkg.type === "fire_alarm" &&
+      pkg.smallFa?.enabled
+    ) {
       const cfg = { ...DEFAULT_SMALL_FA, ...pkg.smallFa };
-      const count = lines.some((l) => l.qty === null)
-        ? null
-        : lines.reduce((a, l) => a + (l.qty ?? 0), 0);
+      const count = faCount(faSystem(pkg));
       smallFa = smallFaEligibility(cfg, count, accepted.length > 0);
       if (smallFa.eligible) {
         basis = "in_house_small_fa";
@@ -699,7 +1007,12 @@ export function applyVendor(
         });
     }
 
-    if (!pkg.notRequired && basis !== "in_house_small_fa" && uncovered.length) {
+    if (
+      !pkg.notRequired &&
+      vendorSupply &&
+      basis !== "in_house_small_fa" &&
+      uncovered.length
+    ) {
       // Provisional budget for the uncovered remainder.
       const b = pkg.budget;
       if (b?.kind === "estimator") {
@@ -802,7 +1115,7 @@ export function applyVendor(
     }
 
     // Special-order / model review for lighting supply not firmly quoted.
-    if (pkg.type === "lighting")
+    if (pkg.type === "lighting" && vendorSupply && !pkg.notRequired)
       for (const l of lines) {
         if (supplyCovered(l)) continue;
         for (const r of specialOrderReview(l))
@@ -832,13 +1145,19 @@ export function applyVendor(
       coveredLines: lines.length - uncovered.length,
       uncoveredLines: uncovered.length,
       smallFa,
+      ready: false,
+      openBlockers: 0,
     });
   }
 
   // Package lines: the typed vendor issues above replace the generic
   // awaiting-quote line blocker (deduplicated, never hidden). Lines not in
   // any package keep the existing readiness blocker.
-  const inPkg = new Set(v.packages.flatMap((p) => p.lineIds));
+  const inPkg = new Set(
+    v.packages
+      .filter((p) => p.notRequired || p.responsibility?.furnish !== "candela")
+      .flatMap((p) => p.lineIds),
+  );
   for (let i = 0; i < out.length; i++)
     if (inPkg.has(out[i].id ?? "") && out[i].awaitingQuote)
       out[i] = { ...out[i], awaitingQuote: null };
@@ -882,6 +1201,39 @@ export function applyVendor(
       impact: null,
     });
 
+  // Reconciliation invariant: every accepted dollar is either priced into a
+  // bucket or reported as provisional next to an open financial blocker.
+  const reconciliation: VendorReport["reconciliation"] = v.accepted.map((q) => {
+    const allocated = pricedByQuote.get(q.quoteId) ?? 0;
+    return {
+      quoteId: q.quoteId,
+      accepted: q.amount,
+      allocated,
+      provisional: q.amount - allocated,
+    };
+  });
+  const open = (i: VendorIssue) => i.severity === "blocker" && !i.resolution;
+  for (const r of reconciliation) {
+    const q = v.accepted.find((x) => x.quoteId === r.quoteId) as AcceptedQuote;
+    if (
+      cents(r.provisional) !== 0 &&
+      !issues.some(
+        (i) => open(i) && !i.acknowledgeable && i.quoteId === r.quoteId,
+      )
+    )
+      issue({
+        category: "allocation",
+        severity: "blocker",
+        packageId: pkgById.has(q.packageId) ? q.packageId : null,
+        quoteId: q.quoteId,
+        building: null,
+        scope: null,
+        message: `${q.supplier} accepted quote #${q.quoteId}: $${r.provisional.toFixed(2)} of $${q.amount.toFixed(2)} is not priced in any building/scope — complete totals are blocked`,
+        evidence: null,
+        impact: r.provisional,
+      });
+  }
+
   const blockers: Blocker[] = issues
     .filter((i) => i.severity === "blocker" && !i.resolution)
     .map((i) => ({
@@ -895,6 +1247,19 @@ export function applyVendor(
           : null,
     }));
 
+  for (const r of pkgReport) {
+    r.openBlockers = issues.filter(
+      (i) => open(i) && i.packageId === r.id,
+    ).length;
+    r.ready =
+      r.openBlockers === 0 && r.basis !== "unknown" && r.basis !== "budget";
+  }
+  const provisionalQuotes = new Set([
+    ...staleQuotes,
+    ...reconciliation
+      .filter((r) => cents(r.provisional) !== 0)
+      .map((r) => r.quoteId),
+  ]);
   return {
     lines: [...out, ...qRows, ...budgetRows],
     costAdjustments,
@@ -907,6 +1272,10 @@ export function applyVendor(
       issues,
       unallocated,
       packages: pkgReport,
+      reconciliation,
+      complete:
+        !issues.some(open) &&
+        reconciliation.every((r) => cents(r.provisional) === 0),
       acceptedRefs: acceptedOk.map((q) => ({
         quoteId: q.quoteId,
         revisionNo: q.revisionNo,
@@ -914,6 +1283,7 @@ export function applyVendor(
         amount: q.amount,
         supplier: q.supplier,
         evidence: q.evidence,
+        provisional: provisionalQuotes.has(q.quoteId),
       })),
     },
   };

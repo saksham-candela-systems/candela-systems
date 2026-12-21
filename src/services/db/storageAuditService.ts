@@ -75,7 +75,7 @@ export const auditStorage = createServerFn({ method: "GET" }).handler(
       };
     }
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files, projects, projectDrafts, quickQuoteDrafts, brandingAssets } =
       await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
@@ -220,7 +220,7 @@ export const restoreFileFromStorage = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("restore a document");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -274,7 +274,7 @@ export const deleteOrphanObjects = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("delete stored files");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { files, quickQuoteDrafts } = await import("@/server/db/schema");
     const { eq, like } = await import("drizzle-orm");
     const { deleteFile } = await import("@/server/s3/client");

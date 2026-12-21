@@ -33,8 +33,6 @@ import {
   useInvalidateTakeoff,
 } from "@/hooks/useTakeoff";
 import type { FeederCalc, LengthBasis } from "@/lib/takeoff/quantities";
-import type { CatalogueCandidate } from "@/lib/takeoff/catalogueRates";
-import { editionLabel } from "@/lib/takeoff/catalogueRates";
 import type { RateCandidate } from "@/lib/takeoff/rates";
 import {
   QTY_BASES,
@@ -44,9 +42,7 @@ import {
   TAKEOFF_UNITS,
 } from "@/lib/takeoff/types";
 import {
-  chooseCatalogueRate,
   chooseTakeoffRate,
-  getRunCatalogueEditions,
   reviewTakeoffRows,
   splitTakeoffRow,
   updateFeeder,
@@ -188,24 +184,6 @@ export function TakeoffRowPanel({
   });
 
   const usesCatalogue = ws.run.rateSource === "catalogue";
-  const queryClient = useQueryClient();
-  const editionsKey = ["takeoff-catalogue-editions", projectId, runId];
-  const editions = useQuery({
-    queryKey: editionsKey,
-    queryFn: () => getRunCatalogueEditions({ data: { projectId, runId } }),
-    enabled: usesCatalogue,
-  });
-  const chooseCatalogue = useMutation({
-    mutationFn: (catalogueItemId: number) =>
-      chooseCatalogueRate({
-        data: { projectId, runId, rowId: row.id, catalogueItemId },
-      }),
-    onSuccess: () => {
-      invalidate();
-      queryClient.invalidateQueries({ queryKey: editionsKey });
-    },
-    onError: onErr,
-  });
 
   const evidence = ws.detections.filter((d) => d.rowId === row.id);
   const excluded = ws.detections.filter(
@@ -216,7 +194,12 @@ export function TakeoffRowPanel({
   );
   const sheetById = new Map(ws.sheets.map((s) => [s.id, s]));
   const reasons = JSON.parse(row.reviewReasons) as ReviewReason[];
-  const candidates = JSON.parse(row.rateCandidates) as RateCandidate[];
+  // Candidates stored by the retired Rate Catalogue are never offered.
+  const candidates = (
+    JSON.parse(row.rateCandidates) as (RateCandidate & {
+      catalogue?: unknown;
+    })[]
+  ).filter((c) => !c.catalogue);
   const history = ws.corrections.filter((c) => c.rowId === row.id);
   const original = JSON.parse(row.original) as {
     qty?: number | null;
@@ -448,61 +431,15 @@ export function TakeoffRowPanel({
         />
       )}
 
-      {usesCatalogue && (editions.data?.editions.length ?? 0) > 1 && (
+      {usesCatalogue && (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-          Mixed editions: the chosen catalogue rates in this takeoff come from{" "}
-          {editions.data?.editions.join(", ")}. Check that this is intended.
+          This takeoff used the retired Rate Catalogue. Rates already on rows
+          are kept; price the rest from this project's Price Book or enter them
+          by hand.
         </p>
       )}
 
-      {usesCatalogue && candidates.length > 0 && (
-        <section className="flex flex-col gap-1">
-          <h3 className="text-sm font-medium">Rate catalogue candidates</h3>
-          <p className="text-xs text-muted-foreground">
-            Historical or sample estimating inputs, not supplier quotes. Rates
-            are per one unit. Nothing is applied until you choose.
-          </p>
-          {(candidates as CatalogueCandidate[]).map((c) => (
-            <div
-              key={c.rateId}
-              className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs"
-            >
-              <span>
-                {c.description} · {c.unit ?? "no unit"} · $
-                {c.materialRate ?? "—"}/unit · {c.laborHours ?? "—"} h/unit{" "}
-                {c.recommended && <Badge variant="secondary">best match</Badge>}{" "}
-                {!c.unitCompatible && (
-                  <Badge variant="destructive">unit differs</Badge>
-                )}
-                {c.catalogue && (
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    <Badge variant="outline">{c.catalogue.itemCode}</Badge>
-                    <Badge variant="outline">
-                      Edition {c.catalogue.editionYear ?? "unknown"}
-                    </Badge>
-                    <Badge variant="outline">
-                      {c.catalogue.rateType ?? "unknown type"}
-                    </Badge>
-                    <Badge variant="outline">
-                      {c.catalogue.sourceTitle ?? editionLabel(c.catalogue)}
-                    </Badge>
-                  </span>
-                )}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={chooseCatalogue.isPending}
-                onClick={() => chooseCatalogue.mutate(c.rateId)}
-              >
-                Use
-              </Button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {!usesCatalogue && candidates.length > 0 && (
+      {candidates.length > 0 && (
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">Rate candidates</h3>
           {candidates.map((c) => (

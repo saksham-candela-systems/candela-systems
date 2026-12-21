@@ -83,7 +83,7 @@ export const getLumenDraftSetup = createServerFn({ method: "GET" }).handler(
       laborRate: null,
     };
     try {
-      const { getDb } = await import("@/lib/db");
+      const { getDb } = await import("@/server/dbHandle");
       const { pricingSettings } = await import("@/server/db/schema");
       const db = await getDb();
       const [row] = await db.select().from(pricingSettings).limit(1);
@@ -156,7 +156,7 @@ export const uploadLumenDraftAttachment = createServerFn({ method: "POST" })
       contentProblem(data.filename, new Uint8Array(buffer));
     if (problem) throw new Error(problem);
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenDraftAttachments } = await import("@/server/db/schema");
     const { and, eq, isNull, count } = await import("drizzle-orm");
     const db = await getDb();
@@ -211,7 +211,7 @@ export const removeLumenDraftAttachment = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireResearchOwner } = await import("@/server/researchOwner");
     const owner = await requireResearchOwner("remove a file");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenDraftAttachments } = await import("@/server/db/schema");
     const { and, eq, isNull } = await import("drizzle-orm");
     const db = await getDb();
@@ -247,7 +247,7 @@ export const getLumenDraftAttachmentUrl = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireResearchOwner } = await import("@/server/researchOwner");
     const owner = await requireResearchOwner("open a file");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenDraftAttachments } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -481,7 +481,7 @@ export const getDraftState = createServerFn({ method: "GET" })
         attachments: [],
         unknownCells: [],
       };
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { lumenDraftAttachments } = await import("@/server/db/schema");
     const { and, eq, isNull } = await import("drizzle-orm");
     const db = await getDb();

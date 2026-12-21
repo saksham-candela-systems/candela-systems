@@ -123,7 +123,7 @@ export function assertEditableProjectFields(
 
 export const listProjects = createServerFn({ method: "GET" }).handler(
   async () => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects } = await import("@/server/db/schema");
     const { desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -134,7 +134,7 @@ export const listProjects = createServerFn({ method: "GET" }).handler(
 export const getProject = createServerFn({ method: "GET" })
   .inputValidator((id: number) => id)
   .handler(async ({ data: id }) => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, files } = await import("@/server/db/schema");
     const { eq, desc } = await import("drizzle-orm");
     const db = await getDb();
@@ -166,7 +166,7 @@ export const createProject = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("start a project");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects } = await import("@/server/db/schema");
     const db = await getDb();
     const [row] = await db.insert(projects).values(data).returning();
@@ -191,7 +191,7 @@ export const updateProject = createServerFn({ method: "POST" })
       (data ?? {}) as Record<string, unknown>,
     );
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -278,7 +278,7 @@ export const deleteProject = createServerFn({ method: "POST" })
   .handler(async ({ data: id }) => {
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("delete projects");
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const {
       projects,
       quotes,

@@ -11,7 +11,7 @@ import { createServerFn } from "@tanstack/react-start";
 type Edits = Record<string, string | null>;
 
 async function deps() {
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const S = await import("@/server/db/schema");
   const o = await import("drizzle-orm");
   return { db: await getDb(), S, ...o };
@@ -272,7 +272,8 @@ export const listTableHistory = createServerFn({ method: "GET" })
       const { sheetScopeKey } = await import("@/services/db/sheetWriteService");
       scopeKey = sheetScopeKey(p.id);
     } else {
-      if (!Number.isInteger(data.setId)) throw new Error("Choose a cost book.");
+      if (!Number.isInteger(data.setId))
+        throw new Error("Choose a Price Book.");
       scopeKey = `cost_book:set:${data.setId}`;
     }
     const { listHistory } = await import("@/server/cellEdits");

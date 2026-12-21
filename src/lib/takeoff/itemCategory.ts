@@ -110,7 +110,7 @@ export function categoryOf(input: {
   return "unknown";
 }
 
-/** Category → cost-book system. */
+/** Category → Price Book system. */
 export function systemOfCategory(
   c: ItemCategory,
 ):

@@ -2,7 +2,8 @@
  * Vendor takeoff vs reviewed estimate scope (pure). Flags omissions,
  * substitutions, rating differences, quantity differences, unknown items,
  * expiry and unallocated coverage. Findings are review evidence — NOT an
- * authoritative semantic validation of the quote.
+ * authoritative semantic validation of the quote, and never a substitute
+ * for accepted coverage validation in pricing.
  */
 import type { EstimateLine } from "../takeoff/est/workbook";
 
@@ -14,6 +15,8 @@ export type VendorItem = {
   manufacturer: string | null;
   model: string | null;
   building: string | null;
+  /** BASE / alternate id when the vendor states it. */
+  scope?: string | null;
 };
 
 export type Discrepancy = {
@@ -25,6 +28,7 @@ export type Discrepancy = {
     | "unknown_item"
     | "expired"
     | "unallocated"
+    | "unmapped"
     | "no_vendor_takeoff";
   lineId: string | null;
   message: string;
@@ -32,6 +36,10 @@ export type Discrepancy = {
 
 const norm = (s: string | null | undefined) =>
   (s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const normUnit = (u: string) => {
+  const n = norm(u);
+  return n === "LF" ? "FT" : n === "EACH" ? "EA" : n;
+};
 const ratings = (s: string) =>
   new Set(
     (
@@ -82,58 +90,94 @@ export function compareQuote(opts: {
     });
     return out;
   }
-  // Group estimate qty by type tag (+building when the vendor states it).
-  const used = new Set<number>();
+  // Group by building + scope + product identity (type tag / definition,
+  // model, unit). Several vendor rows may map to one group (e.g. split
+  // releases); a vendor row without a building that matches lines in more
+  // than one building is an aggregate that needs explicit mapping.
+  const ident = (l: EstimateLine) =>
+    tagOf(l) || norm(l.model) || norm(l.description);
   const groups = new Map<string, EstimateLine[]>();
   for (const l of lines) {
-    const k = tagOf(l) || norm(l.model) || norm(l.description);
+    const k = [l.building, l.scope, ident(l), norm(l.unit)].join("|");
     groups.set(k, [...(groups.get(k) ?? []), l]);
   }
-  for (const [k, ls] of groups) {
-    const idx = opts.items.findIndex(
-      (it, i) =>
-        !used.has(i) &&
-        (norm(it.item) === k ||
-          (norm(it.model) && norm(it.model) === norm(ls[0].model))),
+  const productMatch = (it: VendorItem, l: EstimateLine) =>
+    (!!norm(it.item) && norm(it.item) === ident(l)) ||
+    (!!norm(it.model) && !!norm(l.model) && norm(it.model) === norm(l.model));
+  const unitOk = (it: VendorItem, l: EstimateLine) =>
+    !it.unit || !l.unit || normUnit(it.unit) === normUnit(l.unit);
+  const used = new Set<number>();
+  const aggregate = new Set<number>();
+  opts.items.forEach((it, i) => {
+    if (it.building) return;
+    const bs = new Set(
+      lines.filter((l) => productMatch(it, l)).map((l) => l.building),
     );
-    if (idx < 0) {
+    if (bs.size > 1) aggregate.add(i);
+  });
+  for (const ls of groups.values()) {
+    const l0 = ls[0];
+    const idxs: number[] = [];
+    opts.items.forEach((it, i) => {
+      if (aggregate.has(i)) return;
+      if (it.building && norm(it.building) !== norm(l0.building)) return;
+      if (it.scope && norm(it.scope) !== norm(l0.scope)) return;
+      if (!productMatch(it, l0) || !unitOk(it, l0)) return;
+      idxs.push(i);
+    });
+    if (!idxs.length) {
+      if (opts.items.some((it, i) => aggregate.has(i) && productMatch(it, l0)))
+        continue; // reported once as unmapped below
       out.push({
         kind: "omitted",
-        lineId: ls[0].id ?? null,
-        message: `"${ls[0].description}" (${ls.map((l) => l.building).join(", ")}) is not in the vendor's list`,
+        lineId: l0.id ?? null,
+        message: `"${l0.description}" (${l0.building} ${l0.scope}) is not in the vendor's list`,
       });
       continue;
     }
-    used.add(idx);
-    const it = opts.items[idx];
+    for (const i of idxs) used.add(i);
+    const its = idxs.map((i) => opts.items[i]);
     const want = ls.reduce<number | null>(
       (a, l) => (a === null || l.qty === null ? null : a + l.qty),
       0,
     );
-    if (it.qty !== null && want !== null && it.qty !== want)
+    const got = its.reduce<number | null>(
+      (a, it) => (a === null || it.qty === null ? null : a + it.qty),
+      0,
+    );
+    if (got !== null && want !== null && got !== want)
       out.push({
         kind: "quantity",
-        lineId: ls[0].id ?? null,
-        message: `"${ls[0].description}": vendor ${it.qty} vs reviewed ${want}`,
+        lineId: l0.id ?? null,
+        message: `"${l0.description}" ${l0.building} ${l0.scope}: vendor ${got} vs reviewed ${want}`,
       });
-    if (ls[0].model && it.model && norm(ls[0].model) !== norm(it.model))
-      out.push({
-        kind: "substitution",
-        lineId: ls[0].id ?? null,
-        message: `"${ls[0].description}": vendor model ${it.model} vs specified ${ls[0].model}`,
-      });
-    const rs = ratings(`${ls[0].description} ${ls[0].detail}`);
-    const rv = ratings(`${it.description} ${it.model ?? ""}`);
-    const diff = [...rs].filter((r) => rv.size && !rv.has(r));
-    if (diff.length)
-      out.push({
-        kind: "rating",
-        lineId: ls[0].id ?? null,
-        message: `"${ls[0].description}": specified ${diff.join(", ")} not matched by vendor (${[...rv].join(", ")})`,
-      });
+    for (const it of its)
+      if (l0.model && it.model && norm(l0.model) !== norm(it.model))
+        out.push({
+          kind: "substitution",
+          lineId: l0.id ?? null,
+          message: `"${l0.description}" ${l0.building}: vendor model ${it.model} vs specified ${l0.model}`,
+        });
+    const rs = ratings(`${l0.description} ${l0.detail}`);
+    for (const it of its) {
+      const rv = ratings(`${it.description} ${it.model ?? ""}`);
+      const diff = [...rs].filter((r) => rv.size && !rv.has(r));
+      if (diff.length)
+        out.push({
+          kind: "rating",
+          lineId: l0.id ?? null,
+          message: `"${l0.description}": specified ${diff.join(", ")} not matched by vendor (${[...rv].join(", ")})`,
+        });
+    }
   }
   opts.items.forEach((it, i) => {
-    if (!used.has(i))
+    if (aggregate.has(i))
+      out.push({
+        kind: "unmapped",
+        lineId: null,
+        message: `vendor row "${it.item ?? ""} ${it.description}" (qty ${it.qty ?? "?"}) aggregates several buildings — map it to building/scope before scope can be declared complete`,
+      });
+    else if (!used.has(i))
       out.push({
         kind: "unknown_item",
         lineId: null,
@@ -141,4 +185,17 @@ export function compareQuote(opts: {
       });
   });
   return out;
+}
+
+/**
+ * Advisory only: false while the vendor list cannot show the scope is
+ * complete (unmapped aggregate rows, omissions, no vendor list). Pricing
+ * never uses this — accepted coverage validation decides.
+ */
+export function scopeDeclarable(d: Discrepancy[]): boolean {
+  return !d.some((x) =>
+    ["unmapped", "omitted", "no_vendor_takeoff", "unknown_item"].includes(
+      x.kind,
+    ),
+  );
 }

@@ -17,7 +17,7 @@ import type { PendingChangeBatch, PendingOp } from "@/lib/pendingOps";
 export const getPendingChanges = createServerFn({ method: "GET" })
   .inputValidator((quoteId: number) => quoteId)
   .handler(async ({ data: quoteId }): Promise<PendingChangeBatch[]> => {
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotePendingChanges } = await import("@/server/db/schema");
     const { eq, asc } = await import("drizzle-orm");
     const { normalizePendingOpIds } = await import("@/lib/pendingOps");
@@ -58,7 +58,7 @@ export const savePendingBatch = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("stage changes to a quote");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotePendingChanges } = await import("@/server/db/schema");
     const { newPendingOpId } = await import("@/lib/pendingOps");
     const db = await getDb();
@@ -86,7 +86,7 @@ export const discardPendingBatch = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("discard staged changes");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotePendingChanges } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();
@@ -122,7 +122,7 @@ export const discardPendingChange = createServerFn({ method: "POST" })
       const { requireViewer } = await import("@/server/viewer");
       await requireViewer("discard staged changes");
 
-      const { getDb } = await import("@/lib/db");
+      const { getDb } = await import("@/server/dbHandle");
       const { quotePendingChanges } = await import("@/server/db/schema");
       const { eq, asc } = await import("drizzle-orm");
       const {
@@ -212,7 +212,7 @@ export const discardAllPending = createServerFn({ method: "POST" })
     const { requireViewer } = await import("@/server/viewer");
     await requireViewer("discard staged changes");
 
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { quotePendingChanges } = await import("@/server/db/schema");
     const { eq } = await import("drizzle-orm");
     const db = await getDb();

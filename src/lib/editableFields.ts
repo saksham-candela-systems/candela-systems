@@ -89,9 +89,9 @@ export const EDITABLE_TABLES = {
       },
     },
   },
-  /** Company cost-book versions (Cost books → entry → New company version). */
+  /** Company Price Book versions (Price Books → entry → New company version). */
   cost_book_company_rates: {
-    label: "Company cost book",
+    label: "Company Price Book",
     fields: {
       material: {
         kind: "number",

@@ -1,6 +1,6 @@
 /**
  * Server-only: the prepared estimate for a lighting/bid takeoff, priced with
- * the project's selected cost book (assembly constituents included).
+ * the project's selected Price Book (assembly constituents included).
  * Plain module — import dynamically from server-function handlers only.
  */
 import "@tanstack/react-start/server-only";

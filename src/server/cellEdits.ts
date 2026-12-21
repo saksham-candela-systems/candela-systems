@@ -28,9 +28,11 @@ export type Actor = {
 export async function sessionActor(action: string): Promise<Actor> {
   const { requireViewer } = await import("@/server/viewer");
   const v = await requireViewer(action);
+  // Same rule as actorKeyOf: email, else the platform's stable subject id.
+  const subject = (v as { subjectId?: string | null }).subjectId;
   return {
     kind: "user",
-    id: v.email ?? null,
+    id: v.email ?? (subject ? `subject:${subject}` : null),
     name: v.name ?? null,
     email: v.email ?? null,
   };

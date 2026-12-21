@@ -1,5 +1,5 @@
 /**
- * Server-only cost-book persistence: idempotent import, loading a set for
+ * Server-only Price Book persistence: idempotent import, loading a set for
  * rate resolution, company-rate versions and project selection.
  */
 import "@tanstack/react-start/server-only";
@@ -170,7 +170,7 @@ export async function loadCostBook(setId: number): Promise<{
     .select()
     .from(S.costBookSets)
     .where(eq(S.costBookSets.id, setId));
-  if (!set) throw new Error("That cost book no longer exists.");
+  if (!set) throw new Error("That Price Book no longer exists.");
   const rows = await db
     .select()
     .from(S.costBookEntries)
@@ -226,7 +226,7 @@ export async function loadCostBook(setId: number): Promise<{
   };
 }
 
-/** The cost book a project explicitly selected, or null (no change in behaviour). */
+/** The Price Book a project explicitly selected, or null (no change in behaviour). */
 export async function projectCostBook(projectId: number) {
   const { db, S, eq } = await deps();
   const [sel] = await db
@@ -299,7 +299,7 @@ export async function saveCompanyRateVersion(
           eq(S.costBookEntries.key, data.seedKey),
         ),
       );
-    if (!seed) throw new Error(`No entry ${data.seedKey} in that cost book.`);
+    if (!seed) throw new Error(`No entry ${data.seedKey} in that Price Book.`);
     base = {
       seedEntryId: seed.id,
       seedKey: seed.key,

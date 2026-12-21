@@ -199,7 +199,7 @@ export async function queryPriceHistory(
   const query = String(description ?? "").trim();
   if (!query) return summarizePriceHistory(query, []);
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { lineItems, projects, quotes } = await import("@/server/db/schema");
   const { and, eq, ne } = await import("drizzle-orm");
   const db = await getDb();

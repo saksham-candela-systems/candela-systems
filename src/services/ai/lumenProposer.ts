@@ -762,7 +762,7 @@ async function answerForSheet(input: {
   const { input: data, apiKey, mayEdit } = input;
   const sheet = data.sheet;
 
-  const { getDb } = await import("@/lib/db");
+  const { getDb } = await import("@/server/dbHandle");
   const { pricingSettings } = await import("@/server/db/schema");
   const { computeQuote, effectivePricingSettings } = await import(
     "@/lib/pricing"
@@ -1150,7 +1150,7 @@ export const askLumenProposer = createServerFn({ method: "POST" })
     const proposalInput = data;
 
     // ── Load live project data ──────────────────────────────────────────────
-    const { getDb } = await import("@/lib/db");
+    const { getDb } = await import("@/server/dbHandle");
     const { projects, quotes, lineItems, pricingSettings } = await import(
       "@/server/db/schema"
     );

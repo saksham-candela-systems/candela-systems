@@ -148,6 +148,12 @@ export function classifyError(err: unknown): ErrorKind {
   return "fatal";
 }
 
+/** Identity of this server build, for logs (no secrets). */
+export const BUILD_ID =
+  process.env.APP_BUILD_ID ??
+  process.env.GIT_COMMIT ??
+  `pid${typeof process !== "undefined" ? process.pid : 0}`;
+
 /**
  * Claim and run one step. Returns null when nothing was runnable.
  * Heartbeats keep the lease alive during long steps.
@@ -163,20 +169,61 @@ export async function runOneStep(opts: {
   const leaseMs = opts.leaseMs ?? 120_000;
   const job = await opts.store.claim(opts.owner, leaseMs, opts.jobId);
   if (!job) return null;
+  const clock = () => opts.now?.() ?? Date.now();
+  let lost = false;
+  // Last time the DB CONFIRMED our lease; the lease runs leaseMs from then.
+  let confirmedAt = clock();
+  const where = `job ${job.id} owner ${opts.owner} build ${BUILD_ID}`;
+  /**
+   * One renewal. `false` from the store = confirmed lease loss (someone else
+   * owns it / job finished). A thrown error is a temporary DB failure: the
+   * lease is still ours until it would have expired, after which ownership
+   * cannot be assured and every later write is fenced.
+   */
+  const renew = async (): Promise<boolean> => {
+    if (lost) return false;
+    try {
+      const ok = await opts.store.heartbeat(job.id, opts.owner, leaseMs);
+      if (!ok) {
+        lost = true;
+        console.warn(`[background-worker] lease lost (${where})`);
+        return false;
+      }
+      confirmedAt = clock();
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // Keep a safety margin: stop writing before the lease can expire.
+      if (clock() - confirmedAt > leaseMs * 0.8) {
+        lost = true;
+        console.warn(
+          `[background-worker] heartbeat failing, lease not assured — fencing (${where}): ${msg}`,
+        );
+      } else {
+        console.warn(
+          `[background-worker] heartbeat failed temporarily (${where}): ${msg}`,
+        );
+      }
+      return false;
+    }
+  };
   const beat = setInterval(
-    () => void opts.store.heartbeat(job.id, opts.owner, leaseMs),
+    () => {
+      // Never an unhandled rejection: renew() catches everything.
+      renew().catch(() => undefined);
+    },
     Math.max(1_000, Math.floor(leaseMs / 3)),
   );
-  let lost = false;
   const fence = async () => {
     if (lost) return false;
-    lost = !(await opts.store.heartbeat(job.id, opts.owner, leaseMs));
-    return !lost;
+    // Ownership must be positively confirmed before a write.
+    return renew();
   };
   const lease: import("./fence").Lease = {
     jobId: job.id,
     owner: opts.owner,
     guard: async (write) => {
+      if (!lost && clock() - confirmedAt > leaseMs) lost = true;
       if (lost) throw new LeaseLostError();
       try {
         return await opts.store.guard(job.id, opts.owner, write);

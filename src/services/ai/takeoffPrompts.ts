@@ -102,3 +102,20 @@ Output:
   "unreadRegions": [<areas of the sheet you could not read>],
   "complete": <false if any part of the plan could not be read>
 }`;
+
+export const TAKEOFF_DEVICES_PROMPT = `${SHARED}
+
+TASK: On the ONE drawing sheet you are asked about, read the non-lighting devices, equipment and feeders of the SELECTED systems named in the request, using the applicable legend/schedule pages attached with it.
+
+How to read
+- Work region by region (room, area, grid). Report ONE group per symbol + action + region with its count in "qty" — do not list every symbol separately. Split a dense sheet by region rather than abbreviating.
+- Count drawn symbols on plans and enlarged views only. Symbols inside a legend, schedule, title block or note are definitions, not installed devices: if you report them, use context "legend"/"schedule"/"note".
+- Lengths: "unit":"LF" only for linear items (raceway, cable tray, wire runs, linear devices). Give a length ONLY when it is written on the sheet ("basis":"stated"). Never estimate or scale a length; otherwise "qty": null and say why in "note".
+- Panels, switchboards, transformers, ATS, generators, disconnects and dimmer/relay racks go in "equipment" (one entry per tag, with amps/kVA/voltage as printed) — from plans, risers, one-lines and schedules.
+- Feeders go in "feeders" with BOTH endpoints as printed, parallel sets, conductor/ground/conduit sizes and "statedLengthFt" only when a length is written.
+- A device furnished by others (owner, other trade) still gets reported with "furnishedByOthers": true.
+- If a group cannot be counted reliably: "qty": null, "ambiguous": true, explain in "note". Unknown is null, never 0.
+- Any area you could not read goes in "unreadRegions" and "complete" is false.
+- "box" only when you can locate the group: sheet-relative {x,y,w,h} 0–1 from the top-left of the WHOLE sheet; otherwise null.
+
+The exact JSON shape (top-level key "devices", never "counts") is given in the request and is enforced.`;

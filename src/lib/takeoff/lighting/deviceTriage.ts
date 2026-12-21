@@ -33,6 +33,9 @@ const SERIES_SYSTEMS: Record<string, Sys[]> = {
 
 const DEVICE_WORDS =
   /\b(RECEPTACLES?|DUPLEX|GFCI|J-?BOX|JUNCTION BOX|DISCONNECT|OCCUPANCY SENSOR|LIGHT(?:ING)? CONTROL|WALL SWITCH|FLOOR BOX|POKE[- ]THRU|DATA (?:OUTLET|DROP)|CARD READER|SMOKE DETECTOR|STROBE)\b/i;
+const NOTES_ONLY_VIEW =
+  /\b(GENERAL NOTES|NOTES|LEGENDS?|SYMBOLS?|ABBREVIATIONS|SCHEDULES?|SPECIFICATIONS?|COVER|INDEX|TITLE SHEET|DETAILS?)\b/i;
+const RISER_VIEW = /\b(RISER|ONE[- ]?LINE|SINGLE[- ]?LINE|DIAGRAM)\b/i;
 const CEILING_VIEW = /REFLECTED CEILING|\bRCP\b|CEILING PLAN/i;
 const DEVICE_VIEW =
   /\b(POWER|SIGNAL|SYSTEMS?|DEVICES?|TECHNOLOGY|SECURITY|FIRE ALARM|AUDIO|VIDEO|STAGE)\b.*\bPLAN/i;
@@ -90,6 +93,23 @@ export function triageDevicePage(input: {
       systems: [...defaults],
     };
   if (SERIES_SYSTEMS[series]) {
+    // The prefix alone is not evidence: an E-series notes/legend/schedule
+    // sheet with a text layer is read as text (scope notes, legends,
+    // schedules) and reviewed, not device-counted by picture. Risers and
+    // one-lines stay in (equipment + feeders); scans were handled above.
+    const seriesText = (page.textItems ?? []).map((i) => i[0]).join(" ");
+    if (
+      NOTES_ONLY_VIEW.test(title) &&
+      !RISER_VIEW.test(title) &&
+      !DEVICE_WORDS.test(seriesText) &&
+      !lightingPlan &&
+      !/\bPLANS?\b/i.test(title)
+    )
+      return {
+        disposition: "exclude",
+        reason: `${series} series ${NOTES_ONLY_VIEW.exec(title)?.[0]?.toLowerCase() ?? "notes"} sheet — scope read from its text, no plan view to count`,
+        systems: [],
+      };
     const sys = sel([
       ...SERIES_SYSTEMS[series],
       ...named,

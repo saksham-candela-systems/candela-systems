@@ -37,7 +37,7 @@ const toRow = (r: Raw): JobRow => ({
  * code (still alive after a hot reload, or an old instance during a rolling
  * deploy) would run stale step logic, so it may not claim jobs.
  */
-export const MIN_WORKER_VERSION = 3;
+export const MIN_WORKER_VERSION = 4;
 export function ownerMayClaim(owner: string): boolean {
   if (!owner.startsWith("worker-")) return true; // tests / tools
   const v = /^worker-v(\d+)-/.exec(owner);

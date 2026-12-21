@@ -183,7 +183,17 @@ export const deviceVisionSchema = z.object({
         definitionSheet: nstr,
         action: z.enum(["new", "remove", "relocate", "remain"]),
         scope: nstr,
-        qty: nonNegInt.max(100_000).nullable(),
+        /** EA: integer count; LF: feet (decimals allowed). */
+        qty: z.number().nonnegative().max(1_000_000).nullable(),
+        unit: z.enum(["EA", "LF"]),
+        /** counted = symbols counted; stated = number written on the sheet; measured = scaled off the drawing. */
+        basis: z.enum(["counted", "stated", "measured"]),
+        /** Room / area / grid the group was counted in. */
+        region: nstr,
+        size: nstr,
+        poles: nonNegInt.max(4).nullable(),
+        furnishedByOthers: z.boolean(),
+        confidence: z.enum(["high", "medium", "low"]),
         context: z.enum([
           "plan",
           "legend",
@@ -198,6 +208,34 @@ export const deviceVisionSchema = z.object({
       }),
     )
     .max(2000),
+  /** Panels / gear identified on risers, one-lines, schedules or plans. */
+  equipment: z
+    .array(
+      z.object({
+        tag: str.min(1),
+        kind: z.enum([
+          "panelboard",
+          "switchboard",
+          "transformer",
+          "ats",
+          "generator",
+          "disconnect",
+          "dimmer_rack",
+          "relay_rack",
+        ]),
+        amps: z.number().nonnegative().nullable(),
+        kva: z.number().nonnegative().nullable(),
+        voltage: nstr,
+        action: z.enum(["new", "remove", "relocate", "remain"]),
+        context: z.enum(["plan", "schedule", "riser", "detail"]),
+        note: nstr,
+      }),
+    )
+    .max(300),
+  /** Feeders with BOTH endpoints as printed (same contract as the legend stage). */
+  feeders: z.array(feederObsSchema).max(300),
+  scopeNotes: z.array(str).max(100),
+  questions: z.array(str).max(100),
   unreadRegions: z.array(str).max(100),
   complete: z.boolean(),
 });
@@ -271,9 +309,60 @@ export function normalizeDeviceReply(raw: unknown): unknown {
         if (out[k] === undefined) out[k] = null;
       if (out.box === undefined) out.box = null;
       if (out.ambiguous === undefined) out.ambiguous = false;
+      // Fields added later: absent means the conservative default, never data.
+      if (out.unit === undefined) out.unit = "EA";
+      if (typeof out.unit === "string") {
+        const u = out.unit.toUpperCase();
+        out.unit = u === "FT" || u === "LF" ? "LF" : u === "EA" ? "EA" : u;
+      }
+      if (out.basis === undefined) out.basis = "counted";
+      for (const k of ["region", "size", "poles"])
+        if (out[k] === undefined) out[k] = null;
+      if (out.furnishedByOthers === undefined) out.furnishedByOthers = false;
+      if (out.confidence === undefined) out.confidence = "medium";
       return out;
     });
-  if (r.unreadRegions === undefined) r.unreadRegions = [];
+  for (const k of [
+    "unreadRegions",
+    "equipment",
+    "feeders",
+    "scopeNotes",
+    "questions",
+  ])
+    if (r[k] === undefined) r[k] = [];
+  if (Array.isArray(r.equipment))
+    r.equipment = (r.equipment as Record<string, unknown>[]).map((e) =>
+      e && typeof e === "object"
+        ? {
+            amps: null,
+            kva: null,
+            voltage: null,
+            action: "new",
+            note: null,
+            ...e,
+          }
+        : e,
+    );
+  if (Array.isArray(r.feeders))
+    r.feeders = (r.feeders as Record<string, unknown>[]).map((f) =>
+      f && typeof f === "object"
+        ? {
+            from: null,
+            to: null,
+            sets: null,
+            conductorsPerSet: null,
+            conductorSize: null,
+            conductorMaterial: null,
+            groundSize: null,
+            groundsPerSet: null,
+            conduitSize: null,
+            conduitType: null,
+            statedLengthFt: null,
+            note: null,
+            ...f,
+          }
+        : f,
+    );
   return r;
 }
 

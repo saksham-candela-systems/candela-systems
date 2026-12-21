@@ -38,6 +38,11 @@ export type BidLine = {
   /** Per drawing sheet; null = that sheet could not be counted. */
   perSheet: Record<string, number | null>;
   qty: number | null;
+  /**
+   * The quantity is a verified minimum: some regions/groups were unreadable
+   * or an overlapping view needs review. Shown as "at least qty".
+   */
+  qtyAtLeast?: boolean;
   dwg: string;
   details: string;
   scheduleQty: number | null;

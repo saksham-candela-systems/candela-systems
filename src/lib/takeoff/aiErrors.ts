@@ -12,18 +12,21 @@
 export type TakeoffStageKey =
   | "takeoff_index"
   | "takeoff_legend"
-  | "takeoff_plan";
+  | "takeoff_plan"
+  | "takeoff_devices";
 
 export const TAKEOFF_STAGE_KEYS: readonly TakeoffStageKey[] = [
   "takeoff_index",
   "takeoff_legend",
   "takeoff_plan",
+  "takeoff_devices",
 ];
 
 export const TAKEOFF_STAGE_LABEL: Record<TakeoffStageKey, string> = {
   takeoff_index: "Sheet index",
   takeoff_legend: "Legends & schedules",
   takeoff_plan: "Plan counts",
+  takeoff_devices: "Selected-system devices",
 };
 
 /**

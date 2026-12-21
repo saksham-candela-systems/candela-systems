@@ -23,7 +23,7 @@ type State = {
  * reload) retires a loop started by older code instead of letting it keep
  * running stale step/store logic next to the new one.
  */
-const WORKER_VERSION = 3;
+const WORKER_VERSION = 4;
 const g = globalThis as unknown as Record<symbol, State | undefined>;
 
 export const POLL_MS = 3_000;

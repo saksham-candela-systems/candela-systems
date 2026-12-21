@@ -2,6 +2,7 @@ import {
   TAKEOFF_INDEX_PROMPT,
   TAKEOFF_LEGEND_PROMPT,
   TAKEOFF_PLAN_PROMPT,
+  TAKEOFF_DEVICES_PROMPT,
 } from "@/services/ai/takeoffPrompts";
 import { createServerFn } from "@tanstack/react-start";
 import type { NewPromptConfig } from "@/server/db/schema";
@@ -491,6 +492,14 @@ Be specific to the actual job — not generic boilerplate. Tailor the scope to t
     model: TAKEOFF_STAGE_MODEL,
     maxTokens: 16000,
     content: TAKEOFF_PLAN_PROMPT,
+  },
+  takeoff_devices: {
+    name: "Drawing Takeoff — Selected-System Devices",
+    description:
+      "Package reader: reads non-lighting devices (grouped by region), equipment and feeders of the selected systems on one sheet, with its legends attached. The reply shape is enforced in code.",
+    model: TAKEOFF_STAGE_MODEL,
+    maxTokens: 16000,
+    content: TAKEOFF_DEVICES_PROMPT,
   },
 };
 

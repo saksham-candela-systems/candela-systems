@@ -237,6 +237,10 @@ export type AiTaskState = {
   lastError: string | null;
   /** ISO time before which the task is not retried (Retry-After / backoff). */
   retryAt: string | null;
+  /** Set (and saved) when an attempt starts; cleared when it settles. */
+  startedAt?: string | null;
+  /** Attempts that never settled (process died / lease lost mid-call). */
+  interrupted?: number;
 };
 
 export function taskState(p: PageRecord, key: AiTaskKey): AiTaskState | null {
@@ -294,8 +298,14 @@ export async function runAiTask<T>(
   fn: (limit: {
     budget: number;
     timeoutMs: number;
+    /** Absolute deadline for every request + backoff in this attempt. */
+    deadlineAt: number;
   }) => Promise<{ data: T; attempts: number }>,
-  opts: { now?: () => number } = {},
+  opts: {
+    now?: () => number;
+    /** Saves the page so an attempt start survives a crash. */
+    persist?: () => Promise<void>;
+  } = {},
 ): Promise<AiTaskResult<T>> {
   const now = opts.now ?? Date.now;
   const prev = taskState(page, key);
@@ -306,7 +316,21 @@ export async function runAiTask<T>(
     failures: prev?.failures ?? 0,
     lastError: prev?.lastError ?? null,
     retryAt: null,
+    startedAt: null,
+    interrupted: prev?.interrupted ?? 0,
   };
+  // A previous attempt started but never settled: count it (one call, the
+  // time it can have used) so resume cannot reset the budget.
+  if (prev?.startedAt) {
+    const ran = Math.max(0, now() - Date.parse(prev.startedAt));
+    s.calls += 1;
+    s.elapsedMs += Math.min(
+      Number.isFinite(ran) ? ran : 0,
+      TASK_BUDGET.maxElapsedMs,
+    );
+    s.interrupted = (s.interrupted ?? 0) + 1;
+    s.lastError = "Previous attempt was interrupted before it finished.";
+  }
   const save = () => {
     page.aiTasks = { ...(page.aiTasks ?? {}), [key]: s };
   };
@@ -318,11 +342,18 @@ export async function runAiTask<T>(
     return { ok: false, wait: null, message: exhaustedMessage(s) };
   }
   const t0 = now();
+  if (opts.persist) {
+    s.startedAt = new Date(t0).toISOString();
+    save();
+    await opts.persist();
+  }
+  s.startedAt = null;
   try {
     const r = await timed("ai", () =>
       fn({
         budget: remainingCalls,
         timeoutMs: Math.min(TASK_BUDGET.requestTimeoutMs, remainingMs),
+        deadlineAt: t0 + remainingMs,
       }),
     );
     const used = Math.max(1, Number(r.attempts) || 1);

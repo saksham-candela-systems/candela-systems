@@ -160,9 +160,16 @@ export type PageRecord = {
   deviceVisionUnread?: string[];
   deviceVisionError?: string;
   deviceVisionVersion?: number;
+  /** Fingerprint of scope, legends, prompt/model and tiling used for the read. */
+  deviceVisionContext?: string;
   /** Failed picture attempts since the last explicit retry (auto-retry is bounded). */
   visionAttempts?: number;
   deviceVisionAttempts?: number;
+  /** Picture-read equipment / feeders (scanned risers and schedules included). */
+  deviceEquipment?: PictureEquipment[];
+  deviceFeeders?: import("../aiSchemas").FeederObs[];
+  deviceQuestions?: string[];
+  deviceScopeNotes?: string[];
   /**
    * Persisted AI budget per page task (calls + elapsed time across every
    * retry layer). See server/takeoff/readerRuntime.ts.
@@ -213,6 +220,32 @@ export type DeviceObservation = {
   note: string | null;
   /** Glossary item type (see itemTypes.ts) — drives Price Book matching. */
   itemType?: string | null;
+  /** EA (count) or LF (length). Absent on reads made before units existed = EA. */
+  unit?: "EA" | "LF";
+  /**
+   * How the quantity is known: counted symbols, a number stated on the
+   * sheet, measured on a scaled view, or an explicit reviewable assumption.
+   */
+  basis?: "counted" | "stated" | "measured" | "assumed";
+  region?: string | null;
+  size?: string | null;
+  poles?: number | null;
+  furnishedByOthers?: boolean;
+  confidence?: "high" | "medium" | "low";
+  /** Read from an enlarged view (reconciled against the main plan). */
+  view?: "plan" | "enlarged";
+};
+
+/** Equipment identified by the picture reader (risers, one-lines, schedules, plans). */
+export type PictureEquipment = {
+  tag: string;
+  kind: import("../evidence/equipment").EquipmentKind;
+  amps: number | null;
+  kva: number | null;
+  voltage: string | null;
+  action: "new" | "remove" | "relocate" | "remain";
+  context: "plan" | "schedule" | "riser" | "detail";
+  note: string | null;
 };
 
 export type CompactItem = [string, number, number, number, number];

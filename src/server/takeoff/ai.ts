@@ -129,7 +129,47 @@ export type StageCall<T> = {
   timeoutMs?: number;
   /** Same immutable prompt snapshot used for the cache key and provenance. */
   prompt?: import("@/services/ai/promptLoader").LoadedPrompt;
+  /**
+   * Absolute deadline (epoch ms) for the WHOLE call: every request timeout
+   * and every backoff is recomputed from what remains, so sequential
+   * requests can never exceed the task budget.
+   */
+  deadlineAt?: number;
+  /** Cancels the in-flight request and any pending backoff. */
+  signal?: AbortSignal;
 };
+
+/** Below this remaining time no new provider request is started. */
+export const MIN_REQUEST_MS = 5_000;
+
+let nowImpl: () => number = () => Date.now();
+/** Test hook: fake clock for deadline checks. */
+export function __setNowForTests(fn: () => number) {
+  nowImpl = fn;
+}
+
+/**
+ * Process-wide bound on concurrent provider requests, shared by every reader
+ * path (package reader and stage pipeline), so parallel page tasks can't
+ * multiply into provider overload / connection resets.
+ */
+export const PROVIDER_CONCURRENCY = 4;
+let active = 0;
+const queue: (() => void)[] = [];
+async function withProviderSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= PROVIDER_CONCURRENCY)
+    await new Promise<void>((r) => queue.push(r));
+  active++;
+  try {
+    return await fn();
+  } finally {
+    active--;
+    queue.shift()?.();
+  }
+}
+export function providerSlotsInUse() {
+  return { active, queued: queue.length };
+}
 
 type Sleep = (ms: number) => Promise<void>;
 let sleepImpl: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -140,7 +180,10 @@ export function __setSleepForTests(fn: Sleep) {
 
 type MessagesClient = {
   messages: {
-    create: (body: Record<string, unknown>) => Promise<{
+    create: (
+      body: Record<string, unknown>,
+      options?: { timeout?: number; signal?: AbortSignal },
+    ) => Promise<{
       content: { type: string; text?: string }[];
       stop_reason: string | null;
       _request_id?: string | null;
@@ -207,46 +250,82 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
   let calls = 0;
   let lastError: TakeoffErrorInfo | null = null;
 
+  const deadlineError = (why: string) =>
+    new TakeoffAiError({
+      ...(lastError ?? makeErrorInfo("timeout", { ...ctx, attempts: calls })),
+      attempts: calls,
+      message: `${why}${lastError ? ` Last error: ${lastError.message}` : ""}`,
+    });
+  const remaining = () =>
+    call.deadlineAt === undefined ? Infinity : call.deadlineAt - nowImpl();
+
   while (calls < maxCalls) {
+    if (call.signal?.aborted) throw deadlineError("Cancelled.");
+    const left = remaining();
+    if (left < MIN_REQUEST_MS)
+      throw deadlineError(
+        `Task time budget used up after ${calls} request(s); not starting another.`,
+      );
     calls++;
+    const reqTimeout = Math.max(
+      1_000,
+      Math.min(call.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS, left),
+    );
     let res: Awaited<ReturnType<MessagesClient["messages"]["create"]>>;
     try {
-      res = await client.messages.create({
-        model: prompt.model,
-        max_tokens: maxTokens,
-        system: prompt.content,
-        messages: [
+      res = await withProviderSlot(() =>
+        client.messages.create(
           {
-            role: "user",
-            content: [
+            model: prompt.model,
+            max_tokens: maxTokens,
+            system: prompt.content,
+            messages: [
               {
-                type: "document",
-                source: {
-                  type: "base64",
-                  media_type: "application/pdf",
-                  data: call.pdfBase64,
-                },
-                cache_control: { type: "ephemeral" },
-              },
-              {
-                type: "text",
-                text: feedback
-                  ? `${call.instruction}\n\nYour previous reply was rejected: ${feedback}\nReturn corrected JSON only.`
-                  : call.instruction,
+                role: "user",
+                content: [
+                  {
+                    type: "document",
+                    source: {
+                      type: "base64",
+                      media_type: "application/pdf",
+                      data: call.pdfBase64,
+                    },
+                    cache_control: { type: "ephemeral" },
+                  },
+                  {
+                    type: "text",
+                    text: feedback
+                      ? `${call.instruction}\n\nYour previous reply was rejected: ${feedback}\nReturn corrected JSON only.`
+                      : call.instruction,
+                  },
+                ],
               },
             ],
           },
-        ],
-      });
+          {
+            // Recomputed after waiting for a provider slot.
+            timeout: Math.max(1_000, Math.min(reqTimeout, remaining())),
+            signal: call.signal,
+          },
+        ),
+      );
     } catch (err) {
+      if (call.signal?.aborted) throw deadlineError("Cancelled.");
       lastError = classifyProviderError(err, { ...ctx, attempts: calls });
       if (!lastError.retryable) throw new TakeoffAiError(lastError);
       // Do not retry earlier than a long Retry-After, or hold this server
       // request open indefinitely. Leave the run resumable instead.
       if ((lastError.retryAfterSec ?? 0) * 1000 > RETRY_POLICY.maxRetryAfterMs)
         throw new TakeoffAiError(lastError);
-      if (calls < maxCalls)
-        await sleepImpl(retryDelayMs(calls, lastError.retryAfterSec));
+      if (calls < maxCalls) {
+        const delay = retryDelayMs(calls, lastError.retryAfterSec);
+        // A backoff that would leave no time for a useful request ends here.
+        if (remaining() - delay < MIN_REQUEST_MS)
+          throw deadlineError(
+            `Task time budget would be exceeded by retrying after ${Math.round(delay / 1000)}s.`,
+          );
+        await sleepImpl(delay);
+      }
       continue;
     }
     const requestId = res._request_id ?? null;

@@ -17,6 +17,10 @@ import {
   systemCoverage,
   systemsOnPage,
 } from "../evidence/scope";
+import {
+  mergePictureFeeders,
+  pictureEquipmentObs,
+} from "../evidence/deviceAdapter";
 import { equipmentOn, mergeEquipment } from "../evidence/equipment";
 import { resultBlockers } from "../est/readiness";
 import { categoryOf } from "../itemCategory";
@@ -1510,6 +1514,19 @@ export function buildBid(input: {
         { building: s.building ?? null, sheet: s.sheet },
       );
     });
+  // Picture-read equipment (scanned risers/one-lines/schedules and plans)
+  // joins the same identity merge, so one panel seen on a plan, a riser and
+  // a schedule is still one item.
+  for (const s of current) {
+    const p = pageOf(pages, s);
+    if (!p?.deviceEquipment?.length || p.deviceVisionError) continue;
+    equipObs.push(
+      ...pictureEquipmentObs(p.deviceEquipment, {
+        building: s.building ?? null,
+        sheet: s.sheet,
+      }),
+    );
+  }
   const equipment = mergeEquipment(equipObs);
   const KIND_LABEL: Record<string, string> = {
     panelboard: "Panelboard",
@@ -1552,6 +1569,73 @@ export function buildBid(input: {
       building: e.building,
       system: theatrical ? "theatrical" : null,
       category: theatrical ? "theatrical" : "gear",
+    });
+  }
+
+  // Feeders read by picture: one run per full identity (both endpoints,
+  // sets, conductors, raceway). Length only when written on a sheet.
+  for (const f of mergePictureFeeders(
+    current.flatMap((s) => {
+      const p = pageOf(pages, s);
+      return p?.deviceFeeders?.length && !p.deviceVisionError
+        ? [
+            {
+              building: s.building ?? null,
+              sheet: s.sheet,
+              feeders: p.deviceFeeders,
+            },
+          ]
+        : [];
+    }),
+  )) {
+    const o = f.obs;
+    const len = f.lengths.length === 1 ? f.lengths[0] : null;
+    const spec = [
+      o.sets && o.sets > 1 ? `${o.sets} sets` : "",
+      o.conductorsPerSet
+        ? `${o.conductorsPerSet}#${o.conductorSize ?? "?"}`
+        : (o.conductorSize ?? ""),
+      o.conductorMaterial ?? "",
+      o.groundSize ? `${o.groundsPerSet ?? 1}#${o.groundSize} G` : "",
+      o.conduitSize
+        ? `in ${o.conduitSize}${o.conduitType ? ` ${o.conduitType}` : ""}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    lines.push({
+      id: `feeder|${f.key ?? `${f.building ?? "-"}|${f.sheets[0]}|${o.from ?? "?"}|${o.to ?? "?"}|${lines.length}`}`,
+      trade: "electrical",
+      csi: "",
+      csiTitle: "",
+      csiFromSpecs: false,
+      scope: "new",
+      code: null,
+      description: `Feeder ${o.from ?? "?"} to ${o.to ?? "?"}${spec ? ` — ${spec}` : ""}`,
+      unit: "LF",
+      perSheet: Object.fromEntries(
+        f.sheets.map((sh, i) => [sh, i === 0 ? len : 0]),
+      ),
+      qty: len,
+      dwg: f.sheets.join(", "),
+      details: "Picture reader (riser / one-line / plan)",
+      scheduleQty: null,
+      scheduleSource: null,
+      materialRate: null,
+      laborHours: null,
+      rateSource: null,
+      notes: [
+        len !== null
+          ? `Length ${len} LF stated on the drawing.`
+          : f.lengths.length > 1
+            ? `Stated lengths disagree (${f.lengths.join(" / ")} LF) — resolve before pricing.`
+            : "Length not stated — measure on a scaled plan (never taken from NTS risers).",
+        ...(!f.key
+          ? ["An endpoint is missing — kept as its own run, not merged."]
+          : []),
+      ],
+      building: f.building,
+      category: "raceway_wire",
     });
   }
 
@@ -1641,6 +1725,29 @@ export function deviceVisionLines(
     (systemScope ?? []).filter((x) => !x.included).map((x) => x.system),
   );
   const byKey = new Map<string, BidLine>();
+  // Equipment tags identified by the picture reader, per building: a plan
+  // symbol of the same tag is that equipment, not a second device.
+  const equipTags = new Set<string>();
+  for (const s of current)
+    for (const e of pageOf(pages, s)?.deviceEquipment ?? [])
+      equipTags.add(`${s.building ?? ""}|${e.tag.replace(/[-\s]/g, "")}`);
+  // Main-plan identities (building/scope/symbol/action/unit) — an enlarged
+  // view of the same identity may repeat main-plan devices.
+  const identity = (
+    b: string | null,
+    o: { symbol: string; action: string; viewScope: string; unit?: string },
+  ) => `${b ?? ""}|${o.viewScope}|${o.symbol}|${o.action}|${o.unit ?? "EA"}`;
+  const mainSeen = new Map<string, string[]>();
+  const counted = new Set<string>();
+  for (const s of current) {
+    const p = pageOf(pages, s);
+    if (!p?.deviceVision || p.deviceVisionError || p.kind === "enlarged_plan")
+      continue;
+    for (const o of p.deviceVision) {
+      const k = identity(s.building ?? null, o);
+      mainSeen.set(k, [...(mainSeen.get(k) ?? []), s.sheet]);
+    }
+  }
   for (const s of current) {
     const p = pageOf(pages, s);
     if (!p?.deviceVisionSystems?.length) continue;
@@ -1658,14 +1765,25 @@ export function deviceVisionLines(
     if (!p.deviceVisionComplete) {
       for (const k of wanted) unresolvedSystems.add(k);
       openItems.push(
-        `${s.sheet}: picture reading of ${wanted.map((k) => k.replace("_", " ")).join(", ")} incomplete${p.deviceVisionUnread?.length ? ` (unread: ${p.deviceVisionUnread.join("; ")})` : ""}.`,
+        `${s.sheet}: picture reading of ${wanted.map((k) => k.replace("_", " ")).join(", ")} incomplete${p.deviceVisionUnread?.length ? ` (unread: ${p.deviceVisionUnread.join("; ")})` : ""}. Counts from the readable regions are kept as minimums.`,
       );
     }
+    for (const q of p.deviceQuestions ?? [])
+      openItems.push(`${s.sheet}: question from drawing reading — ${q}`);
+    for (const n of p.deviceScopeNotes ?? [])
+      openItems.push(`${s.sheet}: scope note — ${n}`);
     const building = s.building ?? null;
+    const enlargedSheet = p.kind === "enlarged_plan";
     for (const o of p.deviceVision) {
       if (excluded.has(o.system) || !wanted.includes(o.system)) continue;
       const scope = VISION_SCOPE[o.action] ?? "new";
+      const unit = o.unit ?? "EA";
       const what = o.definition?.trim() || o.symbol;
+      if (
+        o.category === "gear" &&
+        equipTags.has(`${building ?? ""}|${o.symbol.replace(/[-\s]/g, "")}`)
+      )
+        continue; // priced once as equipment (same physical item)
       const sameText = existing.find(
         (l) =>
           s.sheet in l.perSheet &&
@@ -1688,7 +1806,8 @@ export function deviceVisionLines(
       const trade = TRADES.find(
         (t) => t.key === (VISION_TRADE[o.system] ?? "electrical"),
       ) as TradeDef;
-      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${o.itemType ?? "-"}:${scope}:${o.viewScope}`;
+      const fbo = o.furnishedByOthers === true;
+      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${o.itemType ?? "-"}:${scope}:${o.viewScope}:${unit}${fbo ? ":fbo" : ""}`;
       let line = byKey.get(id);
       if (!line) {
         const csi = csiFor(trade, what, scope, specs);
@@ -1701,7 +1820,7 @@ export function deviceVisionLines(
           scope,
           code: o.symbol,
           description: describe(scope, titleCase(what)),
-          unit: "EA",
+          unit,
           perSheet: {},
           qty: 0,
           dwg: "",
@@ -1711,6 +1830,9 @@ export function deviceVisionLines(
               ? `Legend ${o.definitionSheet}`
               : "no applicable legend definition",
             o.viewScope !== "BASE" ? `ALT ${o.viewScope}` : "",
+            o.size ? `size ${o.size}` : "",
+            o.poles ? `${o.poles}P` : "",
+            fbo ? "FURNISHED BY OTHERS — install only" : "",
           ]
             .filter(Boolean)
             .join("; "),
@@ -1742,20 +1864,54 @@ export function deviceVisionLines(
         byKey.set(id, line);
         out.push(line);
       }
+      // Enlarged view of an identity also counted on a main plan: may be
+      // the same physical devices. Not added; needs review (range shown).
+      if (enlargedSheet) {
+        const main = mainSeen.get(identity(building, { ...o, unit }));
+        if (main?.length) {
+          line.notes.push(
+            `${s.sheet} (enlarged view): ${o.qty ?? "?"} ${unit} of ${o.symbol}${o.region ? ` in ${o.region}` : ""} also drawn on ${[...new Set(main)].join(", ")} — not added; confirm whether the main plan already includes them.`,
+          );
+          line.qtyAtLeast = true;
+          openItems.push(
+            `${s.sheet}: enlarged view shows ${o.symbol} also present on ${[...new Set(main)].join(", ")} — possible overlap, review before pricing.`,
+          );
+          continue;
+        }
+      }
       const prev = line.perSheet[s.sheet];
-      const add = o.qty;
-      line.perSheet[s.sheet] =
-        prev === null || add === null ? null : (prev ?? 0) + add;
-      if (o.ambiguous || o.qty === null)
+      if (o.ambiguous || o.qty === null) {
+        // An unreadable group never erases what was counted elsewhere.
+        line.qtyAtLeast = true;
         line.notes.push(
-          `${s.sheet}: ${o.symbol} could not be counted reliably by picture${o.note ? ` (${o.note})` : ""} — quantity unresolved.`,
+          `${s.sheet}: ${o.symbol}${o.region ? ` in ${o.region}` : ""} could not be ${unit === "LF" ? "measured" : "counted"} reliably by picture${o.note ? ` (${o.note})` : ""} — not included; total is a minimum.`,
         );
-      if (!p.deviceVisionComplete) line.perSheet[s.sheet] = null;
+        if (prev === undefined) line.perSheet[s.sheet] = 0;
+      } else {
+        line.perSheet[s.sheet] = (prev ?? 0) + o.qty;
+        counted.add(line.id);
+      }
+      if (o.confidence === "low")
+        line.notes.push(
+          `${s.sheet}: low-confidence reading of ${o.symbol}${o.region ? ` in ${o.region}` : ""} — check.`,
+        );
     }
+    // A sheet with unread regions: the known subtotal stands, labelled.
+    if (!p.deviceVisionComplete)
+      for (const l of out)
+        if (s.sheet in l.perSheet && !l.qtyAtLeast) {
+          l.qtyAtLeast = true;
+          l.notes.push(
+            `${s.sheet}: part of the sheet was unreadable — at least ${l.perSheet[s.sheet]} here.`,
+          );
+        }
   }
   for (const l of out) {
-    l.qty = sumPerSheet(l.perSheet);
+    // Nothing countable at all is unknown, not zero.
+    l.qty = counted.has(l.id) ? sumPerSheet(l.perSheet) : null;
     l.dwg = Object.keys(l.perSheet).sort(compareSheets).join(", ");
+    if (l.qtyAtLeast && l.qty !== null)
+      l.notes.unshift(`Incomplete: at least ${l.qty} ${l.unit}.`);
     if (!l.definition)
       l.notes.push(
         "No applicable legend/schedule definition — identify before pricing.",

@@ -39,6 +39,18 @@ vi.mock("@/server/httpLog", () => ({
     },
   }),
 }));
+// Parallel part reads bypass the client mock in vitest; run them in order here.
+vi.mock("@/lib/concurrency", () => ({
+  mapLimit: async <T, R>(
+    items: T[],
+    _l: number,
+    fn: (x: T, i: number) => Promise<R>,
+  ) => {
+    const out: R[] = [];
+    for (let i = 0; i < items.length; i++) out.push(await fn(items[i], i));
+    return out;
+  },
+}));
 vi.mock("@/services/ai/promptLoader", () => ({
   loadPrompt: async () => ({
     model: "test-model",

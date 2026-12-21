@@ -24,8 +24,10 @@ import {
   type VisionCount,
 } from "@/lib/takeoff/lighting/types";
 
-const PAGES_PER_STEP = 25;
-const SPEC_PAGES_PER_STEP = 120;
+const PAGES_PER_STEP = 60;
+const SPEC_PAGES_PER_STEP = 200;
+/** Pages read from one open PDF at the same time. */
+const PAGE_READ_PARALLEL = 4;
 
 // ─── bytes ─────────────────────────────────────────────────────────────────
 
@@ -200,6 +202,36 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfDoc> {
   return (await task.promise) as unknown as PdfDoc;
 }
 
+/**
+ * Parsed PDFs kept open between steps of the same job, so a large set is not
+ * re-parsed for every batch of pages. Callers must not destroy these.
+ */
+const DOC_CACHE_SIZE = 2;
+const docCache = new Map<string, Promise<PdfDoc>>();
+
+export function cachedPdf(f: PackageFile): Promise<PdfDoc> {
+  const hit = docCache.get(f.sha256);
+  if (hit) {
+    docCache.delete(f.sha256);
+    docCache.set(f.sha256, hit);
+    return hit;
+  }
+  const p = packageFileBytes(f).then(openPdf);
+  docCache.set(f.sha256, p);
+  p.catch(() => docCache.delete(f.sha256));
+  while (docCache.size > DOC_CACHE_SIZE) {
+    const oldest = docCache.keys().next().value;
+    if (oldest === undefined) break;
+    const old = docCache.get(oldest);
+    docCache.delete(oldest);
+    // Delayed, so a step still reading the evicted file can finish.
+    setTimeout(() => {
+      old?.then((d) => d.destroy()).catch(() => {});
+    }, 120_000);
+  }
+  return p;
+}
+
 export async function pageItems(doc: PdfDoc, n: number): Promise<TextItem[]> {
   const page = await doc.getPage(n);
   const vp = page.getViewport({ scale: 1 });
@@ -275,24 +307,40 @@ export async function loadPages(takeoffId: number): Promise<PageRecord[]> {
 }
 
 async function savePage(takeoffId: number, rec: PageRecord) {
-  const { db, S } = await deps();
+  await savePages(takeoffId, [rec]);
+}
+
+/** Many page records in one database write (upsert per page). */
+async function savePages(takeoffId: number, recs: PageRecord[]) {
+  if (!recs.length) return;
+  const { db, S, sql } = await deps();
+  // One statement cannot touch the same row twice: keep the last record.
+  const unique = [
+    ...new Map(recs.map((r) => [`${r.fileSha}:${r.page}`, r])).values(),
+  ];
   await db
     .insert(S.lightingTakeoffPages)
-    .values({
-      takeoffId,
-      fileSha: rec.fileSha,
-      page: rec.page,
-      sheet: rec.sheet,
-      kind: rec.kind,
-      record: JSON.stringify(rec),
-    })
+    .values(
+      unique.map((rec) => ({
+        takeoffId,
+        fileSha: rec.fileSha,
+        page: rec.page,
+        sheet: rec.sheet,
+        kind: rec.kind,
+        record: JSON.stringify(rec),
+      })),
+    )
     .onConflictDoUpdate({
       target: [
         S.lightingTakeoffPages.takeoffId,
         S.lightingTakeoffPages.fileSha,
         S.lightingTakeoffPages.page,
       ],
-      set: { sheet: rec.sheet, kind: rec.kind, record: JSON.stringify(rec) },
+      set: {
+        sheet: sql`excluded.sheet`,
+        kind: sql`excluded.kind`,
+        record: sql`excluded.record`,
+      },
     });
 }
 
@@ -461,10 +509,9 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
     Object.assign(f, { kind: c.kind, reason: c.reason, pageCount: null });
     return `Classified ${f.name} as ${c.kind}.`;
   }
-  const bytes = await packageFileBytes(f);
   let doc: PdfDoc;
   try {
-    doc = await openPdf(bytes);
+    doc = await cachedPdf(f);
   } catch {
     Object.assign(f, {
       kind: "unsupported",
@@ -515,15 +562,25 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
     const from = f.pagesDone + 1;
     const step = f.kind === "specs" ? SPEC_PAGES_PER_STEP : PAGES_PER_STEP;
     const to = Math.min(total, f.pagesDone + step);
-    for (let p = from; p <= to; p++) {
-      const items = await pageItems(doc, p);
-      if (f.kind === "specs") {
-        const text = items.map((i) => i.str).join(" ");
-        if (
-          /SECTION\s+26\s?5[0-9]\s?\d\d/i.test(text) &&
-          /LIGHTING|LUMINAIRE/i.test(text)
-        )
-          await savePage(takeoffId, {
+    const { COVERAGE_GRID } = await import(
+      "@/lib/takeoff/lighting/pageAnalysis"
+    );
+    const { mapLimit } = await import("@/lib/concurrency");
+    const nums = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    const kind = f.kind;
+    const recs = await mapLimit(
+      nums,
+      PAGE_READ_PARALLEL,
+      async (p): Promise<PageRecord | null> => {
+        const items = await pageItems(doc, p);
+        if (kind === "specs") {
+          const text = items.map((i) => i.str).join(" ");
+          if (
+            !/SECTION\s+26\s?5[0-9]\s?\d\d/i.test(text) ||
+            !/LIGHTING|LUMINAIRE/i.test(text)
+          )
+            return null;
+          return {
             ...analyzePage({
               fileSha: f.sha256,
               fileName: f.name,
@@ -534,38 +591,46 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
             }),
             title:
               /SECTION\s+26\s?5[0-9]\s?\d\d[^.]{0,60}/i.exec(text)?.[0] ?? null,
-          });
-        continue;
-      }
-      const { COVERAGE_GRID } = await import(
-        "@/lib/takeoff/lighting/pageAnalysis"
-      );
-      let graphics: number[] | null = null;
-      try {
-        graphics = await pageGraphicsGrid(doc, p, COVERAGE_GRID);
-      } catch {
-        graphics = null; // coverage then treats text-free cells as unverified
-      }
-      await savePage(
-        takeoffId,
-        analyzePage({
+          };
+        }
+        const input = {
           fileSha: f.sha256,
           fileName: f.name,
-          fileKind: f.kind,
+          fileKind: kind,
           addendumNo: f.addendumNo,
           page: p,
           items,
-          graphics,
           geometry: await pageGeometry(doc, p),
-        }),
-      );
-    }
+        };
+        const rec = analyzePage(input);
+        // The linework scan only feeds plan coverage; skip it elsewhere.
+        if (!PLAN_KINDS.has(rec.kind)) return rec;
+        let graphics: number[] | null = null;
+        try {
+          graphics = await pageGraphicsGrid(doc, p, COVERAGE_GRID);
+        } catch {
+          graphics = null; // coverage then treats text-free cells as unverified
+        }
+        return analyzePage({ ...input, graphics });
+      },
+    );
+    await savePages(
+      takeoffId,
+      recs.filter((r): r is PageRecord => r !== null),
+    );
     f.pagesDone = to;
     return `Read ${f.name} pages ${from}–${to} of ${total}.`;
-  } finally {
-    await doc.destroy();
+  } catch (err) {
+    docCache.delete(f.sha256);
+    throw err;
   }
 }
+
+const PLAN_KINDS = new Set<string | null>([
+  "lighting_plan",
+  "removal_plan",
+  "enlarged_plan",
+]);
 
 // ─── bid takeoff (multi-trade) ─────────────────────────────────────────────
 
@@ -715,8 +780,8 @@ export function bidFileNames(files: PackageFile[]) {
 
 // ─── trade sheets: full text for the bid takeoff ──────────────────────────
 
-const TRADE_PAGES_PER_STEP = 30;
-const SPEC_SCAN_PER_STEP = 150;
+const TRADE_PAGES_PER_STEP = 60;
+const SPEC_SCAN_PER_STEP = 200;
 
 /**
  * Stores the full text layer of every trade sheet (E/ED/T/TD/AV/TR/TL) and
@@ -752,22 +817,23 @@ async function tradesStep(
       .sort((a, b) => a.page - b.page)
       .slice(0, TRADE_PAGES_PER_STEP);
     if (!f) {
-      for (const p of batch) await savePage(takeoffId, { ...p, textItems: [] });
+      await savePages(
+        takeoffId,
+        batch.map((p) => ({ ...p, textItems: [] })),
+      );
       return `Skipped ${batch.length} page(s) of a missing file.`;
     }
-    const doc = await openPdf(await packageFileBytes(f));
-    try {
-      for (const p of batch) {
-        const items = await pageItems(doc, p.page);
-        await savePage(takeoffId, {
-          ...p,
-          textItems: compactItems(items),
-          drawingList: p.fileKind === "addendum" && isDrawingList(items),
-        });
-      }
-    } finally {
-      await doc.destroy();
-    }
+    const doc = await cachedPdf(f);
+    const { mapLimit } = await import("@/lib/concurrency");
+    const recs = await mapLimit(batch, PAGE_READ_PARALLEL, async (p) => {
+      const items = await pageItems(doc, p.page);
+      return {
+        ...p,
+        textItems: compactItems(items),
+        drawingList: p.fileKind === "addendum" && isDrawingList(items),
+      };
+    });
+    await savePages(takeoffId, recs);
     return `Read trade sheets in ${f.name} (${todo.length - batch.length} page(s) left).`;
   }
   const legendMsg = await tradeLegendStep(takeoffId, files, pages);
@@ -800,15 +866,28 @@ async function tradesStep(
       })
     );
   };
-  const doc = await openPdf(await packageFileBytes(spec));
+  const doc = await cachedPdf(spec);
   const from = (spec.specScanned ?? 0) + 1;
   const to = Math.min(spec.pageCount ?? 0, from + SPEC_SCAN_PER_STEP - 1);
-  try {
+  const toSave: PageRecord[] = [];
+  {
     const { responsibilitiesIn } = await import(
       "@/lib/takeoff/evidence/responsibility"
     );
+    const { mapLimit } = await import("@/lib/concurrency");
+    const nums = Array.from(
+      { length: Math.max(0, to - from + 1) },
+      (_, i) => from + i,
+    );
+    const read = await mapLimit(nums, PAGE_READ_PARALLEL, (n) =>
+      pageItems(doc, n),
+    );
+    const itemsOf = (n: number) =>
+      n >= from && n <= to
+        ? Promise.resolve(read[n - from])
+        : pageItems(doc, n);
     for (let n = from; n <= to; n++) {
-      const items = await pageItems(doc, n);
+      const items = await itemsOf(n);
       const text = items.map((i) => i.str).join(" ");
       const sec = specSectionOf(text);
       // Responsibility statements (furnish/install/connect/test, temporary
@@ -816,14 +895,13 @@ async function tradesStep(
       const resp = responsibilitiesIn(text, `${spec.name} p.${n}`);
       if (!sec || !specSectionWanted(sec.number)) {
         const base = resp.length ? specBase(n) : null;
-        if (base)
-          await savePage(takeoffId, { ...base, responsibilities: resp });
+        if (base) toSave.push({ ...base, responsibilities: resp });
         continue;
       }
       const base = specBase(n);
       if (!base) continue;
       const keepText = /^012[13]/.test(sec.number);
-      await savePage(takeoffId, {
+      toSave.push({
         ...base,
         title: `SECTION ${sec.number} – ${sec.title}`,
         specSection: sec,
@@ -836,11 +914,11 @@ async function tradesStep(
         keepText && k <= Math.min(n + 6, spec.pageCount ?? n);
         k++
       ) {
-        const more = await pageItems(doc, k);
+        const more = await itemsOf(k);
         if (specSectionOf(more.map((i) => i.str).join(" "))) break;
         const next = specBase(k);
         if (!next) break;
-        await savePage(takeoffId, {
+        toSave.push({
           ...next,
           title: `SECTION ${sec.number} – ${sec.title} (continued)`,
           specSection: { ...sec, continued: true },
@@ -848,9 +926,8 @@ async function tradesStep(
         });
       }
     }
-  } finally {
-    await doc.destroy();
   }
+  await savePages(takeoffId, toSave);
   spec.specScanned = to;
   return `Scanned ${spec.name} for spec sections (pages ${from}–${to}).`;
 }
@@ -974,7 +1051,7 @@ async function visionStep(
   return visionSchedulesAndPlans(takeoffId, files, pages, projectId);
 }
 
-const VISION_PARALLEL = 3;
+const VISION_PARALLEL = 5;
 
 async function readNoTextPage(
   takeoffId: number,
@@ -1451,7 +1528,10 @@ async function deviceVisionStep(
       ),
     ),
   );
-  for (const t of batch) await savePage(takeoffId, t.p);
+  await savePages(
+    takeoffId,
+    batch.map((t) => t.p),
+  );
   return done.join(" ");
 }
 

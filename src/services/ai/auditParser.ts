@@ -352,6 +352,14 @@ export async function parseAuditFileCore(
         const bytes = Buffer.from(data.base64, "base64");
         const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
         const total = pdf.getPageCount();
+        const selection = await relevantPdfPages(bytes, total);
+        if (selection.skipped.length) {
+          if (Math.ceil(selection.keep.length / PDF_PART_PAGES) > MAX_PARTS)
+            throw new Error(
+              `The PDF has ${selection.keep.length} relevant pages (limit ${PDF_PART_PAGES * MAX_PARTS} for a document read). Use the drawing takeoff for drawing sets; nothing was read partially.`,
+            );
+          return await readPdfInParts(data, bytes, total, selection);
+        }
         if (total > PDF_PART_PAGES || bytes.length > PDF_MAX_BYTES) {
           if (Math.ceil(total / PDF_PART_PAGES) > MAX_PARTS)
             throw new Error(
@@ -775,7 +783,9 @@ function mergeResults(
     documentType: pick("documentType"),
     isQuoteSource: ok.some((x) => x.r.isQuoteSource),
     notes: [
-      `Read in ${results.length} parts (${results.map((x) => x.part).join("; ")}).`,
+      results.length > 1
+        ? `Read in ${results.length} parts (${results.map((x) => x.part).join("; ")}).`
+        : null,
       failed.length
         ? `NOT READ: ${failed.map((f) => f.part).join("; ")} — the extraction is incomplete.`
         : null,
@@ -790,41 +800,106 @@ function mergeResults(
   };
 }
 
+/** Loads the reader's modules once before parts start in parallel. */
+async function preloadReaders() {
+  await Promise.all([
+    import("@/server/httpLog"),
+    import("@/services/ai/promptLoader"),
+  ]);
+}
+
+/** AI calls for the parts of one file that run at the same time. */
+const PARTS_PARALLEL = 3;
+
 async function readInParts(
   data: ParseAuditInput,
   parts: { label: string; text: string }[],
 ): Promise<AuditResult> {
-  const results: { part: string; r: AuditResult }[] = [];
-  for (const p of parts)
-    results.push({
-      part: p.label,
-      r: await parseAuditFileCore({ ...data, sheetPart: p }),
-    });
+  const { mapLimit } = await import("@/lib/concurrency");
+  await preloadReaders();
+  const results = await mapLimit(parts, PARTS_PARALLEL, async (p) => ({
+    part: p.label,
+    r: await parseAuditFileCore({ ...data, sheetPart: p }),
+  }));
   return mergeResults(results);
+}
+
+/**
+ * Reads each page's text layer (no AI) and keeps only the pages that mention
+ * fixtures, lighting, quantities or pricing. Any failure keeps every page.
+ */
+async function relevantPdfPages(
+  bytes: Uint8Array,
+  total: number,
+): Promise<{ keep: number[]; skipped: number[] }> {
+  const all = Array.from({ length: total }, (_, i) => i + 1);
+  const { FILTER_MIN_PAGES, selectRelevantPages } = await import(
+    "@/lib/documents/pdfPageFilter"
+  );
+  if (total < FILTER_MIN_PAGES) return { keep: all, skipped: [] };
+  try {
+    const { openPdf, pageItems } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    const { mapLimit } = await import("@/lib/concurrency");
+    const doc = await openPdf(bytes);
+    try {
+      const texts = await mapLimit(all, 4, async (page) => ({
+        page,
+        text: (await pageItems(doc, page)).map((i) => i.str).join(" "),
+      }));
+      return selectRelevantPages(texts);
+    } finally {
+      await doc.destroy();
+    }
+  } catch (err) {
+    console.warn(
+      `[auditParser] page filter skipped: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return { keep: all, skipped: [] };
+  }
 }
 
 async function readPdfInParts(
   data: ParseAuditInput,
   bytes: Uint8Array,
   total: number,
+  selection?: { keep: number[]; skipped: number[] },
 ): Promise<AuditResult> {
   const { batchesOf } = await import("@/lib/takeoff/evidence/coverage");
   const { subsetPdf } = await import("@/lib/takeoff/est/pages");
-  const pages = Array.from({ length: total }, (_, i) => i + 1);
-  const results: { part: string; r: AuditResult }[] = [];
-  for (const b of batchesOf(pages, PDF_PART_PAGES)) {
-    const sub = await subsetPdf(bytes, b.pages);
-    const label = `pages ${b.pages[0]}–${b.pages[b.pages.length - 1]} of ${total}`;
-    results.push({
-      part: label,
-      r: await parseAuditFileCore({
-        ...data,
-        base64: Buffer.from(sub.bytes).toString("base64"),
-        pdfPart: { label, pages: b.pages },
-      }),
-    });
-  }
-  return mergeResults(results);
+  const { mapLimit } = await import("@/lib/concurrency");
+  const { pageRanges } = await import("@/lib/documents/pdfPageFilter");
+  await preloadReaders();
+  const pages =
+    selection?.keep ?? Array.from({ length: total }, (_, i) => i + 1);
+  const results = await mapLimit(
+    batchesOf(pages, PDF_PART_PAGES),
+    PARTS_PARALLEL,
+    async (b) => {
+      const sub = await subsetPdf(bytes, b.pages);
+      const label = `pages ${pageRanges(b.pages)} of ${total}`;
+      return {
+        part: label,
+        r: await parseAuditFileCore({
+          ...data,
+          base64: Buffer.from(sub.bytes).toString("base64"),
+          pdfPart: { label, pages: b.pages },
+        }),
+      };
+    },
+  );
+  const merged = mergeResults(results);
+  if (!selection?.skipped.length) return merged;
+  return {
+    ...merged,
+    notes: [
+      merged.notes,
+      `Skipped ${selection.skipped.length} of ${total} pages with no fixture, lighting or pricing text (pages ${pageRanges(selection.skipped)}).`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

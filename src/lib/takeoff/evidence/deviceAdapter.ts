@@ -74,27 +74,29 @@ export function pictureEquipmentObs(
   list: PictureEquipment[] | undefined,
   ctx: { building: string | null; sheet: string },
 ): EquipmentObs[] {
-  return (list ?? [])
-    .filter((e) => e.action !== "remove")
-    .map((e) => ({
-      building: ctx.building,
-      tag: e.tag,
-      kind: e.kind,
-      amps: e.amps,
-      kva: e.kva,
-      existing: e.action === "remain",
-      sheet: ctx.sheet,
-      text: [
-        e.tag,
-        e.kind,
-        e.amps ? `${e.amps}A` : "",
-        e.kva ? `${e.kva}KVA` : "",
-        e.voltage ?? "",
-        `(${e.context})`,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    }));
+  // Every action is kept (remove / relocate / remain / new) — each is
+  // priced (or reported) per its own action downstream.
+  return (list ?? []).map((e) => ({
+    building: ctx.building,
+    tag: e.tag,
+    kind: e.kind,
+    amps: e.amps,
+    kva: e.kva,
+    existing: e.action === "remain",
+    action: e.action,
+    viewScope: e.scope?.trim().toUpperCase() || "BASE",
+    sheet: ctx.sheet,
+    text: [
+      e.tag,
+      e.kind,
+      e.amps ? `${e.amps}A` : "",
+      e.kva ? `${e.kva}KVA` : "",
+      e.voltage ?? "",
+      `(${e.context})`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  }));
 }
 
 export type PictureFeeder = {
@@ -118,7 +120,11 @@ export function mergePictureFeeders(
   const by = new Map<string, PictureFeeder>();
   for (const pg of input)
     for (const f of pg.feeders) {
-      const key = feederMergeKey({ ...f, building: pg.building });
+      const base = feederMergeKey({ ...f, building: pg.building });
+      // Ground, material and raceway type are cost-distinct too.
+      const key = base
+        ? `${base}|${(f.groundSize ?? "?").toUpperCase()}|${f.conductorMaterial ?? "?"}|${(f.conduitType ?? "?").toUpperCase()}`
+        : null;
       const hit = key ? by.get(key) : undefined;
       if (hit) {
         if (!hit.sheets.includes(pg.sheet)) hit.sheets.push(pg.sheet);

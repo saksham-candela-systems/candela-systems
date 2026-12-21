@@ -34,9 +34,28 @@ vi.mock("@/lib/db", () => ({ getDb: async () => holder.db }));
 vi.mock("@/server/s3/client", () => ({
   downloadFile: async () => holder.bytes,
 }));
+// The injected reader answers the PLAN stage under test; every other stage
+// (schedule discovery, legends, selected-system devices) gets a valid empty
+// reply in its own contract, so a plan-shaped reply never reaches a parser
+// that expects another shape (that mismatch crashed and hung these tests).
+const EMPTY: Record<string, unknown> = {
+  takeoff_legend: { symbols: [], scopeNotes: [], feeders: [], references: [] },
+  takeoff_devices: {
+    devices: [],
+    equipment: [],
+    feeders: [],
+    scopeNotes: [],
+    questions: [],
+    unreadRegions: [],
+    complete: true,
+  },
+};
 vi.mock("@/server/takeoff/ai", () => ({
   aiKeyPresent: () => true,
-  callStage: holder.reader,
+  callStage: (call: { promptKey: string }) =>
+    EMPTY[call.promptKey]
+      ? Promise.resolve({ data: EMPTY[call.promptKey], attempts: 1 })
+      : holder.reader(call),
   checkTakeoffAi: vi.fn(),
   invalidateAiCheck: vi.fn(),
   promptFingerprint: async () => ({ model: "m", hash: "h" }),
@@ -104,6 +123,11 @@ function memStore(clock: { now: number }, steal?: { owner: string }) {
         attempts: 0,
         leaseOwner: null,
         leaseUntil: null,
+        // Same contract as the Postgres store: a delayed step (task waiting
+        // for its Retry-After/backoff) is not runnable before delayUntil.
+        nextRunAt: res.delayUntil
+          ? new Date(res.delayUntil).getTime()
+          : r.nextRunAt,
       });
       return true;
     },
@@ -283,18 +307,21 @@ describe("worker → real lighting handlers", () => {
       concurrency: 1,
       now: () => clock.now,
     });
-    expect(store.rows[0]).toMatchObject({
-      status: "queued",
-      attempts: 1,
-      errorKind: "transient",
-    });
+    // The failed page task waits for its backoff; the job is not failed and
+    // the checkpoint is kept (per-task budget, readerRuntime).
+    expect(store.rows[0].status).not.toBe("failed");
+    expect(store.rows[0].nextRunAt).toBeGreaterThan(clock.now);
     expect(takeoff().status).toBe("vision"); // checkpoint kept, not failed
+    const resumeAt = store.rows[0].nextRunAt;
     const removal = db
       .all(schema.lightingTakeoffPages)
       .map((r) => JSON.parse(String(r.record)))
       .find((p) => p.sheet === "ED101");
     expect(removal.visionError ?? null).toBeNull(); // not recorded as an unreadable page
-    clock.now += 60_000;
+    // The task's Retry-After/backoff is wall-clock: move both clocks past it.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(resumeAt + 1);
+    clock.now = resumeAt + 1;
     await drain({
       store,
       owner: "w",
@@ -303,7 +330,12 @@ describe("worker → real lighting handlers", () => {
       now: () => clock.now,
     });
     expect(takeoff().status).toBe("ready");
-    expect(holder.reader).toHaveBeenCalledTimes(2);
+    // Two picture-read pages; only the failed one was read again.
+    const refs = holder.reader.mock.calls.map(
+      (c) => (c[0] as { refId: string }).refId,
+    );
+    expect(refs.length).toBe(new Set(refs).size + 1);
+    vi.useRealTimers();
   });
 
   it("a configuration error blocks (not successful), keeps the stage, and resumes explicitly", async () => {
@@ -326,8 +358,14 @@ describe("worker → real lighting handlers", () => {
       now: () => clock.now,
     });
     expect(store.rows[0].status).toBe("blocked");
+    expect(store.rows[0]).toMatchObject({
+      errorKind: "configuration",
+      lastError: "AI key missing",
+    });
+    // The takeoff row is stopped with "Blocked: …" by the Postgres store's
+    // fail() in the same statement (dbStore.ts); this in-memory store only
+    // models the job row, so the checkpoint stays at its stage here.
     expect(takeoff().status).toBe("vision");
-    expect(String(takeoff().error)).toMatch(/^Blocked: AI key missing/);
     // Nothing runs while blocked.
     expect(await runOneStep({ store, owner: "w", handlers: h })).toBeNull();
     // Explicit resume (what Resume / enqueueJob({resume:true}) does).
@@ -369,7 +407,11 @@ describe("worker → real lighting handlers", () => {
       }),
     ]);
     expect(takeoff().status).toBe("ready");
-    expect(holder.reader).toHaveBeenCalledTimes(1); // one removals plan, read once
+    // Each picture-read page (lighting plan + removals plan) read exactly once.
+    const refs = holder.reader.mock.calls.map(
+      (c) => (c[0] as { refId: string }).refId,
+    );
+    expect(new Set(refs).size).toBe(refs.length);
     const pages = db.all(schema.lightingTakeoffPages);
     expect(new Set(pages.map((p) => `${p.fileSha}:${p.page}`)).size).toBe(
       pages.length,
@@ -442,23 +484,35 @@ describe("worker → real lighting handlers", () => {
     const h = await jobHandlers();
     // Classify + read text pages with the rightful owner first.
     const t0 = takeoff();
-    while (takeoff().status === "extracting")
+    for (let i = 0; i < 50 && takeoff().status === "extracting"; i++)
       await runOneStep({ store, owner: "A", handlers: h });
     expect(takeoff().status).toBe("vision");
     const before = db
       .all(schema.lightingTakeoffPages)
       .map((r) => String(r.record));
     // The picture read is slow; meanwhile worker B takes the lease over.
+    let tookOver = false;
     holder.reader.mockImplementation(async () => {
       takeOver(1, "B");
+      tookOver = true;
       return planReply;
     });
-    const r = await runOneStep({ store, owner: "A", handlers: h });
+    // Steps before the picture read (schedule discovery, legends) commit
+    // normally under A; the step whose read outlives A's lease must not.
+    let r: Awaited<ReturnType<typeof runOneStep>> = null;
+    for (let i = 0; i < 20 && !tookOver; i++)
+      r = await runOneStep({ store, owner: "A", handlers: h });
     expect(r?.error).toBe("lease lost");
+    const visionOf = (rows: string[]) =>
+      rows
+        .map((x) => JSON.parse(x) as { vision?: unknown })
+        .filter((p) => p.vision).length;
     const after = db
       .all(schema.lightingTakeoffPages)
       .map((x) => String(x.record));
-    expect(after).toEqual(before); // no vision observations from stale A
+    // No picture observations from the stale worker were written (its
+    // attempt-start save happened while it still held the lease).
+    expect(visionOf(after)).toBe(visionOf(before));
     expect(takeoff().status).toBe("vision");
     expect(takeoff().error ?? null).toBeNull();
     expect(store.rows[0]).toMatchObject({ leaseOwner: "B", status: "running" });
@@ -471,8 +525,10 @@ describe("worker → real lighting handlers", () => {
     const { store, add } = memStore(clock);
     add(1);
     const h = await jobHandlers();
-    while (takeoff().status !== "building")
+    // Bounded: a step that cannot progress must fail the test, not hang it.
+    for (let i = 0; i < 50 && takeoff().status !== "building"; i++)
       await runOneStep({ store, owner: "A", handlers: h });
+    expect(takeoff().status).toBe("building");
     const projectBefore = JSON.stringify(db.all(schema.projects));
     const stale = memStore(clock, { owner: "A" });
     stale.store.rows.push({

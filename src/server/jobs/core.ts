@@ -101,6 +101,8 @@ export type StepHandler = (
   ctx: {
     fence: () => Promise<boolean>;
     lease: import("./fence").Lease;
+    /** Aborted when the lease is lost or the job is cancelled. */
+    signal?: AbortSignal;
   },
 ) => Promise<StepResult>;
 
@@ -171,6 +173,9 @@ export async function runOneStep(opts: {
   if (!job) return null;
   const clock = () => opts.now?.() ?? Date.now();
   let lost = false;
+  // Cancels in-flight AI requests of this step once ownership is gone
+  // (lease lost, or the job was cancelled — its heartbeat then fails).
+  const abort = new AbortController();
   // Last time the DB CONFIRMED our lease; the lease runs leaseMs from then.
   let confirmedAt = clock();
   const where = `job ${job.id} owner ${opts.owner} build ${BUILD_ID}`;
@@ -186,6 +191,7 @@ export async function runOneStep(opts: {
       const ok = await opts.store.heartbeat(job.id, opts.owner, leaseMs);
       if (!ok) {
         lost = true;
+        abort.abort();
         console.warn(`[background-worker] lease lost (${where})`);
         return false;
       }
@@ -196,6 +202,7 @@ export async function runOneStep(opts: {
       // Keep a safety margin: stop writing before the lease can expire.
       if (clock() - confirmedAt > leaseMs * 0.8) {
         lost = true;
+        abort.abort();
         console.warn(
           `[background-worker] heartbeat failing, lease not assured — fencing (${where}): ${msg}`,
         );
@@ -223,12 +230,18 @@ export async function runOneStep(opts: {
     jobId: job.id,
     owner: opts.owner,
     guard: async (write) => {
-      if (!lost && clock() - confirmedAt > leaseMs) lost = true;
+      if (!lost && clock() - confirmedAt > leaseMs) {
+        lost = true;
+        abort.abort();
+      }
       if (lost) throw new LeaseLostError();
       try {
         return await opts.store.guard(job.id, opts.owner, write);
       } catch (e) {
-        if (e instanceof LeaseLostError) lost = true;
+        if (e instanceof LeaseLostError) {
+          lost = true;
+          abort.abort();
+        }
         throw e;
       }
     },
@@ -239,7 +252,7 @@ export async function runOneStep(opts: {
     let chained = 0;
     for (;;) {
       const result = await withLease(lease, () =>
-        opts.handlers[job.kind](job, { fence, lease }),
+        opts.handlers[job.kind](job, { fence, lease, signal: abort.signal }),
       );
       if (lost) return { job, result, error: "lease lost" };
       if (result.outcome === "blocked" || result.outcome === "failed") {
@@ -276,6 +289,7 @@ export async function runOneStep(opts: {
         );
         if (!ok) {
           lost = true;
+          abort.abort();
           return { job, result, error: "lease lost" };
         }
         chained++;

@@ -55,7 +55,10 @@ export function ReadingProgressPanel({
   pagesDone,
   pagesTotal,
   processing,
+  startedAt,
 }: {
+  /** Run start (ISO): wall-clock elapsed is measured from it. */
+  startedAt?: string;
   status: string;
   progress: ReadingProgress | null;
   job: LightingJobState | null;
@@ -162,9 +165,19 @@ export function ReadingProgressPanel({
       )}
       {t && (
         <p className="text-xs text-muted-foreground">
-          Time so far — download {secs(t.download)}, PDF open {secs(t.pdfOpen)},
-          text {secs(t.text)}, graphics {secs(t.graphics)}, page subsets{" "}
-          {secs(t.subset)}, AI {secs(t.ai)}, database {secs(t.db)}.
+          {startedAt && (
+            <>
+              Elapsed (wall clock) since start:{" "}
+              <span className="font-medium text-foreground">
+                {elapsed(startedAt, progress?.lastCommitAt ?? null, processing)}
+              </span>
+              .{" "}
+            </>
+          )}
+          Accumulated work (summed across parallel tasks, so it can exceed the
+          elapsed time) — download {secs(t.download)}, PDF open{" "}
+          {secs(t.pdfOpen)}, text {secs(t.text)}, graphics {secs(t.graphics)},
+          page subsets {secs(t.subset)}, AI {secs(t.ai)}, database {secs(t.db)}.
         </p>
       )}
       {stalled && processing && (
@@ -179,6 +192,16 @@ export function ReadingProgressPanel({
       )}
     </div>
   );
+}
+
+function elapsed(start: string, lastCommit: string | null, live: boolean) {
+  const end = live ? Date.now() : Date.parse(lastCommit ?? "") || Date.now();
+  const ms = Math.max(0, end - Date.parse(start));
+  const m = Math.floor(ms / 60_000);
+  const sec = Math.round((ms % 60_000) / 1000);
+  return m >= 60
+    ? `${Math.floor(m / 60)} h ${m % 60} min`
+    : `${m} min ${sec} s`;
 }
 
 function Stat({

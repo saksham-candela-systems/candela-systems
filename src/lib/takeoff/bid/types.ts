@@ -43,6 +43,19 @@ export type BidLine = {
    * or an overlapping view needs review. Shown as "at least qty".
    */
   qtyAtLeast?: boolean;
+  /** Typed rating from extraction (cost-distinct: never merged across). */
+  rating?: {
+    size: string | null;
+    poles: number | null;
+    amps: number | null;
+    kva: number | null;
+    voltage: string | null;
+  } | null;
+  /**
+   * Who supplies the item. install_only = furnished by others (stated on
+   * the drawings): installation labor is priced, supply is not.
+   */
+  supply?: "furnish_install" | "install_only";
   dwg: string;
   details: string;
   scheduleQty: number | null;

@@ -417,3 +417,45 @@ export function resetTaskBudgets(p: PageRecord): boolean {
   p.aiTasks = next;
   return changed;
 }
+
+// ─── cancellation of in-flight reads (real job path) ───────────────────────
+
+const ABORT_KEY = Symbol.for("candela.takeoffAbort");
+const abortHost = globalThis as unknown as Record<
+  symbol,
+  Map<number, AbortController> | undefined
+>;
+if (!abortHost[ABORT_KEY]) abortHost[ABORT_KEY] = new Map();
+const aborts = abortHost[ABORT_KEY] as Map<number, AbortController>;
+
+/**
+ * Binds a takeoff's reads to the running step: the step's signal (lease
+ * lost / job cancelled) and an explicit cancel both abort in-flight AI
+ * requests. Returns an unbind function.
+ */
+export function bindTakeoffSignal(
+  takeoffId: number,
+  stepSignal?: AbortSignal,
+): () => void {
+  const ac = new AbortController();
+  aborts.set(takeoffId, ac);
+  const relay = () => ac.abort();
+  if (stepSignal?.aborted) ac.abort();
+  stepSignal?.addEventListener("abort", relay, { once: true });
+  return () => {
+    stepSignal?.removeEventListener("abort", relay);
+    if (aborts.get(takeoffId) === ac) aborts.delete(takeoffId);
+  };
+}
+
+export function takeoffSignal(takeoffId: number): AbortSignal | undefined {
+  return aborts.get(takeoffId)?.signal;
+}
+
+/** Explicit cancel from the user: aborts this process's in-flight reads. */
+export function abortTakeoffReads(takeoffId: number): boolean {
+  const ac = aborts.get(takeoffId);
+  if (!ac) return false;
+  ac.abort();
+  return true;
+}

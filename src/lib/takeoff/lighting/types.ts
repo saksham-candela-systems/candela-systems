@@ -162,6 +162,8 @@ export type PageRecord = {
   deviceVisionVersion?: number;
   /** Fingerprint of scope, legends, prompt/model and tiling used for the read. */
   deviceVisionContext?: string;
+  /** Dense sheet read in this many horizontal bands (reply was cut off). */
+  deviceVisionBands?: number;
   /** Failed picture attempts since the last explicit retry (auto-retry is bounded). */
   visionAttempts?: number;
   deviceVisionAttempts?: number;
@@ -201,6 +203,8 @@ export type DeviceTriage = {
   disposition: "include" | "uncertain" | "exclude";
   reason: string;
   systems: string[];
+  /** Schedule/riser page read for equipment + feeders only; no device counts. */
+  equipmentOnly?: boolean;
 };
 
 /** One graphic device observation from the selected-system picture reader. */
@@ -248,6 +252,8 @@ export type PictureEquipment = {
   action: "new" | "remove" | "relocate" | "remain";
   context: "plan" | "schedule" | "riser" | "detail";
   note: string | null;
+  /** "BASE" or alternate id; absent on older reads. */
+  scope?: string | null;
 };
 
 export type CompactItem = [string, number, number, number, number];

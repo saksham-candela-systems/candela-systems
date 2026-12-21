@@ -228,6 +228,7 @@ export const deviceVisionSchema = z.object({
         voltage: nstr,
         action: z.enum(["new", "remove", "relocate", "remain"]),
         context: z.enum(["plan", "schedule", "riser", "detail"]),
+        scope: nstr,
         note: nstr,
       }),
     )
@@ -338,6 +339,7 @@ export function normalizeDeviceReply(raw: unknown): unknown {
             kva: null,
             voltage: null,
             action: "new",
+            scope: null,
             note: null,
             ...e,
           }

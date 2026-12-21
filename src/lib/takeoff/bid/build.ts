@@ -1539,7 +1539,14 @@ export function buildBid(input: {
     relay_rack: "Relay Rack",
   };
   for (const e of equipment) {
-    if (e.existing) continue;
+    // Existing-to-remain gear is reported, not priced.
+    if (e.action === "remain") continue;
+    const eqScope: ItemScope =
+      e.action === "remove"
+        ? "remove"
+        : e.action === "relocate"
+          ? "relocate"
+          : "new";
     const theatrical = e.kind === "dimmer_rack" || e.kind === "relay_rack";
     lines.push({
       id: `equip|${e.key}`,
@@ -1547,9 +1554,20 @@ export function buildBid(input: {
       csi: "",
       csiTitle: "",
       csiFromSpecs: false,
-      scope: "new",
+      scope: eqScope,
       code: e.tag,
-      description: `${KIND_LABEL[e.kind]} ${e.tag}${e.amps ? ` ${e.amps}A` : ""}${e.kva ? ` ${e.kva} KVA` : ""}`,
+      viewScope: e.viewScope,
+      rating: {
+        size: null,
+        poles: null,
+        amps: e.amps,
+        kva: e.kva,
+        voltage: null,
+      },
+      description: describe(
+        eqScope,
+        `${KIND_LABEL[e.kind]} ${e.tag}${e.amps ? ` ${e.amps}A` : ""}${e.kva ? ` ${e.kva} KVA` : ""}`,
+      ),
       unit: "EA",
       perSheet: Object.fromEntries(
         e.sheets.map((sh, i) => [sh, i === 0 ? 1 : 0]),
@@ -1741,7 +1759,12 @@ export function deviceVisionLines(
   const counted = new Set<string>();
   for (const s of current) {
     const p = pageOf(pages, s);
-    if (!p?.deviceVision || p.deviceVisionError || p.kind === "enlarged_plan")
+    if (
+      !p?.deviceVision ||
+      p.deviceVisionError ||
+      p.kind === "enlarged_plan" ||
+      p.deviceTriage?.disposition === "exclude"
+    )
       continue;
     for (const o of p.deviceVision) {
       const k = identity(s.building ?? null, o);
@@ -1751,6 +1774,9 @@ export function deviceVisionLines(
   for (const s of current) {
     const p = pageOf(pages, s);
     if (!p?.deviceVisionSystems?.length) continue;
+    // A page the current triage excludes keeps its old reading only as
+    // history: it is not counted.
+    if (p.deviceTriage?.disposition === "exclude") continue;
     const wanted = p.deviceVisionSystems.filter((k) => !excluded.has(k));
     if (p.deviceVisionError || !p.deviceVision) {
       for (const k of wanted) unresolvedSystems.add(k);
@@ -1807,7 +1833,12 @@ export function deviceVisionLines(
         (t) => t.key === (VISION_TRADE[o.system] ?? "electrical"),
       ) as TradeDef;
       const fbo = o.furnishedByOthers === true;
-      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${o.itemType ?? "-"}:${scope}:${o.viewScope}:${unit}${fbo ? ":fbo" : ""}`;
+      const sizeText = o.size?.trim().toUpperCase() || null;
+      const amps = sizeText ? /(\d{2,4})\s*A(?:MP)?S?\b/.exec(sizeText) : null;
+      const kva = sizeText ? /(\d+(?:\.\d+)?)\s*KVA\b/.exec(sizeText) : null;
+      // Size, poles and definition are cost-distinct: a 60A/2P and a
+      // 100A/3P disconnect with the same symbol are two lines.
+      const id = `vision:${o.system}:${building ?? "-"}:${o.symbol}:${o.itemType ?? "-"}:${scope}:${o.viewScope}:${unit}:${sizeText ?? "-"}:${o.poles ?? "-"}:${(o.definition ?? "").trim().toUpperCase()}${fbo ? ":fbo" : ""}`;
       let line = byKey.get(id);
       if (!line) {
         const csi = csiFor(trade, what, scope, specs);
@@ -1819,8 +1850,22 @@ export function deviceVisionLines(
           csiFromSpecs: csi.fromSpecs,
           scope,
           code: o.symbol,
-          description: describe(scope, titleCase(what)),
+          description: describe(
+            scope,
+            `${titleCase(what)}${sizeText ? ` ${sizeText}` : ""}${o.poles ? ` ${o.poles}P` : ""}`,
+          ),
           unit,
+          rating:
+            sizeText || o.poles
+              ? {
+                  size: sizeText,
+                  poles: o.poles ?? null,
+                  amps: amps ? Number(amps[1]) : null,
+                  kva: kva ? Number(kva[1]) : null,
+                  voltage: null,
+                }
+              : null,
+          supply: fbo ? "install_only" : "furnish_install",
           perSheet: {},
           qty: 0,
           dwg: "",

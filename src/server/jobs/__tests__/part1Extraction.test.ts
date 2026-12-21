@@ -547,3 +547,114 @@ describe("device triage", () => {
     expect(t.disposition).toBe("include");
   });
 });
+
+// ─── Part 2 integration repairs (runtime) ──────────────────────────────────
+
+describe("provider slot queue honours deadline and cancellation", () => {
+  it("a queued request never starts after its deadline, and a cancelled one leaves the queue", async () => {
+    vi.stubEnv("AIS_ANTHROPIC_API_KEY", "test-only-placeholder");
+    let clock = 5_000_000;
+    ai.__setNowForTests(() => clock);
+    const release: (() => void)[] = [];
+    let dispatched = 0;
+    ai.__setClientFactoryForTests(async () => ({
+      messages: {
+        create: () => {
+          dispatched++;
+          return new Promise((res) => {
+            release.push(() =>
+              res({
+                content: [{ type: "text", text: "{}" }],
+                stop_reason: "end_turn",
+              }),
+            );
+          });
+        },
+      },
+    }));
+    const call = (extra: object) =>
+      ai.callStage({
+        promptKey: "takeoff_devices",
+        pdfBase64: "X",
+        instruction: "read",
+        schema: z.object({}),
+        refId: "slot",
+        ...extra,
+      });
+    // Fill every slot with a request that has not finished.
+    const holders = Array.from({ length: ai.PROVIDER_CONCURRENCY }, () =>
+      call({}),
+    );
+    for (let i = 0; i < 100 && dispatched < ai.PROVIDER_CONCURRENCY; i++)
+      await new Promise((r) => setTimeout(r, 5));
+    expect(dispatched).toBe(ai.PROVIDER_CONCURRENCY);
+    // Deadline already too close: rejected while queued, never dispatched.
+    await expect(call({ deadlineAt: clock + 3_000 })).rejects.toThrow(
+      /budget used up/,
+    );
+    // Cancelled while queued.
+    const ctl = new AbortController();
+    const queued = call({ signal: ctl.signal });
+    await new Promise((r) => setTimeout(r, 5));
+    ctl.abort();
+    await expect(queued).rejects.toThrow(/Cancelled/);
+    expect(ai.providerSlotsInUse().queued).toBe(0);
+    expect(dispatched).toBe(ai.PROVIDER_CONCURRENCY);
+    for (const r of release) r();
+    await Promise.all(holders);
+    expect(ai.providerSlotsInUse().active).toBe(0);
+    clock += 1;
+  });
+});
+
+describe("cancellation reaches in-flight reads through the job path", () => {
+  it("a lost lease / cancelled job aborts the bound takeoff signal; explicit cancel too", () => {
+    const step = new AbortController();
+    const unbind = rt.bindTakeoffSignal(42, step.signal);
+    const sig = rt.takeoffSignal(42);
+    expect(sig?.aborted).toBe(false);
+    step.abort();
+    expect(sig?.aborted).toBe(true);
+    unbind();
+    const unbind2 = rt.bindTakeoffSignal(42);
+    expect(rt.abortTakeoffReads(42)).toBe(true);
+    expect(rt.takeoffSignal(42)?.aborted).toBe(true);
+    unbind2();
+    expect(rt.takeoffSignal(42)).toBeUndefined();
+  });
+
+  it("runOneStep hands the handler a signal that aborts when the heartbeat reports loss", async () => {
+    const store = {
+      claim: vi.fn(async () => ({
+        id: 9,
+        kind: "lighting" as const,
+        targetId: 1,
+        projectId: 1,
+        status: "running" as const,
+        leaseOwner: "w",
+        stepsDone: 0,
+        attempts: 0,
+      })),
+      heartbeat: vi.fn(async () => false),
+      guard: vi.fn(),
+      completeStep: vi.fn(async () => true),
+      fail: vi.fn(async () => true),
+    };
+    let aborted = false;
+    await core.runOneStep({
+      store: store as unknown as import("../core").JobStore,
+      owner: "w",
+      handlers: {
+        lighting: (async (_j: unknown, ctx: Ctx) => {
+          await ctx.fence();
+          aborted = ctx.signal?.aborted === true;
+          return { outcome: "partial", message: "x", done: false };
+        }) as never,
+      } as unknown as Record<
+        import("../core").JobKind,
+        import("../core").StepHandler
+      >,
+    });
+    expect(aborted).toBe(true);
+  });
+});

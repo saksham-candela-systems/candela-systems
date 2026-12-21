@@ -76,12 +76,32 @@ export const Route = createFileRoute("/api/lighting-export/$id")({
             st = JSON.parse(snap.settings);
             tag = ` issued snapshot ${snap.id}`;
           } else {
-            const prep = await (
-              await import("@/server/estimating")
-            ).preparedForRun(run);
-            if (!prep) return new Response("No estimate", { status: 404 });
-            lines = prep.lines;
-            st = prep.st;
+            // The current estimate: the SAME workbook model the screen
+            // renders (Summary, trade sheets, supporting sheets).
+            const { workbookForRun } = await import(
+              "@/services/db/takeoffWorkbookService"
+            );
+            const built = await workbookForRun(run);
+            if (!built) return new Response("No estimate", { status: 404 });
+            const { writeBidWorkbook } = await import(
+              "@/lib/takeoff/est/bidWorkbook"
+            );
+            const draft = !built.workbook.complete;
+            const out = writeBidWorkbook(built.workbook);
+            const fname = `${draft ? "DRAFT - " : ""}${project?.ref ?? "project"} estimate (takeoff ${id}).xlsx`;
+            const asciiName = fname
+              .replace(/[^\x20-\x7E]/g, "_")
+              .replace(/["\\]/g, "");
+            return new Response(new Uint8Array(out), {
+              status: 200,
+              headers: {
+                "Content-Type":
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Content-Disposition": `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fname)}`,
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+              },
+            });
           }
           bytes = writeEstimateWorkbook(lines, st).bytes;
           // A file with open readiness blockers is a draft: its complete

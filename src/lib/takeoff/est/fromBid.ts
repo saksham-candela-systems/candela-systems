@@ -238,6 +238,7 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
     for (const part of splitByBuilding(l)) {
       out.push({
         id: `${l.id}@${part.building}`,
+        trade: l.trade,
         category:
           l.category ??
           (l.system === "lighting_fixture"
@@ -248,6 +249,9 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
         model: l.definition?.model ?? null,
         rateRef: l.costRef?.ref ?? null,
         awaitingQuote: l.awaitingQuote ?? null,
+        qtyComplete: l.qtyAtLeast ? false : undefined,
+        supply: l.supply,
+        rating: l.rating ?? null,
         building: part.building,
         scope,
         section: cls.section,
@@ -266,9 +270,11 @@ export function estimateLinesFromBid(bid: BidResult): EstimateLine[] {
         status:
           part.qty === null
             ? "QUANTITY UNKNOWN"
-            : l.materialRate === null || l.laborHours === null
-              ? "NO RATE"
-              : "priced",
+            : l.qtyAtLeast
+              ? "MINIMUM QUANTITY"
+              : l.materialRate === null || l.laborHours === null
+                ? "NO RATE"
+                : "priced",
         source: [
           l.rateSource ? `rate: ${l.rateSource}` : "rate: none matched",
           l.definition

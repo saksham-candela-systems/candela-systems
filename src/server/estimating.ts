@@ -43,7 +43,34 @@ export async function rateLookupFor(projectId: number): Promise<{
   };
 }
 
+export async function loadLineEdits(
+  takeoffId: number,
+): Promise<import("@/lib/takeoff/est/lineEdits").LineEdit[]> {
+  const { getDb } = await import("@/lib/db");
+  const { takeoffLineEdits } = await import("@/server/db/schema");
+  const { eq, asc } = await import("drizzle-orm");
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(takeoffLineEdits)
+    .where(eq(takeoffLineEdits.takeoffId, takeoffId))
+    .orderBy(asc(takeoffLineEdits.id));
+  const num = (v: string | null) => (v === null ? null : Number(v));
+  return rows.map((r) => ({
+    id: r.id,
+    lineId: r.lineId,
+    field: r.field,
+    expression: r.expression,
+    value: num(r.value),
+    prevExpression: r.prevExpression,
+    prevValue: num(r.prevValue),
+    actor: r.actor,
+    at: r.createdAt.toISOString(),
+  }));
+}
+
 export async function preparedForRun(run: {
+  id?: number;
   projectId: number;
   result: string | null;
   settings: string;
@@ -52,12 +79,27 @@ export async function preparedForRun(run: {
   if (!result?.bid) return null;
   const saved = JSON.parse(run.settings || "{}");
   const { lookup, ref } = await rateLookupFor(run.projectId);
-  const { prepareEstimate } = await import("@/lib/estimating/prepare");
+  const { prepareEstimateLines } = await import("@/lib/estimating/prepare");
+  const { estimateLinesFromBid, estimateSettingsFromBid } = await import(
+    "@/lib/takeoff/est/fromBid"
+  );
+  const { applyLineEdits } = await import("@/lib/takeoff/est/lineEdits");
   const vendor = await (await import("@/server/vendor/store")).loadVendorInput(
     run.projectId,
   );
+  // Workbook edits apply to the base lines BEFORE assemblies, vendor
+  // allocation and policy, so every output (screen, export, snapshot,
+  // RFQ) sees the same edited quantities — applied once.
+  const edits = run.id ? await loadLineEdits(run.id) : [];
   return {
-    ...prepareEstimate(result.bid, saved, lookup, vendor),
+    ...prepareEstimateLines(
+      applyLineEdits(estimateLinesFromBid(result.bid), edits),
+      estimateSettingsFromBid(result.bid, saved, []),
+      saved,
+      lookup,
+      vendor,
+    ),
     costBookRef: ref,
+    edits,
   };
 }

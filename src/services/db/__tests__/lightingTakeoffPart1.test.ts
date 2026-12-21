@@ -125,6 +125,8 @@ beforeEach(async () => {
     projectCostBooks: schema.projectCostBooks,
     // Vendor packages (Part 4): none for this project.
     vendorPackages: schema.vendorPackages,
+    // Workbook cell edits (none for these runs).
+    takeoffLineEdits: schema.takeoffLineEdits,
   });
   holder.db = db;
   db.seed(schema.projects, [

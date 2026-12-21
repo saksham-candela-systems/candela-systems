@@ -101,7 +101,7 @@ export function applyCostBookRates(
             system,
             action,
             family,
-            size: resolve.sizeFor(installFamily, l.description),
+            size: resolve.sizeFor(installFamily, l.description, l.rating),
             description: catalogueQuery(l),
             asOf: book.asOf,
             projectId: book.projectId,
@@ -136,6 +136,22 @@ export function applyCostBookRates(
       notes.push("NO RATE — material blank in the Price Book.");
     if (r.laborHours === null)
       notes.push("NO RATE — labour hours blank in the Price Book.");
+    // Furnished by others (stated on the drawings): install labor is
+    // priced; supply is not charged. Not an assumption — the source says so.
+    if (l.supply === "install_only") {
+      notes.push(
+        "Furnished by others — supply not priced; installation labor from the Price Book.",
+      );
+      return {
+        ...l,
+        materialRate: 0,
+        laborHours: r.laborHours,
+        rateSource: `${r.ref} (install only)`,
+        costRef,
+        awaitingQuote: null,
+        notes,
+      };
+    }
     return {
       ...l,
       materialRate: r.material,

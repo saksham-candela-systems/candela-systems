@@ -1,0 +1,93 @@
+- generic [ref=f2e2]:
+  - banner [ref=f2e3]:
+    - generic [ref=f2e5]:
+      - checkbox [ref=f2e6]
+      - generic "Light mode" [ref=f2e8] [cursor=pointer]
+  - generic [ref=f2e13]:
+    - heading "TypeError" [level=4] [ref=f2e14]
+    - heading "An error has occurred" [level=1] [ref=f2e15]
+  - heading "__vite_ssr_import_5__.globalMiddleware is not iterable (cannot read property undefined) Copy error with stack trace to clipboard" [level=2] [ref=f2e19]:
+    - generic [ref=f2e23]: __vite_ssr_import_5__.globalMiddleware is not iterable (cannot read property undefined)
+    - button "Copy error with stack trace to clipboard" [ref=f2e24] [cursor=pointer]
+  - generic [ref=f2e30]:
+    - heading "Stack Trace" [level=3] [ref=f2e33]
+    - generic [ref=f2e35]:
+      - generic [ref=f2e36]:
+        - generic [ref=f2e38]:
+          - checkbox "View All Frames" [ref=f2e39]
+          - generic [ref=f2e40]: View All Frames
+        - generic [ref=f2e42]:
+          - button "Pretty" [ref=f2e43]
+          - button "Raw" [ref=f2e44]
+      - list [ref=f2e47]:
+        - listitem [ref=f2e48]:
+          - generic [ref=f2e49]:
+            - button [ref=f2e50]:
+              - link "node_modules/nitro/dist/runtime/internal/app.mjs" [ref=f2e51] [cursor=pointer]:
+                - /url: vscode://file//root/app/node_modules/nitro/dist/runtime/internal/app.mjs:134
+              - generic [ref=f2e52]:
+                - text: in
+                - code [ref=f2e53]: createH3App
+              - generic [ref=f2e54]:
+                - text: at line
+                - code [ref=f2e55]: 134:46
+            - button [ref=f2e57]
+          - code [ref=f2e62]:
+            - generic [ref=f2e63]: "function createH3App(config) { // Create H3 app const h3App = new H3Core(config); // Compiled route matching hasRoutes && (h3App[\"~findRoute\"] = (event) => findRoute(event.req.method, event.url.pathname)); hasGlobalMiddleware && h3App[\"~middleware\"].push(...globalMiddleware); if (hasRouteRules || hasRoutedMiddleware) { h3App[\"~getMiddleware\"] = (event, route) => { const needsRouting = hasRouteRules || hasRoutedMiddleware; const pathname = needsRouting ? event.url.pathname : undefined; const method = needsRouting ? event.req.method : undefined;"
+        - listitem [ref=f2e77]:
+          - generic [ref=f2e78]:
+            - button [ref=f2e79]:
+              - link "node_modules/nitro/dist/runtime/internal/app.mjs" [ref=f2e80] [cursor=pointer]:
+                - /url: vscode://file//root/app/node_modules/nitro/dist/runtime/internal/app.mjs:75
+              - generic [ref=f2e81]:
+                - text: in
+                - code [ref=f2e82]: createNitroApp
+              - generic [ref=f2e83]:
+                - text: at line
+                - code [ref=f2e84]: 75:16
+            - button [ref=f2e86]
+        - listitem [ref=f2e89]:
+          - generic [ref=f2e90]:
+            - button [ref=f2e91]:
+              - link "node_modules/nitro/dist/runtime/internal/app.mjs" [ref=f2e92] [cursor=pointer]:
+                - /url: vscode://file//root/app/node_modules/nitro/dist/runtime/internal/app.mjs:15
+              - generic [ref=f2e93]:
+                - text: in
+                - code [ref=f2e94]: useNitroApp
+              - generic [ref=f2e95]:
+                - text: at line
+                - code [ref=f2e96]: 15:37
+            - button [ref=f2e98]
+        - listitem [ref=f2e101]:
+          - generic [ref=f2e102]:
+            - button [ref=f2e103]:
+              - link "node_modules/nitro/dist/runtime/internal/vite/dev-entry.mjs" [ref=f2e104] [cursor=pointer]:
+                - /url: vscode://file//root/app/node_modules/nitro/dist/runtime/internal/vite/dev-entry.mjs:8
+              - generic [ref=f2e105]:
+                - text: at line
+                - code [ref=f2e106]: 8:29
+            - button [ref=f2e108]
+        - listitem [ref=f2e111]:
+          - generic [ref=f2e112]:
+            - button [ref=f2e113]:
+              - link "node_modules/vite/dist/node/module-runner.js" [ref=f2e114] [cursor=pointer]:
+                - /url: vscode://file//root/app/node_modules/vite/dist/node/module-runner.js:913
+              - generic [ref=f2e115]:
+                - text: in
+                - code [ref=f2e116]: ESModulesEvaluator.runInlinedModule
+              - generic [ref=f2e117]:
+                - text: at line
+                - code [ref=f2e118]: 913:3
+            - button [ref=f2e120]
+        - listitem [ref=f2e123]:
+          - generic [ref=f2e124]:
+            - button [ref=f2e125]:
+              - link "node_modules/vite/dist/node/module-runner.js" [ref=f2e126] [cursor=pointer]:
+                - /url: vscode://file//root/app/node_modules/vite/dist/node/module-runner.js:1146
+              - generic [ref=f2e127]:
+                - text: in
+                - code [ref=f2e128]: ModuleRunner.directRequest
+              - generic [ref=f2e129]:
+                - text: at line
+                - code [ref=f2e130]: 1146:59
+            - button [ref=f2e132]

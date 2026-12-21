@@ -1,0 +1,734 @@
+- generic [active] [ref=f7e1]:
+  - generic [ref=f7e2]:
+    - generic [ref=f7e6]:
+      - list [ref=f7e8]:
+        - listitem [ref=f7e9]:
+          - button [ref=f7e10]
+      - generic [ref=f7e15]:
+        - generic [ref=f7e16]:
+          - generic: Navigation
+          - list [ref=f7e18]:
+            - listitem [ref=f7e19]:
+              - link [ref=f7e371] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f7e31]:
+              - link [ref=f7e372] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f7e37]:
+              - link [ref=f7e373] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f7e42]:
+              - link [ref=f7e374] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f7e48]:
+              - link [ref=f7e375] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f7e52]:
+              - link [ref=f7e376] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f7e57]:
+              - link [ref=f7e377] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f7e63]:
+              - link [ref=f7e378] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f7e69]:
+              - link [ref=f7e379] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f7e74]:
+              - link [ref=f7e380] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f7e80]:
+          - generic: Tools
+          - list [ref=f7e82]:
+            - listitem [ref=f7e83]:
+              - link [ref=f7e381] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f7e92]:
+              - link [ref=f7e382] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f7e98]:
+              - link [ref=f7e383] [cursor=pointer]:
+                - /url: /price-book
+      - button [ref=f7e384]:
+        - generic [ref=f7e106]: U
+    - main [ref=f7e108]:
+      - generic [ref=f7e109]:
+        - generic [ref=f7e110]:
+          - generic [ref=f7e111]:
+            - button [ref=f7e385]:
+              - generic [ref=f7e113]: Toggle Sidebar
+            - separator [ref=f7e114]
+            - navigation [ref=f7e386]:
+              - list [ref=f7e116]:
+                - listitem [ref=f7e117]:
+                  - generic [ref=f7e118]: Candela Systems
+                - listitem [ref=f7e119]
+                - listitem [ref=f7e122]:
+                  - link [disabled] [ref=f7e387]: Drawing Takeoff
+          - textbox [ref=f7e388]:
+            - /placeholder: Search projects…
+        - main [ref=f7e126]:
+          - generic [ref=f7e129]:
+            - generic [ref=f7e130]:
+              - link [ref=f7e389] [cursor=pointer]:
+                - /url: /quote/174
+                - text: Back
+              - generic [ref=f7e132]:
+                - heading [level=1] [ref=f7e390]: "Bid takeoff #103"
+                - generic [ref=f7e134]: Draft — incomplete
+              - generic [ref=f7e135]:
+                - link [ref=f7e391] [cursor=pointer]:
+                  - /url: /api/lighting-export/103
+                  - text: Export Excel
+                - button [ref=f7e392]:
+                  - text: Review
+                  - generic [ref=f7e138]: "123"
+                - button [ref=f7e393]: Settings
+                - button [ref=f7e394]: More
+            - generic [ref=f7e142]:
+              - application [ref=f7e395]:
+                - table [ref=f7e145]:
+                  - rowgroup [ref=f7e154]:
+                    - row [ref=f7e396]:
+                      - columnheader [ref=f7e156]
+                      - columnheader [ref=f7e397]: A
+                      - columnheader [ref=f7e398]: B
+                      - columnheader [ref=f7e399]: C
+                      - columnheader [ref=f7e400]: D
+                      - columnheader [ref=f7e401]: E
+                      - columnheader [ref=f7e402]: F
+                  - rowgroup [ref=f7e163]:
+                    - row [ref=f7e403]:
+                      - cell [ref=f7e404]: "1"
+                      - cell [ref=f7e405]: BID SUMMARY
+                      - cell [ref=f7e167]
+                      - cell [ref=f7e168]
+                      - cell [ref=f7e169]
+                      - cell [ref=f7e170]
+                      - cell [ref=f7e171]
+                    - row [ref=f7e406]:
+                      - cell [ref=f7e407]: "2"
+                      - cell [ref=f7e408]: "Project:"
+                      - cell [ref=f7e409]: Project name not read
+                      - cell [ref=f7e176]
+                      - cell [ref=f7e177]
+                      - cell [ref=f7e178]
+                      - cell [ref=f7e179]
+                    - row [ref=f7e410]:
+                      - cell [ref=f7e411]: "3"
+                      - cell [ref=f7e412]: "Status:"
+                      - cell [ref=f7e413]: Draft — incomplete
+                      - cell [ref=f7e184]
+                      - cell [ref=f7e185]
+                      - cell [ref=f7e186]
+                      - cell [ref=f7e187]
+                    - row [ref=f7e414]:
+                      - cell [ref=f7e415]: "4"
+                      - cell [ref=f7e416]: "Labor rate ($/hr):"
+                      - cell [ref=f7e191]
+                      - cell [ref=f7e192]
+                      - cell [ref=f7e417]: proposed app default — not confirmed (proposed 111.63); not used until confirmed
+                      - cell [ref=f7e194]
+                      - cell [ref=f7e195]
+                    - row [ref=f7e418]:
+                      - cell [ref=f7e419]: "5"
+                      - cell [ref=f7e198]
+                      - cell [ref=f7e199]
+                      - cell [ref=f7e200]
+                      - cell [ref=f7e201]
+                      - cell [ref=f7e202]
+                      - cell [ref=f7e203]
+                    - row [ref=f7e420]:
+                      - cell [ref=f7e421]: "6"
+                      - cell [ref=f7e422]: Trade
+                      - cell [ref=f7e423]: Labor hours
+                      - cell [ref=f7e424]: Labor $
+                      - cell [ref=f7e425]: Material + quotes $
+                      - cell [ref=f7e426]: Grand Total $
+                      - cell [ref=f7e427]: Status
+                    - row [ref=f7e428]:
+                      - cell [ref=f7e429]: "7"
+                      - cell [ref=f7e430] [cursor=pointer]: Electrical
+                      - cell [ref=f7e215]
+                      - cell [ref=f7e216]
+                      - cell [ref=f7e217]
+                      - cell [ref=f7e218]
+                      - cell [ref=f7e431]: known portion — 60 line(s) outstanding
+                    - row [ref=f7e432]:
+                      - cell [ref=f7e433]: "8"
+                      - cell [ref=f7e434] [cursor=pointer]: Theatrical Lighting
+                      - cell [ref=f7e223]
+                      - cell [ref=f7e224]
+                      - cell [ref=f7e225]
+                      - cell [ref=f7e226]
+                      - cell [ref=f7e435]: known portion — 55 line(s) outstanding
+                    - row [ref=f7e436]:
+                      - cell [ref=f7e437]: "9"
+                      - cell [ref=f7e438]: Direct cost — known portion
+                      - cell [ref=f7e231]
+                      - cell [ref=f7e232]
+                      - cell [ref=f7e233]
+                      - cell [ref=f7e234]
+                      - cell [ref=f7e439]: Includes only lines with a quantity and rate.
+                    - row [ref=f7e440]:
+                      - cell [ref=f7e441]: "10"
+                      - cell [ref=f7e238]
+                      - cell [ref=f7e239]
+                      - cell [ref=f7e240]
+                      - cell [ref=f7e241]
+                      - cell [ref=f7e242]
+                      - cell [ref=f7e243]
+                    - row [ref=f7e442]:
+                      - cell [ref=f7e443]: "11"
+                      - cell [ref=f7e444]: PRICING (approved policy — applied once)
+                      - cell [ref=f7e247]
+                      - cell [ref=f7e248]
+                      - cell [ref=f7e249]
+                      - cell [ref=f7e445]: Amount $
+                      - cell [ref=f7e446]: Source
+                    - row [ref=f7e447]:
+                      - cell [ref=f7e448]: "12"
+                      - cell [ref=f7e449]: TOTAL MATERIAL COST
+                      - cell [ref=f7e255]
+                      - cell [ref=f7e256]
+                      - cell [ref=f7e257]
+                      - cell [ref=f7e258]
+                      - cell [ref=f7e450]: Blank — input missing or lines outstanding
+                    - row [ref=f7e451]:
+                      - cell [ref=f7e452]: "13"
+                      - cell [ref=f7e453]: MATERIAL SALES TAX
+                      - cell [ref=f7e263]
+                      - cell [ref=f7e264]
+                      - cell [ref=f7e265]
+                      - cell [ref=f7e266]
+                      - cell [ref=f7e454]: Blank — input missing or lines outstanding
+                    - row [ref=f7e455]:
+                      - cell [ref=f7e456]: "14"
+                      - cell [ref=f7e457]: TOTAL LABOR COST
+                      - cell [ref=f7e271]
+                      - cell [ref=f7e272]
+                      - cell [ref=f7e273]
+                      - cell [ref=f7e274]
+                      - cell [ref=f7e458]: Blank — input missing or lines outstanding
+                    - row [ref=f7e459]:
+                      - cell [ref=f7e460]: "15"
+                      - cell [ref=f7e461]: LABOR TAX
+                      - cell [ref=f7e279]
+                      - cell [ref=f7e280]
+                      - cell [ref=f7e281]
+                      - cell [ref=f7e282]
+                      - cell [ref=f7e462]: Blank — input missing or lines outstanding
+                    - row [ref=f7e463]:
+                      - cell [ref=f7e464]: "16"
+                      - cell [ref=f7e465]: TOTAL COST (DIRECT)
+                      - cell [ref=f7e287]
+                      - cell [ref=f7e288]
+                      - cell [ref=f7e289]
+                      - cell [ref=f7e290]
+                      - cell [ref=f7e466]: Blank — input missing or lines outstanding
+                    - row [ref=f7e467]:
+                      - cell [ref=f7e468]: "17"
+                      - cell [ref=f7e469]: OVERHEADS
+                      - cell [ref=f7e295]
+                      - cell [ref=f7e296]
+                      - cell [ref=f7e297]
+                      - cell [ref=f7e298]
+                      - cell [ref=f7e470]: Blank — input missing or lines outstanding
+                    - row [ref=f7e471]:
+                      - cell [ref=f7e472]: "18"
+                      - cell [ref=f7e473]: PROFIT
+                      - cell [ref=f7e303]
+                      - cell [ref=f7e304]
+                      - cell [ref=f7e305]
+                      - cell [ref=f7e306]
+                      - cell [ref=f7e474]: Blank — input missing or lines outstanding
+                    - row [ref=f7e475]:
+                      - cell [ref=f7e476]: "19"
+                      - cell [ref=f7e477]: TOTAL COST WITH OVERHEADS + PROFIT
+                      - cell [ref=f7e311]
+                      - cell [ref=f7e312]
+                      - cell [ref=f7e313]
+                      - cell [ref=f7e314]
+                      - cell [ref=f7e478]: Blank — input missing or lines outstanding
+                    - row [ref=f7e479]:
+                      - cell [ref=f7e480]: "20"
+                      - cell [ref=f7e481]: BID SECURITY
+                      - cell [ref=f7e319]
+                      - cell [ref=f7e320]
+                      - cell [ref=f7e321]
+                      - cell [ref=f7e482]: "0.00"
+                      - cell [ref=f7e483]: Bid Recap & Summary (pricing policy)
+                    - row [ref=f7e484]:
+                      - cell [ref=f7e485]: "21"
+                      - cell [ref=f7e486]: ALLOWANCES
+                      - cell [ref=f7e327]
+                      - cell [ref=f7e328]
+                      - cell [ref=f7e329]
+                      - cell [ref=f7e487]: "0.00"
+                      - cell [ref=f7e488]: Bid Recap & Summary (pricing policy)
+                    - row [ref=f7e489]:
+                      - cell [ref=f7e490]: "22"
+                      - cell [ref=f7e491]: MOBILIZATION / DEMOBILIZATION
+                      - cell [ref=f7e335]
+                      - cell [ref=f7e336]
+                      - cell [ref=f7e337]
+                      - cell [ref=f7e492]: "0.00"
+                      - cell [ref=f7e493]: Bid Recap & Summary (pricing policy)
+                    - row [ref=f7e494]:
+                      - cell [ref=f7e495]: "23"
+                      - cell [ref=f7e496]: SUB-CONTRACTS / QUOTATIONS
+                      - cell [ref=f7e343]
+                      - cell [ref=f7e344]
+                      - cell [ref=f7e345]
+                      - cell [ref=f7e497]: "0.00"
+                      - cell [ref=f7e498]: Bid Recap & Summary (pricing policy)
+                    - row [ref=f7e499]:
+                      - cell [ref=f7e500]: "24"
+                      - cell [ref=f7e501]: BOND PREMIUM (rate × total with OH & P)
+                      - cell [ref=f7e351]
+                      - cell [ref=f7e352]
+                      - cell [ref=f7e353]
+                      - cell [ref=f7e354]
+                      - cell [ref=f7e502]: Blank — input missing or lines outstanding
+                    - row [ref=f7e503]:
+                      - cell [ref=f7e504]: "25"
+                      - cell [ref=f7e505]: BID TOTAL
+                      - cell [ref=f7e359]
+                      - cell [ref=f7e360]
+                      - cell [ref=f7e361]
+                      - cell [ref=f7e362]
+                      - cell [ref=f7e506]: "INCOMPLETE — 8 open review item(s). Known priced portion: none (provisional where marked budget)."
+              - generic [ref=f7e364]:
+                - button [ref=f7e507]: Summary
+                - button [ref=f7e508]: Electrical
+                - button [ref=f7e509]: Theatrical Lighting
+                - button [ref=f7e510]: More sheets
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=f7e918]:
+        - generic [ref=f7e923]: Price Book saved — the estimate was repriced from saved quantities (no drawings re-read).
+  - dialog [ref=f7e514]:
+    - generic [ref=f7e515]:
+      - heading "Settings — Price Book, rates, markups & policy" [level=2] [ref=f7e516]
+      - paragraph [ref=f7e517]: Changes here update the workbook; drawings are not re-read.
+    - generic [ref=f7e518]:
+      - generic [ref=f7e519]:
+        - generic [ref=f7e520]: Price Book for this project
+        - paragraph [ref=f7e521]: "Selected: \"Lumen historical starter book (v1)\" (Historical starter data — requires review) by unknown user on 12/21/2026. Historical rates are provisional starter data until reviewed; vendor budgets are never treated as accepted quotes."
+        - generic [ref=f7e634]:
+          - button "✓ Lumen historical starter book (v1) (156 rates)" [ref=f7e925]
+          - button "Clear selection" [ref=f7e926]
+      - generic [ref=f7e523]:
+        - group "Scope" [ref=f7e524]:
+          - group [ref=f7e526]:
+            - checkbox "Include new fixtures (supply priced by quotation)" [checked] [ref=f7e527]
+            - checkbox [checked] [ref=f7e531]
+            - generic [ref=f7e532]: Include new fixtures (supply priced by quotation)
+        - group "Cost stack" [ref=f7e533]:
+          - generic [ref=f7e535]:
+            - group [ref=f7e536]:
+              - generic [ref=f7e537]: Labor rate ($/hour)
+              - spinbutton "Labor rate ($/hour)" [ref=f7e538]: "111.63"
+              - paragraph [ref=f7e539]: proposed app default — not confirmed
+            - group [ref=f7e540]:
+              - generic [ref=f7e541]: Overhead (%)
+              - spinbutton "Overhead (%)" [ref=f7e542]: "28.48"
+              - paragraph [ref=f7e543]: proposed app default — not confirmed
+            - group [ref=f7e544]:
+              - generic [ref=f7e545]: Profit (%)
+              - spinbutton "Profit (%)" [ref=f7e546]: "20"
+              - paragraph [ref=f7e547]: proposed app default — not confirmed
+            - group [ref=f7e548]:
+              - generic [ref=f7e549]: Bond (%)
+              - spinbutton "Bond (%)" [ref=f7e550]: "3.65"
+              - paragraph [ref=f7e551]: proposed app default — not confirmed
+            - group [ref=f7e552]:
+              - generic [ref=f7e553]: GL & workers' comp (%)
+              - spinbutton "GL & workers' comp (%)" [ref=f7e554]: "0"
+              - paragraph [ref=f7e555]: proposed app default — not confirmed
+            - group [ref=f7e556]:
+              - generic [ref=f7e557]: PM fees (%)
+              - spinbutton "PM fees (%)" [ref=f7e558]: "10"
+              - paragraph [ref=f7e559]: proposed app default — not confirmed
+            - group [ref=f7e560]:
+              - generic [ref=f7e561]: Material tax (%)
+              - spinbutton "Material tax (%)" [ref=f7e562]
+              - paragraph [ref=f7e563]: proposed app default — not confirmed
+            - group [ref=f7e564]:
+              - generic [ref=f7e565]: Labor tax (%)
+              - spinbutton "Labor tax (%)" [ref=f7e566]
+              - paragraph [ref=f7e567]: proposed app default — not confirmed
+            - group [ref=f7e568]:
+              - generic [ref=f7e569]: Allowance ($)
+              - spinbutton "Allowance ($)" [ref=f7e570]
+              - paragraph [ref=f7e571]: proposed app default — not confirmed
+            - group [ref=f7e572]:
+              - generic [ref=f7e573]: Mobilization ($)
+              - spinbutton "Mobilization ($)" [ref=f7e574]
+              - paragraph [ref=f7e575]: proposed app default — not confirmed
+            - group [ref=f7e576]:
+              - generic [ref=f7e577]: Subcontracts ($)
+              - spinbutton "Subcontracts ($)" [ref=f7e578]
+              - paragraph [ref=f7e579]: proposed app default — not confirmed
+            - group [ref=f7e580]:
+              - generic [ref=f7e581]: Bid security ($)
+              - spinbutton "Bid security ($)" [ref=f7e582]
+              - paragraph [ref=f7e583]: proposed app default — not confirmed
+            - group [ref=f7e584]:
+              - generic [ref=f7e585]: Profit applies to
+              - combobox "Profit applies to" [ref=f7e587]:
+                - option "Direct cost + overhead" [selected]
+                - option "Direct cost only"
+              - paragraph [ref=f7e588]: proposed app default — not confirmed
+        - group "Lighting unit rates" [ref=f7e589]:
+          - generic [ref=f7e591]:
+            - generic [ref=f7e592]:
+              - group [ref=f7e593]:
+                - generic [ref=f7e594]: Remove existing lighting fixture — $ material
+                - spinbutton "Remove existing lighting fixture — $ material" [ref=f7e595]: "1"
+              - group [ref=f7e596]:
+                - generic [ref=f7e597]: Labor hours / unit
+                - spinbutton "Labor hours / unit" [ref=f7e598]: "0.4"
+            - generic [ref=f7e599]:
+              - group [ref=f7e600]:
+                - generic [ref=f7e601]: Remove and reinstall existing fixture — $ material
+                - spinbutton "Remove and reinstall existing fixture — $ material" [ref=f7e602]: "5"
+              - group [ref=f7e603]:
+                - generic [ref=f7e604]: Labor hours / unit
+                - spinbutton "Labor hours / unit" [ref=f7e605]: "1"
+            - generic [ref=f7e606]:
+              - group [ref=f7e607]:
+                - generic [ref=f7e608]: Relocate existing fixture — $ material
+                - spinbutton "Relocate existing fixture — $ material" [ref=f7e609]: "20"
+              - group [ref=f7e610]:
+                - generic [ref=f7e611]: Labor hours / unit
+                - spinbutton "Labor hours / unit" [ref=f7e612]: "2"
+            - generic [ref=f7e613]:
+              - group [ref=f7e614]:
+                - generic [ref=f7e615]: Remove existing track head — $ material
+                - spinbutton "Remove existing track head — $ material" [ref=f7e616]: "0.2"
+              - group [ref=f7e617]:
+                - generic [ref=f7e618]: Labor hours / unit
+                - spinbutton "Labor hours / unit" [ref=f7e619]: "0.1"
+            - generic [ref=f7e620]:
+              - group [ref=f7e621]:
+                - generic [ref=f7e622]: Install new fixture — $ material
+                - spinbutton "Install new fixture — $ material" [disabled]
+              - group [ref=f7e623]:
+                - generic [ref=f7e624]: Labor hours / unit
+                - spinbutton "Labor hours / unit" [ref=f7e625]: "1"
+        - generic [ref=f7e626]:
+          - button "Save changes" [ref=f7e627]
+          - button "Save and confirm all shown values" [ref=f7e628]
+          - button "Discard changes" [ref=f7e629]
+      - generic [ref=f7e636]:
+        - generic [ref=f7e637]:
+          - generic [ref=f7e638]:
+            - generic [ref=f7e639]:
+              - generic [ref=f7e640]: Estimating policy
+              - generic [ref=f7e641]: One pricing policy for this estimate. Preset values are historical reference configurations — confirm the wage and bond for this job.
+            - generic [ref=f7e642]:
+              - button "History" [ref=f7e643]
+              - button "Saved" [disabled]
+          - generic [ref=f7e644]:
+            - generic [ref=f7e646]:
+              - text: Policy
+              - combobox "Pricing policy" [ref=f7e648]:
+                - option "No policy (legacy recap semantics)" [selected]
+                - option "Candela policy (historical) v1"
+                - option "North Colonie/Shaker comparison (historical) v1"
+                - option "Newburgh/NFA outside-estimator comparison (historical) v1"
+                - option "NY10502/Ardsley reference comparison (historical) v1"
+            - paragraph [ref=f7e649]: "No policy selected: this estimate keeps the recap semantics it was saved with (overhead and profit from Rates & markups)."
+        - generic [ref=f7e650]:
+          - generic [ref=f7e651]:
+            - generic [ref=f7e652]: Labor & job adjustments
+            - generic [ref=f7e653]: Historical estimating assumptions — never drawing measurements. Percentages use the frozen baseline of extracted lines (generated rows never enter a base). BASE scope, per building.
+          - table [ref=f7e655]:
+            - rowgroup [ref=f7e656]:
+              - row [ref=f7e657]:
+                - columnheader "Rule" [ref=f7e658]
+                - columnheader "State" [ref=f7e659]
+                - columnheader "%" [ref=f7e660]
+                - columnheader "Min h" [ref=f7e661]
+                - columnheader "Reason / evidence" [ref=f7e662]
+                - columnheader "Result (saved)" [ref=f7e663]
+            - rowgroup [ref=f7e664]:
+              - row [ref=f7e665]:
+                - cell "Small quantity minimum EA lines with qty ≤ max qty and positive unit hours below the minimum get the minimum hours per item" [ref=f7e666]:
+                  - generic [ref=f7e667]: Small quantity minimum
+                  - generic [ref=f7e668]: EA lines with qty ≤ max qty and positive unit hours below the minimum get the minimum hours per item
+                - cell [ref=f7e669]:
+                  - combobox "Small quantity minimum state" [ref=f7e671]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e672]
+                - cell [ref=f7e673]:
+                  - textbox "Small quantity minimum minimum hours" [ref=f7e675]: "1"
+                - cell [ref=f7e676]:
+                  - textbox "Small quantity minimum reason" [ref=f7e677]:
+                    - /placeholder: Optional
+                - cell "disabled — normal unit labor used" [ref=f7e678]
+              - row [ref=f7e680]:
+                - cell "Temporary power/lighting (install + removal) max(pct × baseline field hours, minimum) per building" [ref=f7e681]:
+                  - generic [ref=f7e682]: Temporary power/lighting (install + removal)
+                  - generic [ref=f7e683]: max(pct × baseline field hours, minimum) per building
+                - cell [ref=f7e684]:
+                  - combobox "Temporary power/lighting (install + removal) state" [ref=f7e686]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e687]:
+                  - textbox "Temporary power/lighting (install + removal) percent" [ref=f7e689]: "3"
+                - cell [ref=f7e690]:
+                  - textbox "Temporary power/lighting (install + removal) minimum hours" [ref=f7e692]: "35"
+                - cell [ref=f7e693]:
+                  - textbox "Temporary power/lighting (install + removal) reason" [ref=f7e694]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e695]:
+                  - generic [ref=f7e696]:
+                    - generic [ref=f7e697]: NFA
+                    - text: disabled
+              - row [ref=f7e698]:
+                - cell "Testing max(pct × electrical baseline hours, minimum)" [ref=f7e699]:
+                  - generic [ref=f7e700]: Testing
+                  - generic [ref=f7e701]: max(pct × electrical baseline hours, minimum)
+                - cell [ref=f7e702]:
+                  - combobox "Testing state" [ref=f7e704]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e705]:
+                  - textbox "Testing percent" [ref=f7e707]: "0.4"
+                - cell [ref=f7e708]:
+                  - textbox "Testing minimum hours" [ref=f7e710]: "6"
+                - cell [ref=f7e711]:
+                  - textbox "Testing reason" [ref=f7e712]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e713]:
+                  - generic [ref=f7e714]:
+                    - generic [ref=f7e715]: NFA
+                    - text: disabled
+              - row [ref=f7e716]:
+                - cell "Grounding max(pct × electrical baseline hours, minimum)" [ref=f7e717]:
+                  - generic [ref=f7e718]: Grounding
+                  - generic [ref=f7e719]: max(pct × electrical baseline hours, minimum)
+                - cell [ref=f7e720]:
+                  - combobox "Grounding state" [ref=f7e722]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e723]:
+                  - textbox "Grounding percent" [ref=f7e725]: "0.2"
+                - cell [ref=f7e726]:
+                  - textbox "Grounding minimum hours" [ref=f7e728]: "2"
+                - cell [ref=f7e729]:
+                  - textbox "Grounding reason" [ref=f7e730]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e731]:
+                  - generic [ref=f7e732]:
+                    - generic [ref=f7e733]: NFA
+                    - text: disabled
+              - row [ref=f7e734]:
+                - cell "Supports/hangers max(pct × baseline field hours, minimum)" [ref=f7e735]:
+                  - generic [ref=f7e736]: Supports/hangers
+                  - generic [ref=f7e737]: max(pct × baseline field hours, minimum)
+                - cell [ref=f7e738]:
+                  - combobox "Supports/hangers state" [ref=f7e740]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e741]:
+                  - textbox "Supports/hangers percent" [ref=f7e743]: "2.5"
+                - cell [ref=f7e744]:
+                  - textbox "Supports/hangers minimum hours" [ref=f7e746]: "8"
+                - cell [ref=f7e747]:
+                  - textbox "Supports/hangers reason" [ref=f7e748]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e749]:
+                  - generic [ref=f7e750]:
+                    - generic [ref=f7e751]: NFA
+                    - text: disabled
+              - row [ref=f7e752]:
+                - cell "Firestopping max(pct × baseline field hours, minimum)" [ref=f7e753]:
+                  - generic [ref=f7e754]: Firestopping
+                  - generic [ref=f7e755]: max(pct × baseline field hours, minimum)
+                - cell [ref=f7e756]:
+                  - combobox "Firestopping state" [ref=f7e758]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e759]:
+                  - textbox "Firestopping percent" [ref=f7e761]: "0.35"
+                - cell [ref=f7e762]:
+                  - textbox "Firestopping minimum hours" [ref=f7e764]: "4"
+                - cell [ref=f7e765]:
+                  - textbox "Firestopping reason" [ref=f7e766]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e767]:
+                  - generic [ref=f7e768]:
+                    - generic [ref=f7e769]: NFA
+                    - text: disabled
+              - row [ref=f7e770]:
+                - cell "Miscellaneous demolition max(pct × demolition hours, minimum) — only when demolition exists" [ref=f7e771]:
+                  - generic [ref=f7e772]: Miscellaneous demolition
+                  - generic [ref=f7e773]: max(pct × demolition hours, minimum) — only when demolition exists
+                - cell [ref=f7e774]:
+                  - combobox "Miscellaneous demolition state" [ref=f7e776]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e777]:
+                  - textbox "Miscellaneous demolition percent" [ref=f7e779]: "5"
+                - cell [ref=f7e780]:
+                  - textbox "Miscellaneous demolition minimum hours" [ref=f7e782]: "8"
+                - cell [ref=f7e783]:
+                  - textbox "Miscellaneous demolition reason" [ref=f7e784]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e785]:
+                  - generic [ref=f7e786]:
+                    - generic [ref=f7e787]: NFA
+                    - text: disabled
+              - row [ref=f7e788]:
+                - cell "Renovation productivity pct × baseline field hours — needs existing/occupied evidence" [ref=f7e789]:
+                  - generic [ref=f7e790]: Renovation productivity
+                  - generic [ref=f7e791]: pct × baseline field hours — needs existing/occupied evidence
+                - cell [ref=f7e792]:
+                  - combobox "Renovation productivity state" [ref=f7e794]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e795]:
+                  - textbox "Renovation productivity percent" [ref=f7e797]: "10"
+                - cell [ref=f7e798]
+                - cell [ref=f7e799]:
+                  - textbox "Renovation productivity reason" [ref=f7e800]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e801]:
+                  - generic [ref=f7e802]:
+                    - generic [ref=f7e803]: NFA
+                    - text: disabled
+              - row [ref=f7e804]:
+                - cell "Nonworking supervision (not PM fee) pct × baseline field hours" [ref=f7e805]:
+                  - generic [ref=f7e806]: Nonworking supervision (not PM fee)
+                  - generic [ref=f7e807]: pct × baseline field hours
+                - cell [ref=f7e808]:
+                  - combobox "Nonworking supervision (not PM fee) state" [ref=f7e810]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e811]:
+                  - textbox "Nonworking supervision (not PM fee) percent" [ref=f7e813]: "0"
+                - cell [ref=f7e814]
+                - cell [ref=f7e815]:
+                  - textbox "Nonworking supervision (not PM fee) reason" [ref=f7e816]:
+                    - /placeholder: Optional
+                - cell "NFA disabled" [ref=f7e817]:
+                  - generic [ref=f7e818]:
+                    - generic [ref=f7e819]: NFA
+                    - text: disabled
+              - row [ref=f7e820]:
+                - cell "Small tools/consumables pct × labor cost" [ref=f7e821]:
+                  - generic [ref=f7e822]: Small tools/consumables
+                  - generic [ref=f7e823]: pct × labor cost
+                - cell [ref=f7e824]:
+                  - combobox "Small tools/consumables state" [ref=f7e826]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e827]:
+                  - textbox "Small tools/consumables percent" [ref=f7e829]: "3"
+                - cell [ref=f7e830]
+                - cell [ref=f7e831]:
+                  - textbox "Small tools/consumables reason" [ref=f7e832]:
+                    - /placeholder: Optional
+                - cell "disabled" [ref=f7e833]
+              - row [ref=f7e835]:
+                - cell "Material waste (aggregate) pct × installation material of lines without line waste; excludes package supply" [ref=f7e836]:
+                  - generic [ref=f7e837]: Material waste (aggregate)
+                  - generic [ref=f7e838]: pct × installation material of lines without line waste; excludes package supply
+                - cell [ref=f7e839]:
+                  - combobox "Material waste (aggregate) state" [ref=f7e841]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e842]:
+                  - textbox "Material waste (aggregate) percent" [ref=f7e844]: "5"
+                - cell [ref=f7e845]
+                - cell [ref=f7e846]:
+                  - textbox "Material waste (aggregate) reason" [ref=f7e847]:
+                    - /placeholder: Optional
+                - cell "disabled" [ref=f7e848]
+              - row [ref=f7e850]:
+                - cell "Contingency pct × direct cost before contingency" [ref=f7e851]:
+                  - generic [ref=f7e852]: Contingency
+                  - generic [ref=f7e853]: pct × direct cost before contingency
+                - cell [ref=f7e854]:
+                  - combobox "Contingency state" [ref=f7e856]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e857]:
+                  - textbox "Contingency percent" [ref=f7e859]: "5"
+                - cell [ref=f7e860]
+                - cell [ref=f7e861]:
+                  - textbox "Contingency reason" [ref=f7e862]:
+                    - /placeholder: Optional
+                - cell "disabled" [ref=f7e863]
+              - row [ref=f7e865]:
+                - cell "Escalation pct × priced material + labor (fixed-price quotes excluded)" [ref=f7e866]:
+                  - generic [ref=f7e867]: Escalation
+                  - generic [ref=f7e868]: pct × priced material + labor (fixed-price quotes excluded)
+                - cell [ref=f7e869]:
+                  - combobox "Escalation state" [ref=f7e871]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell [ref=f7e872]:
+                  - textbox "Escalation percent" [ref=f7e874]: "0"
+                - cell [ref=f7e875]
+                - cell [ref=f7e876]:
+                  - textbox "Escalation reason" [ref=f7e877]:
+                    - /placeholder: Optional
+                - cell "disabled" [ref=f7e878]
+              - row [ref=f7e880]:
+                - cell "Lift rental months × $/month" [ref=f7e881]:
+                  - generic [ref=f7e882]: Lift rental
+                  - generic [ref=f7e883]: months × $/month
+                - cell [ref=f7e884]:
+                  - combobox "Lift rental state" [ref=f7e886]:
+                    - option "Disabled" [selected]
+                    - option "Enabled"
+                    - option "Replaced by detailed scope"
+                - cell "months × $/mo" [ref=f7e887]
+                - cell [ref=f7e888]:
+                  - generic [ref=f7e889]:
+                    - textbox "Lift months" [ref=f7e891]: "0"
+                    - textbox "Lift $/month" [ref=f7e893]: "3200"
+                - cell [ref=f7e894]:
+                  - textbox "Lift rental reason" [ref=f7e895]:
+                    - /placeholder: Optional
+                - cell "disabled" [ref=f7e896]
+        - generic [ref=f7e898]:
+          - generic [ref=f7e899]:
+            - generic [ref=f7e900]: Branch & cabling assemblies
+            - generic [ref=f7e901]: Lumen PRELIMINARY ALLOWANCE profile — disabled until selected. Quantities are assumed allowances, never measured; wire/conduit are historical templates, not engineered sizing. Rates come from the project's selected Price Book.
+          - generic [ref=f7e903]:
+            - checkbox "Use preliminary allowance profile" [ref=f7e904]
+            - checkbox [ref=f7e905]
+            - text: Use the preliminary allowance profile for this project
+        - generic [ref=f7e906]:
+          - generic [ref=f7e907]:
+            - generic [ref=f7e908]: Export & issued estimates
+            - generic [ref=f7e909]: "The workbook uses the same saved policy, adjustments and assemblies. An issued estimate is frozen: later rate or default edits do not change it."
+          - generic [ref=f7e910]:
+            - generic [ref=f7e911]:
+              - link "Export current estimate" [ref=f7e912] [cursor=pointer]:
+                - /url: /api/lighting-export/103
+              - textbox "Issued estimate name" [ref=f7e916]:
+                - /placeholder: e.g. Bid issue 1
+              - button "Issue snapshot" [disabled]
+            - paragraph [ref=f7e917]: No issued estimates yet.
+    - button "Close" [ref=f7e631]

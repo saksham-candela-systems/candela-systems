@@ -42,6 +42,7 @@ type LineLike = {
   responsibility?: string;
   awaitingQuote?: { package: string; budgetPerUnit: number | null } | null;
   dwg?: string;
+  qtyComplete?: boolean;
 };
 
 /** Blockers that come from the estimate lines themselves. */
@@ -61,6 +62,15 @@ export function lineBlockers(
         kind: "scope",
         building: l.building,
         message: `"${l.description}" (${l.dwg ?? "?"}) is not assigned to BASE or an alternate`,
+        source: l.dwg ?? null,
+      });
+    // A minimum ("at least N") keeps its known subtotal but the final
+    // total cannot be stated until the rest is counted.
+    if (l.qtyComplete === false && l.qty !== null && l.scope !== "UNRESOLVED")
+      out.push({
+        kind: "quantity",
+        building: l.building,
+        message: `"${l.description}" is a minimum (at least ${l.qty ?? "?"}) — part of its scope is unread or ambiguous`,
         source: l.dwg ?? null,
       });
     if (!buildings.includes(l.building ?? "") || l.building === "UNASSIGNED")

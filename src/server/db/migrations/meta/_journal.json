@@ -512,6 +512,13 @@
       "when": 1797863793965,
       "tag": "0072_worker_claim_fence",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797869997008,
+      "tag": "0073_great_raider",
+      "breakpoints": true
     }
   ]
 }

@@ -30,6 +30,7 @@ import {
   pageSubset,
   runAiTask,
   type StepTimings,
+  takeoffSignal,
   taskState,
   taskWaiting,
   tiledSubset,
@@ -1308,6 +1309,7 @@ async function aiRead<T>(
         budget: lim.budget,
         timeoutMs: lim.timeoutMs,
         deadlineAt: lim.deadlineAt,
+        signal: takeoffId === undefined ? undefined : takeoffSignal(takeoffId),
       });
       return { data: r.data, attempts: r.attempts };
     },
@@ -1875,7 +1877,7 @@ export function deviceTriageAll(
     .filter(
       (s) =>
         (s.status ?? (s.superseded ? "superseded" : "current")) === "current" &&
-        !["fixture_schedule", "legend", "panel_schedule"].includes(s.kind),
+        !["fixture_schedule", "legend"].includes(s.kind),
     )
     .map((s) => ({ s, p: pageOf(s) }))
     .filter(
@@ -1883,6 +1885,30 @@ export function deviceTriageAll(
         !!t.p && (t.p.fileKind === "drawings" || t.p.fileKind === "addendum"),
     )
     .map(({ s, p }) => {
+      // Panel / equipment schedules: a text-layer schedule is parsed from
+      // its text; a SCAN goes to the reader for equipment only — its
+      // symbols are never installed device counts.
+      if (s.kind === "panel_schedule") {
+        const scanned = !p.hasText || !(p.textItems ?? []).length;
+        const sys = selected("electrical") ? (["electrical"] as const) : [];
+        const t: import("@/lib/takeoff/lighting/types").DeviceTriage =
+          scanned && sys.length
+            ? {
+                disposition: "include",
+                reason:
+                  "Scanned panel/equipment schedule — read for equipment and feeders only (no device counts)",
+                systems: [...sys],
+                equipmentOnly: true,
+              }
+            : {
+                disposition: "exclude",
+                reason: scanned
+                  ? "Scanned panel schedule, but electrical is not selected"
+                  : "Panel schedule with a text layer — equipment read from its text",
+                systems: [],
+              };
+        return { s, p, triage: t, systems: t.systems as DeviceSystem[] };
+      }
       const t = triage({
         page: { ...p, kind: s.kind as PageRecord["kind"] },
         selected: allowed,
@@ -2003,6 +2029,7 @@ async function deviceVisionStep(
       `v${DEVICE_VISION_VERSION}`,
       fp,
       `tiles${TILE_TARGET_PT}/${TILE_OVERLAP_PT}`,
+      t.triage.equipmentOnly ? "equip" : "",
       [...t.systems].sort().join(","),
       legendsFor(t)
         .map((l) => `${l.fileSha.slice(0, 12)}:${l.page}`)
@@ -2049,6 +2076,7 @@ async function deviceVisionStep(
           page: l.page,
           file: fileOf(l.fileSha) ?? null,
         })),
+        t.triage.equipmentOnly === true,
       );
       if (t.p.deviceVisionVersion === DEVICE_VISION_VERSION)
         t.p.deviceVisionContext = contextOf(t);
@@ -2059,8 +2087,10 @@ async function deviceVisionStep(
 }
 
 const MAX_LEGEND_PAGES = 3;
+/** Upper bound on deliberate dense-sheet splitting (bands per sheet). */
+const MAX_DEVICE_BANDS = 3;
 
-const DEVICE_REPLY_SHAPE = `Reply with JSON only, in exactly this shape (top-level key "devices", NOT "counts"): {"devices":[{"system":"electrical|fire_alarm|communications|security|av|theatrical|rigging","category":"wiring_device|lighting_control|gear|equipment_connection|raceway_wire|fire_alarm|communications|security|av|theatrical|rigging" or null,"itemType":glossary key or null,"symbol":"as printed","definition":text or null,"definitionSheet":sheet or null,"action":"new|remove|relocate|remain","scope":"BASE" or alternate id,"qty":number or null,"unit":"EA|LF","basis":"counted|stated|measured","region":room/area or null,"size":text or null,"poles":integer or null,"furnishedByOthers":true|false,"confidence":"high|medium|low","context":"plan|legend|schedule|detail|riser|note","ambiguous":true|false,"note":text or null,"box":{"x":0-1,"y":0-1,"w":0-1,"h":0-1} or null}],"equipment":[{"tag":"as printed","kind":"panelboard|switchboard|transformer|ats|generator|disconnect|dimmer_rack|relay_rack","amps":number or null,"kva":number or null,"voltage":text or null,"action":"new|remove|relocate|remain","context":"plan|schedule|riser|detail","note":text or null}],"feeders":[{"from":text or null,"to":text or null,"sets":integer or null,"conductorsPerSet":integer or null,"conductorSize":text or null,"conductorMaterial":"CU|AL" or null,"groundSize":text or null,"groundsPerSet":integer or null,"conduitSize":text or null,"conduitType":text or null,"statedLengthFt":number or null,"note":text or null}],"scopeNotes":[text],"questions":[text],"unreadRegions":[text],"complete":true|false}. Use only the listed values: a theatrical fixture is system "theatrical", category "theatrical", itemType "theatrical_fixture".`;
+const DEVICE_REPLY_SHAPE = `Reply with JSON only, in exactly this shape (top-level key "devices", NOT "counts"): {"devices":[{"system":"electrical|fire_alarm|communications|security|av|theatrical|rigging","category":"wiring_device|lighting_control|gear|equipment_connection|raceway_wire|fire_alarm|communications|security|av|theatrical|rigging" or null,"itemType":glossary key or null,"symbol":"as printed","definition":text or null,"definitionSheet":sheet or null,"action":"new|remove|relocate|remain","scope":"BASE" or alternate id,"qty":number or null,"unit":"EA|LF","basis":"counted|stated|measured","region":room/area or null,"size":text or null,"poles":integer or null,"furnishedByOthers":true|false,"confidence":"high|medium|low","context":"plan|legend|schedule|detail|riser|note","ambiguous":true|false,"note":text or null,"box":{"x":0-1,"y":0-1,"w":0-1,"h":0-1} or null}],"equipment":[{"tag":"as printed","kind":"panelboard|switchboard|transformer|ats|generator|disconnect|dimmer_rack|relay_rack","amps":number or null,"kva":number or null,"voltage":text or null,"action":"new|remove|relocate|remain","context":"plan|schedule|riser|detail","scope":"BASE" or alternate id,"note":text or null}],"feeders":[{"from":text or null,"to":text or null,"sets":integer or null,"conductorsPerSet":integer or null,"conductorSize":text or null,"conductorMaterial":"CU|AL" or null,"groundSize":text or null,"groundsPerSet":integer or null,"conduitSize":text or null,"conduitType":text or null,"statedLengthFt":number or null,"note":text or null}],"scopeNotes":[text],"questions":[text],"unreadRegions":[text],"complete":true|false}. Use only the listed values: a theatrical fixture is system "theatrical", category "theatrical", itemType "theatrical_fixture".`;
 
 async function readDevicesByPicture(
   takeoffId: number,
@@ -2069,54 +2099,91 @@ async function readDevicesByPicture(
   f: PackageFile,
   systems: DeviceSystem[],
   legendPages: { sheet: string; page: number; file: PackageFile | null }[],
+  equipmentOnly = false,
 ): Promise<string> {
   const { deviceVisionReplySchema } = await import("@/lib/takeoff/aiSchemas");
   const { ITEM_TYPES } = await import("@/lib/takeoff/itemTypes");
-  const r = await aiRead(
-    page,
-    "devices",
-    async () => {
-      const { appendPages } = await import("./tiles");
-      // Same detail as the fixture reader: overview + overlapping zoomed tiles.
-      const { pdf: base, tiled } = await fileTiles(f, page.page);
-      const planPages = tiled ? tiled.tiles + 1 : 1;
-      // The applicable legends are ATTACHED, not just named (cached subsets).
-      const attached: { sheet: string; at: number }[] = [];
-      const extra: Uint8Array[] = [];
-      for (const l of legendPages) {
-        if (!l.file || l.sheet === target.sheet) continue;
-        extra.push(await filePage(l.file, l.page));
-        attached.push({ sheet: l.sheet, at: planPages + attached.length + 1 });
-      }
-      const pdf = extra.length
-        ? await timed("subset", () => appendPages(base, extra))
-        : base;
-      const label = systems.map((x) => x.replace("_", " ")).join(", ");
-      const view = tiled
-        ? `PDF page 1 is the whole sheet ${target.sheet}; pages 2-${planPages} are overlapping zoomed tiles of it (${tiled.cols} across, ${tiled.rows} down, reading order). Count from the tiles; a symbol seen on two tiles is ONE device. `
-        : `PDF page 1 is sheet ${target.sheet}. `;
-      const legendText = attached.length
-        ? `Applicable legend/schedule sheets are attached as PDF page(s) ${attached.map((a) => `${a.at} (${a.sheet})`).join(", ")}; use them ONLY to identify symbols — never count symbols on those pages. `
-        : "Use any legend printed on this sheet to identify symbols. ";
-      const types = Object.entries(ITEM_TYPES)
-        .map(([k, v]) => `${k}=${v}`)
-        .join("; ");
-      const instruction = `${view}${legendText}Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each group its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id). Report ONE group per symbol + action + region with the count in "qty" (do not list each symbol separately); "box" in PAGE 1 coordinates (0–1 of the whole sheet, top-left origin) around the group, or null. Linear items use unit "LF" with a length ONLY when written on the sheet (basis "stated"); never scale or estimate a length. Panels/gear go in "equipment" and feeders (both endpoints) in "feeders", including those on risers, one-lines and schedules. If a group cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false. ${DEVICE_REPLY_SHAPE}`;
-      return {
-        // Its own prompt: takeoff_plan's system prompt asks for "counts" with
-        // discipline/condition, contradicting this call's devices/system/action
-        // contract (and a customized plan prompt must not change this reply).
-        promptKey: "takeoff_devices",
-        pdfBase64: Buffer.from(pdf).toString("base64"),
-        instruction,
-        schema: deviceVisionReplySchema as unknown as import("zod").ZodType<
-          import("@/lib/takeoff/aiSchemas").DeviceVisionResponse
-        >,
-        refId: `lighting-${takeoffId}-devices-${target.sheet}`,
-      };
-    },
-    takeoffId,
-  );
+  const readBand = (band: number, bands: number) =>
+    aiRead(
+      page,
+      "devices",
+      async () => {
+        const { appendPages } = await import("./tiles");
+        // Same detail as the fixture reader: overview + overlapping zoomed tiles.
+        const { pdf: base, tiled } = await fileTiles(f, page.page);
+        const planPages = tiled ? tiled.tiles + 1 : 1;
+        // The applicable legends are ATTACHED, not just named (cached subsets).
+        const attached: { sheet: string; at: number }[] = [];
+        const extra: Uint8Array[] = [];
+        for (const l of legendPages) {
+          if (!l.file || l.sheet === target.sheet) continue;
+          extra.push(await filePage(l.file, l.page));
+          attached.push({
+            sheet: l.sheet,
+            at: planPages + attached.length + 1,
+          });
+        }
+        const pdf = extra.length
+          ? await timed("subset", () => appendPages(base, extra))
+          : base;
+        const label = systems.map((x) => x.replace("_", " ")).join(", ");
+        const view = tiled
+          ? `PDF page 1 is the whole sheet ${target.sheet}; pages 2-${planPages} are overlapping zoomed tiles of it (${tiled.cols} across, ${tiled.rows} down, reading order). Count from the tiles; a symbol seen on two tiles is ONE device. `
+          : `PDF page 1 is sheet ${target.sheet}. `;
+        const legendText = attached.length
+          ? `Applicable legend/schedule sheets are attached as PDF page(s) ${attached.map((a) => `${a.at} (${a.sheet})`).join(", ")}; use them ONLY to identify symbols — never count symbols on those pages. `
+          : "Use any legend printed on this sheet to identify symbols. ";
+        const types = Object.entries(ITEM_TYPES)
+          .map(([k, v]) => `${k}=${v}`)
+          .join("; ");
+        const only = equipmentOnly
+          ? `This sheet is a panel/equipment SCHEDULE: report ONLY "equipment" (tag, kind, amps/kVA, voltage, action) and "feeders"; return "devices": [] — schedule rows are not installed devices. `
+          : "";
+        const bandText =
+          bands > 1
+            ? `DENSE SHEET, PART ${band + 1} OF ${bands}: report ONLY devices whose position is in the horizontal band from ${Math.round((band / bands) * 100)}% to ${Math.round(((band + 1) / bands) * 100)}% of the sheet height on PDF page 1 (top = 0%); give "box" for every group. Other bands are read separately. Report equipment and feeders only in part 1. `
+            : "";
+        const instruction = `${only}${bandText}${view}${legendText}Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each group its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id). Report ONE group per symbol + action + region with the count in "qty" (do not list each symbol separately); "box" in PAGE 1 coordinates (0–1 of the whole sheet, top-left origin) around the group, or null. Linear items use unit "LF" with a length ONLY when written on the sheet (basis "stated"); never scale or estimate a length. Panels/gear go in "equipment" and feeders (both endpoints) in "feeders", including those on risers, one-lines and schedules. If a group cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false. ${DEVICE_REPLY_SHAPE}`;
+        return {
+          // Its own prompt: takeoff_plan's system prompt asks for "counts" with
+          // discipline/condition, contradicting this call's devices/system/action
+          // contract (and a customized plan prompt must not change this reply).
+          promptKey: "takeoff_devices",
+          pdfBase64: Buffer.from(pdf).toString("base64"),
+          instruction,
+          schema: deviceVisionReplySchema as unknown as import("zod").ZodType<
+            import("@/lib/takeoff/aiSchemas").DeviceVisionResponse
+          >,
+          refId: `lighting-${takeoffId}-devices-${target.sheet}`,
+        };
+      },
+      takeoffId,
+    );
+  // Dense sheets: a reply cut off even after the corrective retries is split
+  // deliberately into non-overlapping horizontal bands (bounded: 3).
+  const bands = page.deviceVisionBands ?? 1;
+  const parts: import("@/lib/takeoff/aiSchemas").DeviceVisionResponse[] = [];
+  let r: Awaited<ReturnType<typeof readBand>> | null = null;
+  for (let band = 0; band < bands; band++) {
+    r = await readBand(band, bands);
+    if (!r.ok) break;
+    parts.push(r.data);
+  }
+  if (
+    r &&
+    !r.ok &&
+    !r.wait &&
+    /cut off|truncat/i.test(r.message) &&
+    bands < MAX_DEVICE_BANDS
+  ) {
+    page.deviceVisionBands = bands + 1;
+    // A fresh budget for the split read; the cut-off attempts stay counted
+    // in the run's call accounting.
+    const { resetTaskBudgets } = await import("./readerRuntime");
+    resetTaskBudgets(page);
+    return `Devices on ${target.sheet}: reply too long — splitting the sheet into ${bands + 1} bands.`;
+  }
+  if (!r) return `Devices on ${target.sheet}: nothing read.`;
   if (!r.ok && r.wait)
     return `Devices on ${target.sheet} wait to retry (${r.message}).`;
   page.deviceVisionSystems = systems;
@@ -2127,7 +2194,36 @@ async function readDevicesByPicture(
     page.deviceVisionAttempts = MAX_AUTO_VISION_ATTEMPTS;
     return `Devices on ${target.sheet} could not be read.`;
   }
-  const data = r.data;
+  const inBand = (d: { box: { y: number; h: number } | null }, band: number) =>
+    bands === 1 ||
+    !d.box ||
+    (d.box.y + d.box.h / 2 >= band / bands &&
+      d.box.y + d.box.h / 2 < (band + 1) / bands);
+  const data = {
+    devices: parts.flatMap((p, band) =>
+      p.devices
+        .filter((d) => inBand(d, band))
+        // In a split read an unplaced group could be reported by two
+        // bands: kept as unresolved evidence, not counted.
+        .map((d) =>
+          bands > 1 && !d.box
+            ? {
+                ...d,
+                ambiguous: true,
+                note: [d.note, "no position in a split read — not counted"]
+                  .filter(Boolean)
+                  .join(" · "),
+              }
+            : d,
+        ),
+    ),
+    equipment: parts[0]?.equipment ?? [],
+    feeders: parts[0]?.feeders ?? [],
+    questions: parts.flatMap((p) => p.questions ?? []),
+    scopeNotes: parts.flatMap((p) => p.scopeNotes ?? []),
+    unreadRegions: parts.flatMap((p) => p.unreadRegions ?? []),
+    complete: parts.every((p) => p.complete),
+  };
   const allowed = new Set<string>(systems);
   const enlarged = page.kind === "enlarged_plan";
   const { toDeviceObservation } = await import(
@@ -2141,7 +2237,10 @@ async function readDevicesByPicture(
     data.devices
       // Legend / schedule / note symbols are definitions, never installed
       // quantities. Riser/schedule EQUIPMENT and feeders are kept below.
-      .filter((d) => d.context === "plan" || d.context === "detail")
+      .filter(
+        (d) =>
+          !equipmentOnly && (d.context === "plan" || d.context === "detail"),
+      )
       // A system the reader was not asked for (or that is excluded) is not counted.
       .filter((d) => allowed.has(d.system))
       .map((d) => toDeviceObservation(d, categoryOfItemType, enlarged)),
@@ -2155,6 +2254,7 @@ async function readDevicesByPicture(
     action: e.action,
     context: e.context,
     note: e.note,
+    scope: e.scope ?? null,
   }));
   page.deviceFeeders = data.feeders ?? [];
   page.deviceQuestions = data.questions ?? [];

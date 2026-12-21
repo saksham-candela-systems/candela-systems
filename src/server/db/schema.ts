@@ -3107,3 +3107,34 @@ export const companyDefaultVersions = pgTable(
 );
 export type CompanyKnowledgeItem = typeof companyKnowledgeItems.$inferSelect;
 export type CompanyPractice = typeof companyPractices.$inferSelect;
+
+// ─── Workbook cell edits on a takeoff estimate (quantity / rate history) ────
+
+/**
+ * One saved edit of an estimate line's quantity or rate in the workbook.
+ * Append-only: the latest row per (takeoff, line, field) applies; earlier
+ * rows are the cell history (who, when, old → new expression and value).
+ */
+export const takeoffLineEdits = pgTable(
+  "takeoff_line_edits",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    takeoffId: integer("takeoff_id")
+      .notNull()
+      .references(() => lightingTakeoffs.id, { onDelete: "cascade" }),
+    lineId: text("line_id").notNull(),
+    field: text("field")
+      .$type<"qty" | "materialRate" | "hoursPerUnit">()
+      .notNull(),
+    /** Exactly what was typed ("1+1"); "" = cleared back to the reader value. */
+    expression: text("expression").notNull(),
+    /** Evaluated value (numeric text, exact); null = blank / reverted. */
+    value: numeric("value"),
+    prevExpression: text("prev_expression"),
+    prevValue: numeric("prev_value"),
+    actor: text("actor"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("takeoff_line_edits_takeoff_idx").on(t.takeoffId, t.lineId)],
+);
+export type TakeoffLineEdit = typeof takeoffLineEdits.$inferSelect;

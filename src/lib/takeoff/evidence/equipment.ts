@@ -25,6 +25,10 @@ export type EquipmentObs = {
   existing: boolean;
   sheet: string;
   text: string;
+  /** Work action; absent (text path) = new, or remain when existing. */
+  action?: "new" | "remove" | "relocate" | "remain";
+  /** "BASE" or an alternate id. */
+  viewScope?: string;
 };
 
 export type Equipment = {
@@ -37,6 +41,8 @@ export type Equipment = {
   existing: boolean;
   sheets: string[];
   conflict: string | null;
+  action: "new" | "remove" | "relocate" | "remain";
+  viewScope: string;
 };
 
 const KIND_RULES: [EquipmentKind, RegExp][] = [
@@ -87,7 +93,17 @@ const normTag = (t: string) => t.replace(/[-\s]/g, "");
 export function mergeEquipment(obs: EquipmentObs[]): Equipment[] {
   const by = new Map<string, EquipmentObs[]>();
   for (const o of obs) {
-    const k = `${o.building ?? "?"}|${normTag(o.tag)}`;
+    const action = o.action ?? (o.existing ? "remain" : "new");
+    const scope = o.viewScope ?? "BASE";
+    // Removing old LP-1 and installing new LP-1 are two items; so are
+    // the base-bid and alternate versions.
+    const base = `${o.building ?? "?"}|${normTag(o.tag)}`;
+    // Existing (text-path) identities keep their key; other actions and
+    // alternates are distinct items.
+    const k =
+      (action === "new" || action === "remain") && scope === "BASE"
+        ? base
+        : `${base}|${action}|${scope}`;
     by.set(k, [...(by.get(k) ?? []), o]);
   }
   const out: Equipment[] = [];
@@ -119,6 +135,8 @@ export function mergeEquipment(obs: EquipmentObs[]): Equipment[] {
       existing: list.every((o) => o.existing),
       sheets: [...new Set(list.map((o) => o.sheet))],
       conflict,
+      action: list[0].action ?? (list[0].existing ? "remain" : "new"),
+      viewScope: list[0].viewScope ?? "BASE",
     });
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));

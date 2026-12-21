@@ -6,9 +6,36 @@
  */
 import { EstimatingPanel } from "@/components/takeoff/estimating-panel";
 import { VendorPackagesPanel } from "@/components/vendor/vendor-packages-panel";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  EstimateWorkbook,
+  PriceBookPicker,
+  workbookKey,
+} from "@/components/takeoff/estimate-workbook";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { getTakeoffWorkbook } from "@/services/db/takeoffWorkbookService";
 import { Link } from "@tanstack/react-router";
-import { IconDownload, IconEdit, IconRefresh } from "@tabler/icons-react";
+import {
+  IconAdjustments,
+  IconArrowLeft,
+  IconDots,
+  IconDownload,
+  IconEdit,
+  IconRefresh,
+} from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { BidReport } from "@/components/takeoff/bid-report";
@@ -108,11 +135,13 @@ const money = (n: number) =>
   n.toLocaleString(undefined, { style: "currency", currency: "USD" });
 
 export function LightingTakeoffView({
+  onAllTakeoffs,
   projectId,
   takeoffId,
 }: {
   projectId: number;
   takeoffId: number;
+  onAllTakeoffs?: () => void;
 }) {
   const q = useLightingTakeoff(projectId, takeoffId);
   const driver = useLightingDriver(projectId, takeoffId, q.data?.status);
@@ -174,8 +203,45 @@ export function LightingTakeoffView({
   const blockers = r?.flags.filter((f) => f.severity === "blocker").length ?? 0;
   const reviews = r?.flags.filter((f) => f.severity === "review").length ?? 0;
 
+  // A bid estimate opens as ONE workbook (Summary first).
+  if (r?.bid)
+    return (
+      <BidWorkbookScreen
+        view={v}
+        projectId={projectId}
+        processing={processing}
+        driver={driver}
+        donePages={donePages}
+        totalPages={totalPages}
+        onRebuild={() => rebuild.mutate()}
+        onReprice={() => reprice.mutate()}
+        onCancel={() => cancel.mutate()}
+        busy={rebuild.isPending || reprice.isPending || cancel.isPending}
+        onAllTakeoffs={onAllTakeoffs}
+      />
+    );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-3 sm:p-6">
+      <div className="flex items-center gap-2">
+        <Link
+          to="/quote/$projectId"
+          params={{ projectId: String(projectId) }}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
+        >
+          <IconArrowLeft className="size-4" /> Back to quote
+        </Link>
+        {onAllTakeoffs && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={onAllTakeoffs}
+          >
+            All takeoffs
+          </Button>
+        )}
+      </div>
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center gap-3">
           <div className="flex flex-col gap-1">
@@ -275,6 +341,7 @@ export function LightingTakeoffView({
                 pagesDone={donePages}
                 pagesTotal={totalPages}
                 processing={processing}
+                startedAt={v.createdAt}
               />
             )}
             {(v.error || driver.error) && (
@@ -1390,5 +1457,329 @@ function ProjectDetailsFound({ view }: { view: View }) {
         ))}
       </CardContent>
     </Card>
+  );
+}
+
+// ─── the workbook screen (bid estimates) ───────────────────────────────────
+
+function BidWorkbookScreen({
+  view: v,
+  projectId,
+  processing,
+  driver,
+  donePages,
+  totalPages,
+  onRebuild,
+  onReprice,
+  onCancel,
+  busy,
+  onAllTakeoffs,
+}: {
+  view: View;
+  projectId: number;
+  processing: boolean;
+  driver: ReturnType<typeof useLightingDriver>;
+  donePages: number;
+  totalPages: number;
+  onRebuild: () => void;
+  onReprice: () => void;
+  onCancel: () => void;
+  busy: boolean;
+  onAllTakeoffs?: () => void;
+}) {
+  // Any change elsewhere (reprice, settings, quotes) changes the stamp and
+  // rebuilds the workbook; edits invalidate the shared prefix.
+  const stamp = JSON.stringify([v.status, v.estimate, v.settings]);
+  const wbq = useQuery({
+    queryKey: [...workbookKey(projectId, v.id), stamp],
+    queryFn: () => getTakeoffWorkbook({ data: { projectId, takeoffId: v.id } }),
+  });
+  const [active, setActive] = useState("Summary");
+  const [panel, setPanel] = useState<
+    | null
+    | "review"
+    | "settings"
+    | "vendors"
+    | "files"
+    | "schedule"
+    | "reference"
+    | "progress"
+  >(null);
+  const [focus, setFocus] = useState<{ lineId: string; nonce: number } | null>(
+    null,
+  );
+  const wb = wbq.data?.workbook;
+  const review = wb?.sheets.find((s) => s.name === "Review Flags");
+  const sheetPages = useMemo(
+    () =>
+      Object.fromEntries(
+        (v.result?.bid?.index ?? []).map((x) => [
+          x.sheet,
+          { fileName: x.fileName, page: x.page },
+        ]),
+      ),
+    [v.result],
+  );
+  const files = v.files.map((f) => ({ sha: f.sha256, name: f.name }));
+  const statusLabel = processing
+    ? `Reading ${donePages}/${totalPages} pages`
+    : (wbq.data?.status ?? LIGHTING_STATUS_LABEL[v.status] ?? v.status);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        <Link
+          to="/quote/$projectId"
+          params={{ projectId: String(projectId) }}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
+        >
+          <IconArrowLeft className="size-4" /> Back
+        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-base font-semibold">
+            {wbq.data?.name ?? `Bid takeoff #${v.id}`}
+          </h1>
+          <Badge
+            variant={
+              v.status === "failed" || v.status === "stopped"
+                ? "destructive"
+                : wb?.complete
+                  ? "default"
+                  : "secondary"
+            }
+            className={cn(processing && "cursor-pointer")}
+            onClick={() => processing && setPanel("progress")}
+          >
+            {statusLabel}
+          </Badge>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <a
+            href={`/api/lighting-export/${v.id}`}
+            download
+            className={buttonVariants({ size: "sm" })}
+          >
+            <IconDownload className="size-4" /> Export Excel
+          </a>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPanel("review")}
+          >
+            Review
+            <Badge variant="secondary" className="ml-1 h-5 px-1.5">
+              {wb?.reviewCount ?? "…"}
+            </Badge>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPanel("settings")}
+          >
+            <IconAdjustments className="size-4" /> Settings
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button size="sm" variant="outline" aria-label="More" />}
+            >
+              <IconDots className="size-4" /> More
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                disabled={v.status !== "ready" || busy}
+                onClick={onReprice}
+              >
+                Reprice from the Price Book (no re-reading)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={processing && !v.error}
+                onClick={onRebuild}
+              >
+                {v.status === "stopped"
+                  ? "Resume reading"
+                  : "Retry failed reads"}
+              </DropdownMenuItem>
+              {processing && (
+                <DropdownMenuItem onClick={onCancel}>
+                  Cancel reading
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => setPanel("vendors")}>
+                Vendor quotes & RFQs
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setPanel("files")}>
+                Files, coverage & reading progress
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setPanel("schedule")}>
+                Fixture schedule count
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setPanel("reference")}>
+                Reference check
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  window.location.href = `/api/scope-export/${v.id}`;
+                }}
+              >
+                Scope sheet (no prices)
+              </DropdownMenuItem>
+              {onAllTakeoffs && (
+                <DropdownMenuItem onClick={onAllTakeoffs}>
+                  All takeoffs
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+      {(v.error || driver.error) && (
+        <div className="border-b bg-destructive/10 px-3 py-1 text-xs text-destructive">
+          {v.status === "stopped"
+            ? "Reading stopped: "
+            : "Processing stopped: "}
+          {v.error ?? driver.error}
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col p-2">
+        {wbq.isLoading ? (
+          <Skeleton className="h-full w-full" />
+        ) : wbq.isError || !wb ? (
+          <Alert variant="destructive">
+            <AlertTitle>Could not build the workbook</AlertTitle>
+            <AlertDescription>
+              {wbq.error instanceof Error
+                ? wbq.error.message
+                : "No estimate yet."}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <EstimateWorkbook
+            projectId={projectId}
+            takeoffId={v.id}
+            workbook={wb}
+            files={files}
+            sheetPages={sheetPages}
+            active={active}
+            onActive={setActive}
+            focusLine={focus}
+          />
+        )}
+      </div>
+
+      <Sheet
+        open={panel === "review"}
+        onOpenChange={(o) => !o && setPanel(null)}
+      >
+        <SheetContent className="w-[min(560px,95vw)] overflow-y-auto sm:max-w-[560px]">
+          <SheetHeader>
+            <SheetTitle>Review — {wb?.reviewCount ?? 0} item(s)</SheetTitle>
+            <SheetDescription>
+              What keeps the Bid Total from being final. Select an item to go to
+              the affected row.
+            </SheetDescription>
+          </SheetHeader>
+          <ul className="flex flex-col gap-1 px-4 pb-6 text-sm">
+            {review?.sheet.rows.slice(1).map((row, i) => {
+              const meta = review.meta[i + 2];
+              const text = (c: number) => {
+                const cell = row[c];
+                return cell && cell.t === "s" ? cell.v : "";
+              };
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: review rows have no stable id
+                <li key={i}>
+                  <button
+                    type="button"
+                    className="w-full rounded border p-2 text-left hover:bg-muted"
+                    onClick={() => {
+                      if (meta?.link) {
+                        setActive(meta.link.sheet);
+                        if (meta.link.lineId)
+                          setFocus({
+                            lineId: meta.link.lineId,
+                            nonce: Date.now(),
+                          });
+                      } else setActive("Review Flags");
+                      setPanel(null);
+                    }}
+                  >
+                    <span className="mr-1 text-xs font-medium uppercase text-muted-foreground">
+                      {text(0)}
+                      {text(1) ? ` · ${text(1)}` : ""}
+                    </span>
+                    <span className="block">{text(2)}</span>
+                    {text(3) && (
+                      <span className="block text-xs text-muted-foreground">
+                        {text(3)}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </SheetContent>
+      </Sheet>
+
+      <Dialog
+        open={panel !== null && panel !== "review"}
+        onOpenChange={(o) => !o && setPanel(null)}
+      >
+        <DialogContent className="max-h-[90vh] w-[min(95vw,1100px)] max-w-[min(95vw,1100px)] overflow-y-auto sm:max-w-[min(95vw,1100px)]">
+          <DialogHeader>
+            <DialogTitle>
+              {panel === "settings"
+                ? "Settings — Price Book, rates, markups & policy"
+                : panel === "vendors"
+                  ? "Vendor quotes & RFQs"
+                  : panel === "files" || panel === "progress"
+                    ? "Files, coverage & reading progress"
+                    : panel === "schedule"
+                      ? "Fixture schedule count"
+                      : "Reference check"}
+            </DialogTitle>
+            <DialogDescription>
+              Changes here update the workbook; drawings are not re-read.
+            </DialogDescription>
+          </DialogHeader>
+          {panel === "settings" && (
+            <div className="flex flex-col gap-4">
+              <PriceBookPicker projectId={projectId} />
+              <SettingsTab view={v} projectId={projectId} />
+              <EstimatingPanel projectId={projectId} takeoffId={v.id} />
+            </div>
+          )}
+          {panel === "vendors" && (
+            <VendorPackagesPanel projectId={projectId} takeoffId={v.id} />
+          )}
+          {(panel === "files" || panel === "progress") && (
+            <div className="flex flex-col gap-4">
+              {(processing || v.status === "stopped") && (
+                <ReadingProgressPanel
+                  status={v.status}
+                  progress={v.progress}
+                  job={driver.job}
+                  stalled={driver.stalled}
+                  message={driver.message}
+                  pagesDone={donePages}
+                  pagesTotal={totalPages}
+                  processing={processing}
+                  startedAt={v.createdAt}
+                />
+              )}
+              <CoverageCard view={v} projectId={projectId} />
+              <SystemScopeCard projectId={projectId} />
+              <FilesTab view={v} />
+              <SheetsTab view={v} projectId={projectId} />
+              <PageDispositionsCard projectId={projectId} takeoffId={v.id} />
+            </div>
+          )}
+          {panel === "schedule" && <ScheduleTab view={v} />}
+          {panel === "reference" && (
+            <ReferenceComparePanel projectId={projectId} takeoffId={v.id} />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

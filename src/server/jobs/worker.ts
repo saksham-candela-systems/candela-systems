@@ -31,13 +31,22 @@ export const CONCURRENCY = 2;
 
 export async function jobHandlers(): Promise<Record<JobKind, StepHandler>> {
   return {
-    lighting: async (job, { fence }) => {
+    lighting: async (job, { fence, signal }) => {
       const { advanceLightingTakeoff, lightingOutcome, MAX_IDLE_STEPS } =
         await import("@/server/takeoff/lightingPackage");
-      const r = await advanceLightingTakeoff(job.targetId, {
-        throwOnError: true,
-        fence,
-      });
+      const { bindTakeoffSignal } = await import(
+        "@/server/takeoff/readerRuntime"
+      );
+      const unbind = bindTakeoffSignal(job.targetId, signal);
+      let r: Awaited<ReturnType<typeof advanceLightingTakeoff>>;
+      try {
+        r = await advanceLightingTakeoff(job.targetId, {
+          throwOnError: true,
+          fence,
+        });
+      } finally {
+        unbind();
+      }
       if (r.stalled)
         return {
           done: true,

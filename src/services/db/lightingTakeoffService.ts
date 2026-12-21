@@ -368,6 +368,9 @@ export const cancelLightingTakeoff = createServerFn({ method: "POST" })
     const job = await jobFor("lighting", run.id);
     if (job && (job.status === "queued" || job.status === "running"))
       await cancelJob(job.id, reason);
+    // Abort in-flight AI requests now (the step's heartbeat would also
+    // notice the cancelled job and abort within a third of the lease).
+    (await import("@/server/takeoff/readerRuntime")).abortTakeoffReads(run.id);
     // No live job (or it raced to a terminal state): stop the takeoff directly.
     const after = await loadRun(run.id);
     if (PROCESSING.has(after.status)) {

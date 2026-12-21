@@ -485,6 +485,14 @@ const FAMILY_RULES: [RegExp, string, Cat][] = [
   [/\bswitchboard\b/i, "panelboard", "gear"],
   [/\btransformer\b/i, "transformer", "gear"],
   [/\bdisconnect\b/i, "disconnect", "gear"],
+  [/\bwireway\b|\bgutter\b/i, "wireway_lf", "raceway_wire"],
+  [/\bPVC\b.*\bconduit\b|\bconduit\b.*\bPVC\b/i, "conduit_pvc", "raceway_wire"],
+  [/\bEMT\b|\bconduit\b/i, "conduit_emt", "raceway_wire"],
+  [
+    /#\s*\d{1,3}(\/0)?\s*(AWG)?\b.*\b(CU|copper|THHN|THWN|wire|conductor)\b|\b(AWG|kcmil)\b/i,
+    "wire_cu",
+    "raceway_wire",
+  ],
   [/\bcircuit breaker\b|\bbreaker\b/i, "breaker", "gear"],
   [/\bautomatic transfer switch\b|\bats\b/i, "ats", "gear"],
   [/\bgenerator\b/i, "generator", "gear"],
@@ -580,12 +588,50 @@ export function actionFamilyFor(input: {
   return null;
 }
 
-/** Amps / kVA read explicitly from the line text; never guessed. */
+/** Typed rating carried from extraction (preferred over description text). */
+export type TypedRating = {
+  size?: string | null;
+  amps?: number | null;
+  kva?: number | null;
+};
+
+/** Conduit trade size in inches: 3/4", 1 1/4", 2". */
+export function conduitInches(text: string): number | null {
+  const m =
+    /(\d+)?\s*(?:-|\s)?\s*(\d)\/(\d)\s*(?:"|IN\b|INCH)|(\d+(?:\.\d+)?)\s*(?:"|IN\b|INCH)/i.exec(
+      text,
+    );
+  if (!m) return null;
+  if (m[4]) return Number(m[4]);
+  return (m[1] ? Number(m[1]) : 0) + Number(m[2]) / Number(m[3]);
+}
+
+/** Amps / kVA / wire / conduit size read explicitly; never guessed. */
 export function sizeFor(
   family: string | null,
   description: string,
+  typed?: TypedRating | null,
 ): SizeInfo | null {
   if (!family) return null;
+  if (
+    typed?.amps &&
+    ["panelboard", "disconnect", "breaker", "equipment_connection"].includes(
+      family,
+    )
+  )
+    return { label: String(typed.amps), kind: "amps", order: typed.amps };
+  if (typed?.kva && family === "transformer")
+    return { label: String(typed.kva), kind: "kva", order: typed.kva };
+  if (typed?.size) {
+    const viaSize = sizeFor(family, typed.size);
+    if (viaSize) return viaSize;
+  }
+  if (family === "conduit_emt" || family === "conduit_pvc") {
+    const inch = conduitInches(description);
+    return inch === null
+      ? null
+      : { label: String(inch), kind: "conduit", order: inch };
+  }
   if (
     ["panelboard", "disconnect", "breaker", "equipment_connection"].includes(
       family,

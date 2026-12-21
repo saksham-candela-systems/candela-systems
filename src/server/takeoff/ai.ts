@@ -156,10 +156,56 @@ export function __setNowForTests(fn: () => number) {
 export const PROVIDER_CONCURRENCY = 4;
 let active = 0;
 const queue: (() => void)[] = [];
-async function withProviderSlot<T>(fn: () => Promise<T>): Promise<T> {
-  if (active >= PROVIDER_CONCURRENCY)
-    await new Promise<void>((r) => queue.push(r));
-  active++;
+class SlotWaitError extends Error {}
+/**
+ * Acquire a provider slot, giving up at the deadline or on cancellation
+ * (the waiter leaves the queue, so no slot leaks).
+ */
+async function acquireProviderSlot(opts: {
+  deadlineAt?: number;
+  signal?: AbortSignal;
+}): Promise<void> {
+  if (opts.signal?.aborted)
+    throw new SlotWaitError("Cancelled while waiting for a provider slot.");
+  if (active < PROVIDER_CONCURRENCY) {
+    active++;
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", onAbort);
+    };
+    const waiter = () => {
+      cleanup();
+      active++;
+      resolve();
+    };
+    const fail = (why: string) => {
+      const i = queue.indexOf(waiter);
+      if (i >= 0) queue.splice(i, 1);
+      cleanup();
+      reject(new SlotWaitError(why));
+    };
+    function onAbort() {
+      fail("Cancelled while waiting for a provider slot.");
+    }
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
+    if (opts.deadlineAt !== undefined) {
+      const wait = opts.deadlineAt - nowImpl() - MIN_REQUEST_MS;
+      const why = "Task time budget used up while waiting for a provider slot.";
+      if (wait <= 0) return fail(why);
+      timer = setTimeout(() => fail(why), wait);
+    }
+    queue.push(waiter);
+  });
+}
+async function withProviderSlot<T>(
+  fn: () => Promise<T>,
+  opts: { deadlineAt?: number; signal?: AbortSignal } = {},
+): Promise<T> {
+  await acquireProviderSlot(opts);
   try {
     return await fn();
   } finally {
@@ -273,43 +319,56 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
     );
     let res: Awaited<ReturnType<MessagesClient["messages"]["create"]>>;
     try {
-      res = await withProviderSlot(() =>
-        client.messages.create(
-          {
-            model: prompt.model,
-            max_tokens: maxTokens,
-            system: prompt.content,
-            messages: [
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "document",
-                    source: {
-                      type: "base64",
-                      media_type: "application/pdf",
-                      data: call.pdfBase64,
+      res = await withProviderSlot(
+        () => {
+          // Recheck right before dispatch: the slot wait may have used the time.
+          if (call.signal?.aborted) throw new SlotWaitError("Cancelled.");
+          if (remaining() < MIN_REQUEST_MS)
+            throw new SlotWaitError(
+              "Task time budget used up before the request could start.",
+            );
+          return client.messages.create(
+            {
+              model: prompt.model,
+              max_tokens: maxTokens,
+              system: prompt.content,
+              messages: [
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "document",
+                      source: {
+                        type: "base64",
+                        media_type: "application/pdf",
+                        data: call.pdfBase64,
+                      },
+                      cache_control: { type: "ephemeral" },
                     },
-                    cache_control: { type: "ephemeral" },
-                  },
-                  {
-                    type: "text",
-                    text: feedback
-                      ? `${call.instruction}\n\nYour previous reply was rejected: ${feedback}\nReturn corrected JSON only.`
-                      : call.instruction,
-                  },
-                ],
-              },
-            ],
-          },
-          {
-            // Recomputed after waiting for a provider slot.
-            timeout: Math.max(1_000, Math.min(reqTimeout, remaining())),
-            signal: call.signal,
-          },
-        ),
+                    {
+                      type: "text",
+                      text: feedback
+                        ? `${call.instruction}\n\nYour previous reply was rejected: ${feedback}\nReturn corrected JSON only.`
+                        : call.instruction,
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              // Recomputed after waiting for a provider slot.
+              timeout: Math.max(1_000, Math.min(reqTimeout, remaining())),
+              signal: call.signal,
+            },
+          );
+        },
+        { deadlineAt: call.deadlineAt, signal: call.signal },
       );
     } catch (err) {
+      if (err instanceof SlotWaitError) {
+        calls--; // never dispatched
+        throw deadlineError(err.message);
+      }
       if (call.signal?.aborted) throw deadlineError("Cancelled.");
       lastError = classifyProviderError(err, { ...ctx, attempts: calls });
       if (!lastError.retryable) throw new TakeoffAiError(lastError);

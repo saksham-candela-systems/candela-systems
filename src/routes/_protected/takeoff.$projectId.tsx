@@ -92,6 +92,18 @@ function TakeoffPage() {
       search: s,
     });
 
+  // One estimate opens straight into its workbook (own compact toolbar).
+  if (search.lighting !== undefined)
+    return (
+      <div data-flush className="flex h-full min-h-0 flex-col">
+        <LightingTakeoffView
+          projectId={projectId}
+          takeoffId={search.lighting}
+          onAllTakeoffs={() => go({})}
+        />
+      </div>
+    );
+
   return (
     <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">

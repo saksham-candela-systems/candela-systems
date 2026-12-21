@@ -1,0 +1,184 @@
+- generic [active] [ref=f19e1]:
+  - generic [ref=f19e2]:
+    - generic [ref=f19e6]:
+      - list [ref=f19e8]:
+        - listitem [ref=f19e9]:
+          - button [ref=f19e10]
+      - generic [ref=f19e15]:
+        - generic [ref=f19e16]:
+          - generic: Navigation
+          - list [ref=f19e18]:
+            - listitem [ref=f19e19]:
+              - link "Projects" [ref=f19e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f19e128]:
+              - link "Manager View" [ref=f19e129] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f19e31]:
+              - link "Drafts" [ref=f19e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f19e36]:
+              - link "Audits & Files" [ref=f19e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f19e42]:
+              - link "Equipment & Material Prices" [ref=f19e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f19e46]:
+              - link "Installation Time" [ref=f19e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f19e51]:
+              - link "Vendors & Packages" [ref=f19e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f19e57]:
+              - link "Approvals" [ref=f19e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f19e63]:
+              - link "Settings" [ref=f19e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f19e68]:
+              - link "Profile" [ref=f19e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f19e74]:
+          - generic: Tools
+          - list [ref=f19e76]:
+            - listitem [ref=f19e77]:
+              - link "Lumen AI" [ref=f19e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f19e86]:
+              - link "Background jobs" [ref=f19e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f19e92]:
+              - link "Price Book" [ref=f19e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=f19e99]
+    - main [ref=f19e102]:
+      - generic [ref=f19e103]:
+        - generic [ref=f19e104]:
+          - generic [ref=f19e105]:
+            - button "Toggle Sidebar" [ref=f19e106]
+            - separator [ref=f19e108]
+            - navigation "breadcrumb" [ref=f19e109]:
+              - list [ref=f19e110]:
+                - listitem [ref=f19e111]:
+                  - generic [ref=f19e112]: Candela Systems
+                - listitem [ref=f19e113]
+                - listitem [ref=f19e116]:
+                  - link "Drawing Takeoff" [disabled] [ref=f19e117]
+          - textbox "Search projects…" [ref=f19e119]
+        - main [ref=f19e120]:
+          - generic [ref=f19e122]:
+            - generic [ref=f19e123]:
+              - link "Back to quote" [ref=f19e124] [cursor=pointer]:
+                - /url: /quote/158
+              - heading "Drawing Takeoff" [level=1] [ref=f19e125]
+              - button "All takeoffs" [ref=f19e126]
+            - generic [ref=f19e134]:
+              - generic [ref=f19e135]:
+                - generic [ref=f19e136]:
+                  - generic [ref=f19e137]:
+                    - generic [ref=f19e138]: "Bid takeoff #92"
+                    - generic [ref=f19e139]: Started 12/21/2026, 12:07:54 PM · 6 files
+                  - generic [ref=f19e140]: Stopped
+                  - generic [ref=f19e141]:
+                    - button "Resume reading" [ref=f19e142]
+                    - button "Reprice" [disabled]
+                    - button "Export Excel" [disabled]
+                - generic [ref=f19e143]:
+                  - generic [ref=f19e144]:
+                    - generic [ref=f19e145]:
+                      - generic [ref=f19e146]: Reading files
+                      - generic [ref=f19e147]: · Read VOLUME 2 FINAL.pdf pages 401–600 of 762.
+                    - generic [ref=f19e148]:
+                      - generic [ref=f19e149]:
+                        - generic [ref=f19e150]: Text pages (rules)
+                        - generic [ref=f19e151]: 1428 of 1686
+                        - generic [ref=f19e152]: "Now: VOLUME 2 FINAL.pdf"
+                      - generic [ref=f19e153]:
+                        - generic [ref=f19e154]: Picture tasks (AI)
+                        - generic [ref=f19e155]: Planned after text is read
+                      - generic [ref=f19e156]:
+                        - generic [ref=f19e157]: Worker
+                        - generic [ref=f19e158]: —
+                      - generic [ref=f19e159]:
+                        - generic [ref=f19e160]: Last saved progress
+                        - generic [ref=f19e161]: 39s ago
+                        - generic [ref=f19e162]: 0 AI call(s) so far
+                    - paragraph [ref=f19e163]: Time so far — download 17s, PDF open 0.3s, text 49s, graphics 1.3s, page subsets 0.0s, AI 0.0s, database 4.3s.
+                  - alert [ref=f19e164]:
+                    - generic [ref=f19e165]: Reading stopped
+                    - generic [ref=f19e166]: Cannot convert undefined or null to object — Saved pages are kept; Resume reading continues from them.
+              - generic [ref=f19e167]:
+                - tablist [ref=f19e168]:
+                  - tab "Lighting estimate" [ref=f19e169]
+                  - tab "Fixture schedule count" [ref=f19e170]
+                  - tab "Review (0)" [ref=f19e171]
+                  - tab "Files" [selected] [ref=f19e172]
+                  - tab "Sheets" [ref=f19e173]
+                  - tab "Rates & markups" [ref=f19e174]
+                - tabpanel "Files" [ref=f19e175]:
+                  - generic [ref=f19e177]:
+                    - generic [ref=f19e178]: Project system scope
+                    - generic [ref=f19e179]: Not confirmed yet — every system found in the drawings is treated as selected.
+                  - table [ref=f19e185]:
+                    - rowgroup [ref=f19e186]:
+                      - row [ref=f19e187]:
+                        - columnheader "File" [ref=f19e188]
+                        - columnheader "Classified as" [ref=f19e189]
+                        - columnheader "Why" [ref=f19e190]
+                        - columnheader "Pages read" [ref=f19e191]
+                        - columnheader "Identical copies" [ref=f19e192]
+                    - rowgroup [ref=f19e193]:
+                      - row [ref=f19e194]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/001113-NFA-ADVERTISEMENT FOR BIDS.pdf" [ref=f19e195]
+                        - cell "admin · ignored" [ref=f19e196]
+                        - cell "Administrative document (bond, advertisement or letter). Page 1 kept for project facts; pages 2–4 not read (administrative document)." [ref=f19e198]:
+                          - text: Administrative document (bond, advertisement or letter).
+                          - generic [ref=f19e199]: Page 1 kept for project facts; pages 2–4 not read (administrative document).
+                        - cell "skipped" [ref=f19e200]
+                        - cell "—" [ref=f19e201]
+                      - row [ref=f19e202]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/NFA North - BID SET - Combine.pdf" [ref=f19e203]
+                        - cell "drawings" [ref=f19e204]
+                        - cell "Drawing set (title block sheet numbers). All 96 pages read; each page's sheet, text and picture status is listed under Page dispositions." [ref=f19e206]:
+                          - text: Drawing set (title block sheet numbers).
+                          - generic [ref=f19e207]: All 96 pages read; each page's sheet, text and picture status is listed under Page dispositions.
+                        - cell "96 / 96" [ref=f19e208]
+                        - cell "—" [ref=f19e209]
+                      - row [ref=f19e210]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/Receipt for NFA North Auditorium Renovation.pdf" [ref=f19e211]
+                        - cell "admin · ignored" [ref=f19e212]
+                        - cell "No drawing sheets or specification sections found. Page 1 kept for project facts; pages 2–2 not read (administrative document)." [ref=f19e214]:
+                          - text: No drawing sheets or specification sections found.
+                          - generic [ref=f19e215]: Page 1 kept for project facts; pages 2–2 not read (administrative document).
+                        - cell "skipped" [ref=f19e216]
+                        - cell "—" [ref=f19e217]
+                      - row [ref=f19e218]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/SECTION 002113 - INSTRUCTIONS TO BIDDERS.pdf" [ref=f19e219]
+                        - cell "admin · ignored" [ref=f19e220]
+                        - cell "Administrative document (bond, advertisement or letter). Page 1 kept for project facts; pages 2–10 not read (administrative document)." [ref=f19e222]:
+                          - text: Administrative document (bond, advertisement or letter).
+                          - generic [ref=f19e223]: Page 1 kept for project facts; pages 2–10 not read (administrative document).
+                        - cell "skipped" [ref=f19e224]
+                        - cell "—" [ref=f19e225]
+                      - row [ref=f19e226]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/VOLUME 1 FINAL.pdf" [ref=f19e227]
+                        - cell "specs" [ref=f19e228]
+                        - cell "Project manual / specifications. All 732 pages scanned for spec sections." [ref=f19e230]:
+                          - text: Project manual / specifications.
+                          - generic [ref=f19e231]: All 732 pages scanned for spec sections.
+                        - cell "732 / 732" [ref=f19e232]
+                        - cell "—" [ref=f19e233]
+                      - row [ref=f19e234]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/VOLUME 2 FINAL.pdf" [ref=f19e235]
+                        - cell "specs" [ref=f19e236]
+                        - cell "Project manual / specifications. All 762 pages scanned for spec sections." [ref=f19e238]:
+                          - text: Project manual / specifications.
+                          - generic [ref=f19e239]: All 762 pages scanned for spec sections.
+                        - cell "600 / 762" [ref=f19e240]
+                        - cell "—" [ref=f19e241]
+                  - generic [ref=f19e243]:
+                    - generic [ref=f19e244]:
+                      - generic [ref=f19e245]: Page dispositions
+                      - generic [ref=f19e246]: "What happened to every stored page: text, picture reading and whether it was sent to the device reader (with the reason)."
+                    - button "Show pages" [ref=f19e247]
+  - region "Notifications alt+T"

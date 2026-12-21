@@ -42,7 +42,7 @@ vi.mock("@/server/takeoff/ai", () => ({
 vi.mock("drizzle-orm", async (importOriginal) => {
   const actual = await importOriginal<typeof import("drizzle-orm")>();
   const stubs = await import("@/services/db/__tests__/fakeSql");
-  return { ...actual, ...stubs, sql: () => 0 };
+  return { ...actual, ...stubs, sql: stubs.excludedSql };
 });
 
 // Resolve the mocked reader once up front (parallel first-time dynamic

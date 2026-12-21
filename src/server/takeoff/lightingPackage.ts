@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { buildLightingResult } from "@/lib/takeoff/lighting/build";
+import { triageDevicePage } from "@/lib/takeoff/lighting/deviceTriage";
 import { classifyFile } from "@/lib/takeoff/lighting/intake";
 import {
   analyzePage,
@@ -23,6 +24,24 @@ import {
   UNTAGGED,
   type VisionCount,
 } from "@/lib/takeoff/lighting/types";
+import {
+  type AiTaskKey,
+  earliestWait,
+  pageSubset,
+  runAiTask,
+  type StepTimings,
+  taskState,
+  taskWaiting,
+  tiledSubset,
+  timed,
+} from "./readerRuntime";
+
+/** The AI module, resolved once (parallel reads share one import). */
+let aiMod: Promise<typeof import("./ai")> | null = null;
+const aiModule = () => {
+  aiMod ??= import("./ai");
+  return aiMod;
+};
 
 const PAGES_PER_STEP = 60;
 const SPEC_PAGES_PER_STEP = 200;
@@ -42,7 +61,7 @@ export function packageFileBytes(f: PackageFile): Promise<Uint8Array> {
     bytesCache.set(f.storageKey, hit);
     return hit;
   }
-  const p = downloadPackageFile(f);
+  const p = timed("download", () => downloadPackageFile(f));
   bytesCache.set(f.storageKey, p);
   p.catch(() => bytesCache.delete(f.storageKey));
   while (bytesCache.size > BYTES_CACHE_SIZE) {
@@ -124,7 +143,15 @@ export async function pageGeometry(
  * displayed page and counted in the cell holding its centre. Page-spanning
  * paths (borders, sheet frames) are ignored.
  */
-export async function pageGraphicsGrid(
+export function pageGraphicsGrid(
+  doc: PdfDoc,
+  n: number,
+  grid: number,
+): Promise<number[] | null> {
+  return timed("graphics", () => graphicsGrid(doc, n, grid));
+}
+
+async function graphicsGrid(
   doc: PdfDoc,
   n: number,
   grid: number,
@@ -192,14 +219,16 @@ export async function openPdf(bytes: Uint8Array): Promise<PdfDoc> {
   if (!g.pdfjsWorker)
     g.pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    isEvalSupported: false,
-    useSystemFonts: false,
-    disableFontFace: true,
-    verbosity: 0,
+  return timed("pdfOpen", async () => {
+    const task = pdfjs.getDocument({
+      data: bytes.slice(),
+      isEvalSupported: false,
+      useSystemFonts: false,
+      disableFontFace: true,
+      verbosity: 0,
+    });
+    return (await task.promise) as unknown as PdfDoc;
   });
-  return (await task.promise) as unknown as PdfDoc;
 }
 
 /**
@@ -232,7 +261,11 @@ export function cachedPdf(f: PackageFile): Promise<PdfDoc> {
   return p;
 }
 
-export async function pageItems(doc: PdfDoc, n: number): Promise<TextItem[]> {
+export function pageItems(doc: PdfDoc, n: number): Promise<TextItem[]> {
+  return timed("text", () => textItemsOf(doc, n));
+}
+
+async function textItemsOf(doc: PdfDoc, n: number): Promise<TextItem[]> {
   const page = await doc.getPage(n);
   const vp = page.getViewport({ scale: 1 });
   const tc = await page.getTextContent();
@@ -273,7 +306,17 @@ export async function pageItems(doc: PdfDoc, n: number): Promise<TextItem[]> {
   return out;
 }
 
-/** One page of a PDF as its own small PDF (thumbnail and picture reader). */
+/** One page of a stored file, from the bounded content-addressed cache. */
+export function filePage(f: PackageFile, page: number): Promise<Uint8Array> {
+  return pageSubset(f, page, () => packageFileBytes(f));
+}
+
+/** Overview + tiles of one page of a stored file (cached). */
+export function fileTiles(f: PackageFile, page: number) {
+  return tiledSubset(f, page, () => packageFileBytes(f));
+}
+
+/** One page of a PDF as its own small PDF (thumbnail route). */
 export async function singlePagePdf(
   bytes: Uint8Array,
   page: number,
@@ -288,21 +331,36 @@ export async function singlePagePdf(
 
 // ─── db helpers ────────────────────────────────────────────────────────────
 
+let depMods: Promise<
+  [
+    typeof import("@/lib/db"),
+    typeof import("@/server/jobs/fence"),
+    typeof import("@/server/db/schema"),
+    typeof import("drizzle-orm"),
+  ]
+> | null = null;
+
 async function deps() {
-  const { getDb } = await import("@/lib/db");
-  const { fenced } = await import("@/server/jobs/fence");
-  const S = await import("@/server/db/schema");
-  const o = await import("drizzle-orm");
+  // Modules resolved once: parallel page saves share one import.
+  depMods ??= Promise.all([
+    import("@/lib/db"),
+    import("@/server/jobs/fence"),
+    import("@/server/db/schema"),
+    import("drizzle-orm"),
+  ]);
+  const [{ getDb }, { fenced }, S, o] = await depMods;
   // Inside a background job every write is conditional on the job lease.
   return { db: fenced(await getDb()), S, ...o };
 }
 
 export async function loadPages(takeoffId: number): Promise<PageRecord[]> {
   const { db, S, eq } = await deps();
-  const rows = await db
-    .select({ record: S.lightingTakeoffPages.record })
-    .from(S.lightingTakeoffPages)
-    .where(eq(S.lightingTakeoffPages.takeoffId, takeoffId));
+  const rows = await timed("db", async () =>
+    db
+      .select({ record: S.lightingTakeoffPages.record })
+      .from(S.lightingTakeoffPages)
+      .where(eq(S.lightingTakeoffPages.takeoffId, takeoffId)),
+  );
   return rows.map((r) => JSON.parse(r.record) as PageRecord);
 }
 
@@ -318,30 +376,32 @@ async function savePages(takeoffId: number, recs: PageRecord[]) {
   const unique = [
     ...new Map(recs.map((r) => [`${r.fileSha}:${r.page}`, r])).values(),
   ];
-  await db
-    .insert(S.lightingTakeoffPages)
-    .values(
-      unique.map((rec) => ({
-        takeoffId,
-        fileSha: rec.fileSha,
-        page: rec.page,
-        sheet: rec.sheet,
-        kind: rec.kind,
-        record: JSON.stringify(rec),
-      })),
-    )
-    .onConflictDoUpdate({
-      target: [
-        S.lightingTakeoffPages.takeoffId,
-        S.lightingTakeoffPages.fileSha,
-        S.lightingTakeoffPages.page,
-      ],
-      set: {
-        sheet: sql`excluded.sheet`,
-        kind: sql`excluded.kind`,
-        record: sql`excluded.record`,
-      },
-    });
+  await timed("db", async () => {
+    await db
+      .insert(S.lightingTakeoffPages)
+      .values(
+        unique.map((rec) => ({
+          takeoffId,
+          fileSha: rec.fileSha,
+          page: rec.page,
+          sheet: rec.sheet,
+          kind: rec.kind,
+          record: JSON.stringify(rec),
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [
+          S.lightingTakeoffPages.takeoffId,
+          S.lightingTakeoffPages.fileSha,
+          S.lightingTakeoffPages.page,
+        ],
+        set: {
+          sheet: sql`excluded.sheet`,
+          kind: sql`excluded.kind`,
+          record: sql`excluded.record`,
+        },
+      });
+  });
 }
 
 async function update(
@@ -351,26 +411,24 @@ async function update(
   >,
 ) {
   const { db, S, eq } = await deps();
-  await db
-    .update(S.lightingTakeoffs)
-    .set({ ...set, updatedAt: new Date() })
-    .where(eq(S.lightingTakeoffs.id, takeoffId));
-}
-
-/**
- * Provider outages and configuration problems must reach the job runner
- * (retry with backoff / block) instead of being recorded as a page that
- * "could not be read". Only genuine per-page reading failures (bad reply,
- * unreadable drawing) are kept on the page as a visible partial result.
- */
-async function rethrowIfRetryable(err: unknown) {
-  const { classifyError } = await import("@/server/jobs/core");
-  if (classifyError(err) !== "fatal") throw err;
+  await timed("db", async () => {
+    await db
+      .update(S.lightingTakeoffs)
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(S.lightingTakeoffs.id, takeoffId));
+  });
 }
 
 // ─── the state machine ─────────────────────────────────────────────────────
 
-export type LightingAdvance = { done: boolean; message: string };
+export type LightingAdvance = {
+  done: boolean;
+  message: string;
+  /** Nothing is runnable before this time (tasks waiting for Retry-After). */
+  retryAt?: Date | null;
+  /** The step changed nothing for too many consecutive steps. */
+  stalled?: boolean;
+};
 
 /** Final job outcome from the stored takeoff (failed / partial draft / done). */
 export async function lightingOutcome(
@@ -385,7 +443,7 @@ export async function lightingOutcome(
     })
     .from(S.lightingTakeoffs)
     .where(eq(S.lightingTakeoffs.id, takeoffId));
-  if (!run || run.status === "failed")
+  if (!run || run.status === "failed" || run.status === "stopped")
     return { outcome: "failed", message: run?.error ?? "Takeoff failed." };
   const result = run.result
     ? (JSON.parse(
@@ -401,6 +459,9 @@ export async function lightingOutcome(
   return { outcome: "done", message: "Takeoff ready." };
 }
 
+/** Consecutive steps with no committed change before the job is stopped. */
+export const MAX_IDLE_STEPS = 25;
+
 export async function advanceLightingTakeoff(
   takeoffId: number,
   opts: {
@@ -408,6 +469,22 @@ export async function advanceLightingTakeoff(
     /** Lease check: false = another worker owns this job now; do not commit. */
     fence?: () => Promise<boolean>;
   } = {},
+): Promise<LightingAdvance> {
+  const { emptyTimings, withTimings } = await import("./readerRuntime");
+  const timings = emptyTimings();
+  const t0 = Date.now();
+  const r = await withTimings(timings, () => advanceInner(takeoffId, opts));
+  if (r.done) return r;
+  const stalled = await recordProgress(takeoffId, r, timings, Date.now() - t0);
+  return { ...r, stalled };
+}
+
+async function advanceInner(
+  takeoffId: number,
+  opts: {
+    throwOnError?: boolean;
+    fence?: () => Promise<boolean>;
+  },
 ): Promise<LightingAdvance> {
   // Progress (files / stage) is committed only while this worker still
   // holds the job lease, so a stale worker cannot overwrite newer progress.
@@ -426,6 +503,8 @@ export async function advanceLightingTakeoff(
   if (!run) throw new Error("That takeoff no longer exists.");
   if (run.status === "ready" || run.status === "failed")
     return { done: true, message: run.status };
+  if (run.status === "stopped")
+    return { done: true, message: run.error ?? "Reading was stopped." };
   if (run.status === "uploading")
     return { done: false, message: "Waiting for the upload to finish." };
 
@@ -454,6 +533,15 @@ export async function advanceLightingTakeoff(
     if (run.status === "vision") {
       const msg = await visionStep(takeoffId, files, run.projectId);
       if (msg) return { done: false, message: msg };
+      // Tasks waiting for a provider Retry-After keep this stage open; the
+      // job is resumed at that time instead of failing or skipping them.
+      const wait = earliestWait(await loadPages(takeoffId), VISION_KEYS);
+      if (wait)
+        return {
+          done: false,
+          message: `Picture reading waits to retry until ${wait.toISOString()}.`,
+          retryAt: wait,
+        };
       await commit({ status: "trades" });
       return { done: false, message: "Picture reading finished." };
     }
@@ -466,6 +554,13 @@ export async function advanceLightingTakeoff(
       if (run.useVision) {
         const dm = await deviceVisionPass(takeoffId, files, run.projectId);
         if (dm) return { done: false, message: dm };
+        const wait = earliestWait(await loadPages(takeoffId), TRADE_AI_KEYS);
+        if (wait)
+          return {
+            done: false,
+            message: `Device reading waits to retry until ${wait.toISOString()}.`,
+            retryAt: wait,
+          };
       }
       await commit({ status: "building" });
       return { done: false, message: "Trade sheets read." };
@@ -479,22 +574,9 @@ export async function advanceLightingTakeoff(
     const message = err instanceof Error ? err.message : String(err);
     if (opts.throwOnError) {
       // Background worker: transient failures keep the checkpoint and are
-      // retried with backoff; a configuration problem leaves the stage as is
-      // (blocked, resumable); anything else fails the takeoff.
-      const { classifyError, LeaseLostError } = await import(
-        "@/server/jobs/core"
-      );
-      if (err instanceof LeaseLostError) throw err;
-      const { currentLease } = await import("@/server/jobs/fence");
-      // A stale worker must not stamp an error over the newer owner's work;
-      // the error write below is itself lease-guarded.
-      if (currentLease() && opts.fence && !(await opts.fence()))
-        throw new LeaseLostError();
-      const kind = classifyError(err);
-      if (kind === "configuration")
-        await update(takeoffId, { error: `Blocked: ${message}` });
-      else if (kind === "fatal")
-        await update(takeoffId, { status: "failed", error: message });
+      // retried with backoff; when the job stops (configuration problem,
+      // fatal error, retries exhausted) the job store moves the takeoff to
+      // "stopped" with this error in the same transaction — resumable.
       throw err;
     }
     await update(takeoffId, { status: "failed", error: message });
@@ -502,11 +584,239 @@ export async function advanceLightingTakeoff(
   }
 }
 
+export type ReadingProgress = {
+  stage: string;
+  message: string;
+  /** File currently being read natively (extract stage). */
+  currentFile: string | null;
+  native: { done: number; total: number };
+  visual: {
+    planned: boolean;
+    done: number;
+    failed: number;
+    waiting: number;
+    remaining: number;
+    /** Pages the triage decided not to picture-read (with reasons). */
+    excluded: number;
+    uncertain: number;
+    byTask: Record<
+      string,
+      { done: number; failed: number; waiting: number; remaining: number }
+    >;
+  };
+  steps: number;
+  idleSteps: number;
+  fingerprint: string;
+  aiCalls: number;
+  timings: import("./readerRuntime").StepTimings;
+  lastStep: { ms: number; timings: import("./readerRuntime").StepTimings };
+  lastCommitAt: string;
+  nextRetryAt: string | null;
+};
+
+/** Planned / finished native and visual tasks from the stored checkpoints. */
+export async function planReading(
+  takeoffId: number,
+  run: { status: string; projectId: number; useVision: boolean },
+  files: PackageFile[],
+  pages?: PageRecord[],
+): Promise<Pick<ReadingProgress, "native" | "visual" | "currentFile">> {
+  const all = pages ?? (await loadPages(takeoffId));
+  const readable = files.filter((f) =>
+    ["drawings", "addendum", "specs"].includes(f.kind ?? ""),
+  );
+  const drawingPages = all.filter(
+    (p) =>
+      (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+      p.sheet &&
+      p.hasText,
+  );
+  const native = {
+    done:
+      readable.reduce((a, f) => a + f.pagesDone, 0) +
+      drawingPages.filter((p) => p.textItems).length,
+    total:
+      readable.reduce((a, f) => a + (f.pageCount ?? 0), 0) +
+      drawingPages.length,
+  };
+  const currentFile =
+    files.find(
+      (f) =>
+        f.kind === null ||
+        (["drawings", "addendum", "specs"].includes(f.kind) &&
+          f.pageCount !== null &&
+          f.pagesDone < f.pageCount),
+    )?.name ?? null;
+  const byTask: ReadingProgress["visual"]["byTask"] = {};
+  const tally = (
+    k: string,
+    st: "done" | "failed" | "waiting" | "remaining",
+  ) => {
+    byTask[k] ??= { done: 0, failed: 0, waiting: 0, remaining: 0 };
+    byTask[k][st]++;
+  };
+  const extracted = !["uploading", "extracting"].includes(run.status);
+  let excluded = 0;
+  let uncertain = 0;
+  if (extracted && run.useVision) {
+    for (const p of all) {
+      if (
+        (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+        !p.hasText
+      )
+        tally(
+          "index",
+          p.indexSource !== "none"
+            ? "done"
+            : p.visionError
+              ? "failed"
+              : taskWaiting(p, "index")
+                ? "waiting"
+                : "remaining",
+        );
+      if (p.legendSymbols !== undefined)
+        tally("legend", p.legendError ? "failed" : "done");
+      else if (taskWaiting(p, "legend")) tally("legend", "waiting");
+    }
+    const prov = buildLightingResult({
+      files,
+      pages: structuredClone(all),
+      projectName: null,
+    });
+    const pending = new Set(
+      planVisionTargets(prov, all).map((s) => `${s.fileSha}:${s.page}`),
+    );
+    for (const p of all) {
+      const k = `${p.fileSha}:${p.page}`;
+      if (p.vision) tally("plan", "done");
+      else if (p.visionError && p.indexSource !== "none" && p.hasText)
+        tally("plan", "failed");
+      else if (pending.has(k))
+        tally("plan", taskWaiting(p, "plan") ? "waiting" : "remaining");
+    }
+    const triage = await deviceTriageFor(prov, all, run.projectId);
+    for (const t of triage) {
+      if (t.triage.disposition === "exclude") {
+        excluded++;
+        continue;
+      }
+      if (t.triage.disposition === "uncertain") uncertain++;
+      tally(
+        "devices",
+        deviceVisionDone(t.p)
+          ? t.p.deviceVisionError
+            ? "failed"
+            : "done"
+          : taskWaiting(t.p, "devices")
+            ? "waiting"
+            : "remaining",
+      );
+    }
+  }
+  const sum = (st: "done" | "failed" | "waiting" | "remaining") =>
+    Object.values(byTask).reduce((a, x) => a + x[st], 0);
+  return {
+    currentFile,
+    native,
+    visual: {
+      planned: extracted && run.useVision,
+      done: sum("done"),
+      failed: sum("failed"),
+      waiting: sum("waiting"),
+      remaining: sum("remaining"),
+      excluded,
+      uncertain,
+      byTask,
+    },
+  };
+}
+
+/**
+ * Consecutive steps that changed nothing. A step that schedules a retry
+ * (Retry-After) is waiting, not idle.
+ */
+export function nextIdleSteps(
+  prev: Pick<ReadingProgress, "fingerprint" | "idleSteps"> | null,
+  fingerprint: string,
+  retryAt: Date | null,
+): number {
+  if (retryAt || !prev || prev.fingerprint !== fingerprint) return 0;
+  return (prev.idleSteps ?? 0) + 1;
+}
+
+/**
+ * Commits the progress snapshot for this step (lease-guarded) and detects a
+ * step loop that changes nothing. Returns true when the job must stop.
+ */
+async function recordProgress(
+  takeoffId: number,
+  r: LightingAdvance,
+  timings: StepTimings,
+  ms: number,
+): Promise<boolean> {
+  const { addTimings, emptyTimings } = await import("./readerRuntime");
+  const { db, S, eq } = await deps();
+  const [run] = await db
+    .select({
+      status: S.lightingTakeoffs.status,
+      projectId: S.lightingTakeoffs.projectId,
+      useVision: S.lightingTakeoffs.useVision,
+      files: S.lightingTakeoffs.files,
+      progress: S.lightingTakeoffs.progress,
+    })
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+  if (
+    !run ||
+    !["extracting", "vision", "trades", "building"].includes(run.status)
+  )
+    return false;
+  const prev = run.progress
+    ? (JSON.parse(run.progress) as ReadingProgress)
+    : null;
+  const plan = await planReading(
+    takeoffId,
+    run,
+    JSON.parse(run.files) as PackageFile[],
+  );
+  const fingerprint = [
+    run.status,
+    plan.native.done,
+    plan.visual.done,
+    plan.visual.failed,
+    plan.visual.waiting,
+    plan.visual.remaining,
+    plan.visual.excluded,
+  ].join("|");
+  const idle = nextIdleSteps(prev, fingerprint, r.retryAt ?? null);
+  const progress: ReadingProgress = {
+    stage: run.status,
+    message: r.message,
+    ...plan,
+    steps: (prev?.steps ?? 0) + 1,
+    idleSteps: idle,
+    fingerprint,
+    aiCalls: (prev?.aiCalls ?? 0) + timings.aiCalls,
+    timings: addTimings(prev?.timings ?? emptyTimings(), timings),
+    lastStep: { ms, timings: addTimings(emptyTimings(), timings) },
+    lastCommitAt:
+      idle === 0 || !prev ? new Date().toISOString() : prev.lastCommitAt,
+    nextRetryAt: r.retryAt ? r.retryAt.toISOString() : null,
+  };
+  await update(takeoffId, { progress: JSON.stringify(progress) });
+  return idle >= MAX_IDLE_STEPS;
+}
+
 async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
   const isPdf = /\.pdf$/i.test(f.name);
   if (!isPdf) {
     const c = classifyFile({ name: f.name, firstPageText: null });
-    Object.assign(f, { kind: c.kind, reason: c.reason, pageCount: null });
+    Object.assign(f, {
+      kind: c.kind,
+      reason: c.reason,
+      pageCount: null,
+      disposition: "Not a PDF — not read.",
+    });
     return `Classified ${f.name} as ${c.kind}.`;
   }
   let doc: PdfDoc;
@@ -522,17 +832,40 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
   }
   try {
     if (f.kind === null) {
+      const { classificationSample } = await import(
+        "@/lib/takeoff/lighting/intake"
+      );
       const items = await pageItems(doc, 1);
       const text = items.map((i) => i.str).join(" ");
-      // A drawing set's cover often has no sheet number; look at page 2 too.
-      let sheetLike = !!findSheetNumber(items);
-      if (!sheetLike && doc.numPages > 1)
-        sheetLike = !!findSheetNumber(await pageItems(doc, 2));
+      // Sample pages across the file: a combined set can open with an
+      // invitation/cover page, and a scan has no text on any page.
+      const sample = classificationSample(doc.numPages);
+      let textChars = text.trim().length;
+      let large = 0;
+      let laterSheetPages = 0;
+      let page2Sheet = false;
+      for (const n of sample) {
+        const g = await pageGeometry(doc, n);
+        const w = Math.abs(g.crop[2] - g.crop[0]);
+        const h = Math.abs(g.crop[3] - g.crop[1]);
+        if (Math.max(w, h) > 1300) large++;
+        if (n === 1) continue;
+        const its = await pageItems(doc, n);
+        textChars += its.reduce((a, i) => a + i.str.trim().length, 0);
+        const hasSheet = !!findSheetNumber(its);
+        if (hasSheet) laterSheetPages++;
+        if (n === 2) page2Sheet = hasSheet;
+      }
+      // A drawing set's cover often has no sheet number; page 2 counts too.
+      const sheetLike = !!findSheetNumber(items) || page2Sheet;
       const c = classifyFile({
         name: f.name,
         firstPageText: text,
         sheetLike,
         pageCount: doc.numPages,
+        scanned: textChars < 40 * sample.length,
+        largeFormat: large * 2 > sample.length,
+        laterSheetPages,
       });
       Object.assign(f, {
         kind: c.kind,
@@ -540,6 +873,12 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
         addendumNo: c.addendumNo,
         pageCount: doc.numPages,
         pagesDone: 0,
+        disposition:
+          c.kind === "admin" || c.kind === "unsupported"
+            ? `Page 1 kept for project facts; ${doc.numPages > 1 ? `pages 2–${doc.numPages} not read` : "no other pages"} (${c.kind === "admin" ? "administrative document" : "unsupported"}).`
+            : c.kind === "specs"
+              ? `All ${doc.numPages} pages scanned for spec sections.`
+              : `All ${doc.numPages} pages read; each page's sheet, text and picture status is listed under Page dispositions.`,
       });
       if (c.kind === "admin" || c.kind === "unsupported") {
         // Keep page 1 for header facts (advertisement: owner, bid date).
@@ -556,7 +895,7 @@ async function extractStep(takeoffId: number, f: PackageFile): Promise<string> {
         );
         f.pagesDone = doc.numPages;
       }
-      return `Classified ${f.name} as ${c.kind}.`;
+      return `Classified ${f.name} as ${c.kind} (${c.reason})`;
     }
     const total = f.pageCount ?? doc.numPages;
     const from = f.pagesDone + 1;
@@ -933,6 +1272,42 @@ async function tradesStep(
 }
 
 /**
+ * One AI page task: builds the request (cached page subsets) and calls the
+ * stage within the page's persisted budget (see readerRuntime.runAiTask).
+ */
+async function aiRead<T>(
+  page: PageRecord,
+  key: AiTaskKey,
+  build: () => Promise<
+    Omit<import("./ai").StageCall<T>, "budget" | "timeoutMs">
+  >,
+) {
+  const { callStage } = await aiModule();
+  return runAiTask(page, key, async (lim) => {
+    const call = await build();
+    const r = await callStage({
+      ...call,
+      budget: lim.budget,
+      timeoutMs: lim.timeoutMs,
+    });
+    return { data: r.data, attempts: r.attempts };
+  });
+}
+
+/**
+ * Runs independent page tasks together. Each task saves its own page as soon
+ * as it finishes (lease-guarded), so one failure never loses a sibling's
+ * result. Configuration errors / lease loss are rethrown AFTER every sibling
+ * has settled and saved.
+ */
+async function settleAll(tasks: Promise<string>[]): Promise<string> {
+  const out = await Promise.allSettled(tasks);
+  const bad = out.find((r) => r.status === "rejected");
+  if (bad) throw (bad as PromiseRejectedResult).reason;
+  return out.map((r) => (r as PromiseFulfilledResult<string>).value).join(" ");
+}
+
+/**
  * Legend sheets of the trades whose symbols are drawn as graphics (the text
  * layer has descriptions but no codes) are read once by the picture reader.
  */
@@ -942,10 +1317,10 @@ async function tradeLegendStep(
   pages: PageRecord[],
 ): Promise<string | null> {
   const { indexSheets } = await import("@/lib/takeoff/lighting/build");
-  const { tradeOfSheet, expandItems, isLegendSheet } = await import(
+  const { tradeOfSheet, isLegendSheet } = await import(
     "@/lib/takeoff/bid/trades"
   );
-  const { definitionsOn } = await import("@/lib/takeoff/bid/extract");
+  await loadDefinitionIndex();
   // Legends are read from every non-superseded copy, unresolved ones included.
   const current = indexSheets(pages, [], []).filter((s) => !s.superseded);
   const target = current
@@ -959,12 +1334,12 @@ async function tradeLegendStep(
         tradeOfSheet(s.sheet) &&
         isLegendSheet(s.title) &&
         p.legendSymbols === undefined &&
-        definitionsOn(expandItems(p.textItems), { allowRoomLike: false })
-          .length < 5,
+        !taskWaiting(p, "legend") &&
+        definitionCount(p) < 5,
     );
   if (!target?.p) return null;
   const page = target.p;
-  const { aiKeyPresent } = await import("./ai");
+  const { aiKeyPresent } = await aiModule();
   const f = files.find((x) => x.sha256 === page.fileSha);
   if (!aiKeyPresent() || !f) {
     await savePage(takeoffId, {
@@ -974,46 +1349,65 @@ async function tradeLegendStep(
     });
     return `Legend on ${target.s.sheet} could not be picture-read.`;
   }
-  try {
-    const { callStage } = await import("./ai");
-    const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
-    const { tiledPagePdf } = await import("./tiles");
-    const bytes = await packageFileBytes(f);
-    const tiled = await tiledPagePdf(bytes, page.page);
-    const pdfBase64 =
-      tiled?.b64 ??
-      Buffer.from(await singlePagePdf(bytes, page.page)).toString("base64");
+  const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+  const r = await aiRead(page, "legend", async () => {
+    const { pdf, tiled } = await fileTiles(f, page.page);
     const tiling = tiled
       ? `PDF page 1 is the whole sheet; pages 2-${tiled.tiles + 1} are zoomed tiles of it (${tiled.cols} columns × ${tiled.rows} rows, left-to-right, top-to-bottom). Read the legends from the tiles; list each symbol once even if it appears on two tiles. `
       : "";
-    const { data } = await callStage({
+    return {
       promptKey: "takeoff_legend",
-      pdfBase64,
+      pdfBase64: Buffer.from(pdf).toString("base64"),
       instruction: `${tiling}Read ONLY the symbol legends / symbol keys / device keys on this sheet (${target.s.sheet}). Return one entry per legend symbol that carries letters or a tag printed beside or inside the symbol: "tag" exactly as printed (for example F, FS, DH, WAP, D), "description" exactly as printed in the legend. Skip symbols with no printed letters, abbreviation lists and general notes. condition "existing" only when the legend says existing.`,
       schema: legendResponseSchema,
       refId: `bid-${takeoffId}-legend-${page.page}`,
-    });
-    await savePage(takeoffId, {
-      ...page,
-      legendSymbols: data.symbols.map((x) => ({
-        tag: x.tag.toUpperCase().replace(/\s+/g, ""),
-        description: x.description,
-        condition: x.condition,
-      })),
-      legendError: null,
-    });
-  } catch (err) {
-    await rethrowIfRetryable(err);
-    await savePage(takeoffId, {
-      ...page,
-      legendSymbols: [],
-      legendError: err instanceof Error ? err.message : String(err),
-    });
+    };
+  });
+  if (r.ok) {
+    page.legendSymbols = r.data.symbols.map((x) => ({
+      tag: x.tag.toUpperCase().replace(/\s+/g, ""),
+      description: x.description,
+      condition: x.condition,
+    }));
+    page.legendError = null;
+  } else if (!r.wait) {
+    page.legendSymbols = [];
+    page.legendError = r.message;
   }
-  return `Picture-read the legend on ${target.s.sheet}.`;
+  await savePage(takeoffId, page);
+  return r.ok || !r.wait
+    ? `Picture-read the legend on ${target.s.sheet}.`
+    : `Legend on ${target.s.sheet} waits to retry (${r.message}).`;
+}
+
+/** Definition count of a page's stored text, memoised by page content. */
+const definitionMemo = new Map<string, number>();
+function definitionCount(p: PageRecord): number {
+  const items = p.textItems ?? [];
+  const key = `${p.fileSha}:${p.page}:${p.version ?? 0}:${items.length}`;
+  const hit = definitionMemo.get(key);
+  if (hit !== undefined) return hit;
+  const n = definitionCountOf(items);
+  definitionMemo.set(key, n);
+  if (definitionMemo.size > 5000) {
+    const oldest = definitionMemo.keys().next().value;
+    if (oldest !== undefined) definitionMemo.delete(oldest);
+  }
+  return n;
+}
+let definitionCountOf: (items: NonNullable<PageRecord["textItems"]>) => number =
+  () => 0;
+async function loadDefinitionIndex() {
+  const { expandItems } = await import("@/lib/takeoff/bid/trades");
+  const { definitionsOn } = await import("@/lib/takeoff/bid/extract");
+  definitionCountOf = (items) =>
+    definitionsOn(expandItems(items), { allowRoomLike: false }).length;
 }
 
 // ─── picture reader (vision) — only where text cannot help ────────────────
+
+const VISION_KEYS: AiTaskKey[] = ["index", "schedule", "plan"];
+const TRADE_AI_KEYS: AiTaskKey[] = ["legend", "devices"];
 
 async function visionStep(
   takeoffId: number,
@@ -1021,7 +1415,7 @@ async function visionStep(
   projectId: number,
 ): Promise<string | null> {
   const pages = await loadPages(takeoffId);
-  const { aiKeyPresent } = await import("./ai");
+  const { aiKeyPresent } = await aiModule();
   const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
 
   // 1) Pages with no text layer: read the title block by picture.
@@ -1030,7 +1424,8 @@ async function visionStep(
       (p.fileKind === "drawings" || p.fileKind === "addendum") &&
       !p.hasText &&
       p.indexSource === "none" &&
-      !p.visionError,
+      !p.visionError &&
+      !taskWaiting(p, "index"),
   );
   if (noTextPages.length) {
     if (!aiKeyPresent()) {
@@ -1040,13 +1435,12 @@ async function visionStep(
     const batch = noTextPages
       .filter((p) => fileOf(p.fileSha))
       .slice(0, VISION_PARALLEL);
-    if (!batch.length) return null;
-    const done = await Promise.all(
-      batch.map((p) =>
-        readNoTextPage(takeoffId, p, fileOf(p.fileSha) as PackageFile),
-      ),
-    );
-    return done.join(" ");
+    if (batch.length)
+      return settleAll(
+        batch.map((p) =>
+          readNoTextPage(takeoffId, p, fileOf(p.fileSha) as PackageFile),
+        ),
+      );
   }
   return visionSchedulesAndPlans(takeoffId, files, pages, projectId);
 }
@@ -1058,31 +1452,29 @@ async function readNoTextPage(
   noText: PageRecord,
   f: PackageFile,
 ): Promise<string> {
-  try {
-    const { callStage } = await import("./ai");
-    const { indexResponseSchema } = await import("@/lib/takeoff/aiSchemas");
-    const one = await singlePagePdf(await packageFileBytes(f), noText.page);
-    const { data } = await callStage({
-      promptKey: "takeoff_index",
-      pdfBase64: Buffer.from(one).toString("base64"),
-      instruction: "Index PDF page 1 of this drawing.",
-      schema: indexResponseSchema,
-      refId: `lighting-${takeoffId}-index-${noText.page}`,
-    });
-    const ip = data.pages[0];
+  const { indexResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+  const r = await aiRead(noText, "index", async () => ({
+    promptKey: "takeoff_index",
+    pdfBase64: Buffer.from(await filePage(f, noText.page)).toString("base64"),
+    instruction: "Index PDF page 1 of this drawing.",
+    schema: indexResponseSchema,
+    refId: `lighting-${takeoffId}-index-${noText.page}`,
+  }));
+  if (r.ok) {
+    const ip = r.data.pages[0];
     const sheet = ip?.sheetLabel ? normalizeSheet(ip.sheetLabel) : null;
     noText.sheet = sheet;
     noText.title = ip?.title ?? null;
     noText.kind = sheetKind(sheet, noText.title, false);
     noText.indexSource = "vision";
-  } catch (err) {
-    await rethrowIfRetryable(err);
-    noText.visionError = err instanceof Error ? err.message : String(err);
-  }
-  if (!noText.sheet && !noText.visionError)
-    noText.visionError = "No sheet number could be read.";
+    if (!noText.sheet)
+      noText.visionError =
+        "No sheet number could be read (not a drawing sheet?).";
+  } else if (!r.wait) noText.visionError = r.message;
   await savePage(takeoffId, noText);
-  return `Picture-read sheet index for ${noText.fileName} p.${noText.page}.`;
+  return r.ok || !r.wait
+    ? `Picture-read sheet index for ${noText.fileName} p.${noText.page}.`
+    : `${noText.fileName} p.${noText.page} waits to retry.`;
 }
 
 async function visionSchedulesAndPlans(
@@ -1091,7 +1483,7 @@ async function visionSchedulesAndPlans(
   pages: PageRecord[],
   _projectId: number | null = null,
 ): Promise<string | null> {
-  const { aiKeyPresent } = await import("./ai");
+  const { aiKeyPresent } = await aiModule();
   const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
   const provisional = buildLightingResult({ files, pages, projectName: null });
   const pageOf = (s: { fileSha: string; page: number }) =>
@@ -1106,6 +1498,7 @@ async function visionSchedulesAndPlans(
       ({ p }) =>
         p?.schedule &&
         p.scheduleSource === "text" &&
+        !taskWaiting(p, "schedule") &&
         p.schedule.filter((r) => !r.description).length > p.schedule.length / 2,
     );
   if (sched?.p) {
@@ -1117,38 +1510,35 @@ async function visionSchedulesAndPlans(
     }
     const f = fileOf(page.fileSha);
     if (!f) return null;
-    try {
-      const { callStage } = await import("./ai");
-      const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
-      const one = await singlePagePdf(await packageFileBytes(f), page.page);
-      const tags = (page.schedule ?? []).map((r) => r.tag);
-      const { data } = await callStage({
-        promptKey: "takeoff_legend",
-        pdfBase64: Buffer.from(one).toString("base64"),
-        instruction: `Read ONLY the LIGHTING FIXTURE SCHEDULE on this page (ignore panelboard schedules). Return one symbol per fixture type row, with "tag" exactly as printed. The types on this schedule are: ${tags.join(", ")}. For each give description, manufacturer, model (catalog number), rating (voltage / wattage / lumens as printed), mounting and notes. sourceKind "fixture_schedule", discipline "electrical", condition "new" unless the row says existing.`,
-        schema: legendResponseSchema,
-        refId: `lighting-${takeoffId}-schedule-${page.page}`,
-      });
+    const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+    const tags = (page.schedule ?? []).map((r) => r.tag);
+    const r = await aiRead(page, "schedule", async () => ({
+      promptKey: "takeoff_legend",
+      pdfBase64: Buffer.from(await filePage(f, page.page)).toString("base64"),
+      instruction: `Read ONLY the LIGHTING FIXTURE SCHEDULE on this page (ignore panelboard schedules). Return one symbol per fixture type row, with "tag" exactly as printed. The types on this schedule are: ${tags.join(", ")}. For each give description, manufacturer, model (catalog number), rating (voltage / wattage / lumens as printed), mounting and notes. sourceKind "fixture_schedule", discipline "electrical", condition "new" unless the row says existing.`,
+      schema: legendResponseSchema,
+      refId: `lighting-${takeoffId}-schedule-${page.page}`,
+    }));
+    if (r.ok) {
       const bySym = new Map(
-        data.symbols.map((s) => [s.tag.toUpperCase().replace(/\s+/g, ""), s]),
+        r.data.symbols.map((s) => [s.tag.toUpperCase().replace(/\s+/g, ""), s]),
       );
       let filled = 0;
-      for (const r of page.schedule ?? []) {
-        const s = bySym.get(r.tag);
+      for (const row of page.schedule ?? []) {
+        const s = bySym.get(row.tag);
         if (!s) continue;
         filled++;
-        r.description ||= s.description;
-        r.manufacturer ??= s.manufacturer;
-        r.model ??= s.model;
-        r.mounting ??= s.mounting;
-        r.wattage ??= s.rating;
-        r.notes ??= s.notes;
+        row.description ||= s.description;
+        row.manufacturer ??= s.manufacturer;
+        row.model ??= s.model;
+        row.mounting ??= s.mounting;
+        row.wattage ??= s.rating;
+        row.notes ??= s.notes;
       }
       page.scheduleSource = filled ? "vision" : "vision_failed";
-    } catch (err) {
-      await rethrowIfRetryable(err);
+    } else if (!r.wait) {
       page.scheduleSource = "vision_failed";
-      page.visionError = err instanceof Error ? err.message : String(err);
+      page.visionError = r.message;
     }
     await savePage(takeoffId, page);
     return `Picture-read the fixture schedule on ${sched.s.sheet}.`;
@@ -1165,7 +1555,8 @@ async function visionSchedulesAndPlans(
         p &&
         !(p.schedule ?? []).length &&
         p.scheduleSource !== "vision" &&
-        p.scheduleSource !== "vision_failed",
+        p.scheduleSource !== "vision_failed" &&
+        !taskWaiting(p, "schedule"),
     );
   if (blank?.p) {
     const page = blank.p;
@@ -1176,20 +1567,19 @@ async function visionSchedulesAndPlans(
       await savePage(takeoffId, page);
       return `Fixture schedule on ${blank.s.sheet} has no readable text and could not be picture-read.`;
     }
-    try {
-      const { callStage } = await import("./ai");
-      const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
-      const { tiledPagePdf } = await import("./tiles");
-      const one = await singlePagePdf(await packageFileBytes(f), page.page);
-      const tiled = await tiledPagePdf(one, 1);
-      const { data } = await callStage({
+    const { legendResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+    const r = await aiRead(page, "schedule", async () => {
+      const { pdf, tiled } = await fileTiles(f, page.page);
+      return {
         promptKey: "takeoff_legend",
-        pdfBase64: tiled?.b64 ?? Buffer.from(one).toString("base64"),
+        pdfBase64: Buffer.from(pdf).toString("base64"),
         instruction: `${tiled ? `Page 1 is the whole sheet; pages 2-${tiled.tiles + 1} are zoomed overlapping tiles. List each row once. ` : ""}Read the LIGHTING FIXTURE SCHEDULE (and any luminaire legend) on sheet ${blank.s.sheet}. Ignore panelboard schedules. Return one symbol per fixture type row with "tag" exactly as printed, description, manufacturer, model, rating (voltage / wattage / lumens), mounting and notes. sourceKind "fixture_schedule", discipline "electrical", condition "new" unless the row says existing. If there is no fixture schedule, return no symbols.`,
         schema: legendResponseSchema,
         refId: `lighting-${takeoffId}-schedule-discover-${page.page}`,
-      });
-      page.schedule = data.symbols
+      };
+    });
+    if (r.ok) {
+      page.schedule = r.data.symbols
         .filter(
           (x) =>
             x.sourceKind === "fixture_schedule" || x.sourceKind === "legend",
@@ -1209,10 +1599,9 @@ async function visionSchedulesAndPlans(
       page.scheduleSource = page.schedule.length ? "vision" : "vision_failed";
       if (!page.schedule.length)
         page.visionError = "No fixture schedule rows could be read by picture.";
-    } catch (err) {
-      await rethrowIfRetryable(err);
+    } else if (!r.wait) {
       page.scheduleSource = "vision_failed";
-      page.visionError = err instanceof Error ? err.message : String(err);
+      page.visionError = r.message;
     }
     await savePage(takeoffId, page);
     return `Picture-read the fixture schedule rows on ${blank.s.sheet}.`;
@@ -1223,38 +1612,20 @@ async function visionSchedulesAndPlans(
   //    known fixture types the plan is STILL read: located fixtures are kept
   //    as unresolved types (no guessed product or price), never zero.
   const tags = provisional.fixtureTypes.map((t) => t.tag);
-  const counted = new Set(
-    provisional.groups.filter((g) => g.basis === "text").map((g) => g.sheet),
+  const targets = planVisionTargets(provisional, pages).filter(
+    (s) => !taskWaiting(pageOf(s) as PageRecord, "plan"),
   );
-  const targets = provisional.sheets.filter((s) => {
-    if (s.superseded) return false;
-    const p = pageOf(s);
-    if (!p || p.vision) return false;
-    // A failed read is retried a bounded number of times automatically;
-    // after that it waits for the explicit Retry action.
-    if (p.visionError && (p.visionAttempts ?? 1) >= MAX_AUTO_VISION_ATTEMPTS)
-      return false;
-    if (s.kind === "removal_plan") return true;
-    if (!p.hasText)
-      return s.kind === "lighting_plan" || s.kind === "enlarged_plan";
-    // Region-level eligibility: one searchable tag does not prove every
-    // symbol is searchable. Graphic-only drawing cells need the picture
-    // reader even when the page has text hits.
-    if (s.kind === "lighting_plan" || s.kind === "enlarged_plan")
-      return !counted.has(s.sheet) || !!p.coverage?.visionNeeded;
-    return false;
-  });
   if (!targets.length) return null;
   if (!aiKeyPresent()) {
     await markAllVisionUnavailable(takeoffId, pages);
     return "Picture reader is not configured; untagged fixtures are flagged.";
   }
-  if (!fileOf(targets[0].fileSha)) return null;
   // Each plan is read independently, so a few are read at the same time.
   const batch = targets
     .filter((t) => fileOf(t.fileSha))
     .slice(0, VISION_PARALLEL);
-  const done = await Promise.all(
+  if (!batch.length) return null;
+  return settleAll(
     batch.map((t) =>
       readPlanByPicture(
         takeoffId,
@@ -1265,7 +1636,37 @@ async function visionSchedulesAndPlans(
       ),
     ),
   );
-  return done.join(" ");
+}
+
+/** Plans the fixture picture reader still has to read (planning + steps). */
+export function planVisionTargets(
+  provisional: import("@/lib/takeoff/lighting/types").LightingResult,
+  pages: PageRecord[],
+) {
+  const pageOf = (s: { fileSha: string; page: number }) =>
+    pages.find((x) => x.fileSha === s.fileSha && x.page === s.page);
+  const counted = new Set(
+    provisional.groups.filter((g) => g.basis === "text").map((g) => g.sheet),
+  );
+  return provisional.sheets.filter((s) => {
+    if (s.superseded) return false;
+    const p = pageOf(s);
+    if (!p || p.vision) return false;
+    // A failed read used up its persisted budget; it waits for the explicit
+    // Retry action.
+    if (p.visionError && (p.visionAttempts ?? 1) >= MAX_AUTO_VISION_ATTEMPTS)
+      return false;
+    if (taskState(p, "plan")?.status === "failed") return false;
+    if (s.kind === "removal_plan") return true;
+    if (!p.hasText)
+      return s.kind === "lighting_plan" || s.kind === "enlarged_plan";
+    // Region-level eligibility: one searchable tag does not prove every
+    // symbol is searchable. Graphic-only drawing cells need the picture
+    // reader even when the page has text hits.
+    if (s.kind === "lighting_plan" || s.kind === "enlarged_plan")
+      return !counted.has(s.sheet) || !!p.coverage?.visionNeeded;
+    return false;
+  });
 }
 
 async function readPlanByPicture(
@@ -1275,13 +1676,12 @@ async function readPlanByPicture(
   f: PackageFile,
   tags: string[],
 ): Promise<string> {
-  try {
-    const { callStage } = await import("./ai");
-    const { planResponseSchema } = await import("@/lib/takeoff/aiSchemas");
-    const { tiledPagePdf } = await import("./tiles");
-    const one = await singlePagePdf(await packageFileBytes(f), page.page);
-    const tiled = await tiledPagePdf(one, 1);
-    const removal = target.kind === "removal_plan";
+  const { planResponseSchema } = await import("@/lib/takeoff/aiSchemas");
+  const removal = target.kind === "removal_plan";
+  let wasTiled = false;
+  const r = await aiRead(page, "plan", async () => {
+    const { pdf, tiled } = await fileTiles(f, page.page);
+    wasTiled = !!tiled;
     const view = tiled
       ? `Page 1 is the whole sheet for orientation; pages 2-${tiled.tiles + 1} are zoomed tiles in reading order (${tiled.cols} across, ${tiled.rows} down). Count from the tiles; count each fixture once even if it touches two tiles. Report each fixture you can locate as its own count (qty 1) with "box" in coordinates of PAGE 1 (0–1 of the whole sheet, top-left origin) — overlapping reports of one fixture are merged by position afterwards.`
       : "";
@@ -1290,13 +1690,16 @@ async function readPlanByPicture(
       : tags.length
         ? `Sheet ${target.sheet} — LIGHTING plan. ${view} Count ONLY lighting fixtures, using ONLY these schedule types: ${tags.join(", ")}. Ignore controls, sensors, devices, panels and all other trades. "ERL" next to a fixture = condition "relocated". "EXR" = condition "existing". Untagged fixtures: use the type only when certain; otherwise tag "UNKNOWN" (qty 1 with its box).`
         : `Sheet ${target.sheet} — LIGHTING plan. ${view} No fixture schedule is available. Locate and count EVERY lighting fixture: report the type tag only if it is printed beside the fixture, otherwise tag "UNKNOWN". qty 1 per fixture with its box. Ignore controls, sensors, devices, panels and all other trades; ignore legend/schedule samples and the title block. "ERL" = condition "relocated", "EXR" = "existing".`;
-    const { data } = await callStage({
+    return {
       promptKey: "takeoff_plan",
-      pdfBase64: tiled?.b64 ?? Buffer.from(one).toString("base64"),
+      pdfBase64: Buffer.from(pdf).toString("base64"),
       instruction,
       schema: planResponseSchema,
       refId: `lighting-${takeoffId}-plan-${target.sheet}`,
-    });
+    };
+  });
+  if (r.ok) {
+    const data = r.data;
     const map: Record<string, FixtureCondition> = {
       new: removal ? "remove" : "new",
       demolish: "remove",
@@ -1338,7 +1741,7 @@ async function readPlanByPicture(
             // A grouped count with no position cannot be checked against the
             // tile overlap: say so instead of presenting it as verified.
             note:
-              tiled && !c.box && (c.qty ?? 0) > 1
+              wasTiled && !c.box && (c.qty ?? 0) > 1
                 ? [
                     c.note,
                     "grouped count without positions — tile-overlap duplicates not verifiable",
@@ -1351,13 +1754,15 @@ async function readPlanByPicture(
     );
     page.visionError = null;
     page.visionAttempts = 0;
-  } catch (err) {
-    await rethrowIfRetryable(err);
-    page.visionError = err instanceof Error ? err.message : String(err);
-    page.visionAttempts = (page.visionAttempts ?? 0) + 1;
+  } else if (!r.wait) {
+    // The persisted budget already covered every retry: final until Retry.
+    page.visionError = r.message;
+    page.visionAttempts = MAX_AUTO_VISION_ATTEMPTS;
   }
   await savePage(takeoffId, page);
-  return `Picture-read ${target.sheet}.`;
+  return r.ok || !r.wait
+    ? `Picture-read ${target.sheet}.`
+    : `${target.sheet} waits to retry.`;
 }
 
 // ─── selected-system (non-lighting) picture reading ───────────────────────
@@ -1381,20 +1786,23 @@ const DEVICE_SYSTEMS = [
 ] as const;
 type DeviceSystem = (typeof DEVICE_SYSTEMS)[number];
 
+type TriageFn =
+  typeof import("@/lib/takeoff/lighting/deviceTriage").triageDevicePage;
+
 /**
- * Drawing pages to read for SELECTED, not excluded, device systems. Systems
- * come from the page's own text when it names them; a scanned page or one
- * whose text names no system is NOT silently excluded — it is read for every
- * selected device system (the reader reports none where none are drawn).
- * Legend/schedule sheets are context, never instance sheets. A failed read
- * stays eligible for a bounded number of automatic retries; after that it
- * waits for an explicit Retry (`resetFailedVision`).
+ * Relevance triage of every current drawing page for the SELECTED, not
+ * excluded, device systems (see lib/takeoff/lighting/deviceTriage.ts):
+ * include / uncertain pages are read, excluded pages are not — each with a
+ * visible reason. Scanned pages and pages whose text names a selected system
+ * or shows devices are never excluded. Legend/schedule sheets are context,
+ * never instance sheets.
  */
-export function deviceVisionTargets(
+export function deviceTriageAll(
   provisional: import("@/lib/takeoff/lighting/types").LightingResult,
   pages: PageRecord[],
   scope: { system: string; included: boolean }[],
   systemsOnPage: (t: string) => string[],
+  triage: TriageFn = triageDevicePage,
 ) {
   const excluded = new Set(
     scope.filter((x) => !x.included).map((x) => x.system),
@@ -1404,6 +1812,14 @@ export function deviceVisionTargets(
     (DEVICE_SYSTEMS as readonly string[]).includes(k) &&
     !excluded.has(k) &&
     (!explicit.length || explicit.includes(k));
+  const allowed = DEVICE_SYSTEMS.filter(selected);
+  const defaults = (
+    explicit.length
+      ? explicit.filter(selected)
+      : selected("electrical")
+        ? ["electrical"]
+        : []
+  ) as DeviceSystem[];
   const pageOf = (s: { fileSha: string; page: number }) =>
     pages.find((x) => x.fileSha === s.fileSha && x.page === s.page);
   const text = (p: PageRecord) =>
@@ -1414,33 +1830,42 @@ export function deviceVisionTargets(
         (s.status ?? (s.superseded ? "superseded" : "current")) === "current" &&
         !["fixture_schedule", "legend", "panel_schedule"].includes(s.kind),
     )
-    .map((s) => {
-      const p = pageOf(s);
-      if (!p) return { s, p, systems: [] as DeviceSystem[] };
-      const named = systemsOnPage(text(p)).filter(selected) as DeviceSystem[];
-      // Lighting plans also carry switches/sensors/receptacles.
-      if (
-        (s.kind === "lighting_plan" || s.kind === "enlarged_plan") &&
-        selected("electrical") &&
-        !named.includes("electrical")
-      )
-        named.push("electrical");
-      const unclassified =
-        !p.hasText || !(p.textItems ?? []).length || named.length === 0;
-      const systems = unclassified
-        ? ((explicit.length
-            ? explicit.filter(selected)
-            : ["electrical"]) as DeviceSystem[])
-        : named;
-      return { s, p, systems: [...new Set(systems)] };
-    })
+    .map((s) => ({ s, p: pageOf(s) }))
     .filter(
-      (t): t is { s: typeof t.s; p: PageRecord; systems: DeviceSystem[] } =>
-        !!t.p &&
-        t.systems.length > 0 &&
-        (t.p.fileKind === "drawings" || t.p.fileKind === "addendum") &&
-        !deviceVisionDone(t.p),
-    );
+      (t): t is { s: typeof t.s; p: PageRecord } =>
+        !!t.p && (t.p.fileKind === "drawings" || t.p.fileKind === "addendum"),
+    )
+    .map(({ s, p }) => {
+      const t = triage({
+        page: { ...p, kind: s.kind as PageRecord["kind"] },
+        selected: allowed,
+        defaults,
+        named: systemsOnPage(text(p)).filter(selected),
+      });
+      return { s, p, triage: t, systems: t.systems as DeviceSystem[] };
+    });
+}
+
+/** Pages the device reader still has to read (include + uncertain). */
+export function deviceVisionTargets(
+  provisional: import("@/lib/takeoff/lighting/types").LightingResult,
+  pages: PageRecord[],
+  scope: { system: string; included: boolean }[],
+  systemsOnPage: (t: string) => string[],
+  triage: TriageFn = triageDevicePage,
+) {
+  return deviceTriageAll(
+    provisional,
+    pages,
+    scope,
+    systemsOnPage,
+    triage,
+  ).filter(
+    (t) =>
+      t.triage.disposition !== "exclude" &&
+      t.systems.length > 0 &&
+      !deviceVisionDone(t.p),
+  );
 }
 
 function deviceVisionDone(p: PageRecord) {
@@ -1465,6 +1890,24 @@ async function deviceVisionPass(
   return deviceVisionStep(takeoffId, files, pages, provisional, projectId);
 }
 
+async function deviceTriageFor(
+  provisional: import("@/lib/takeoff/lighting/types").LightingResult,
+  pages: PageRecord[],
+  projectId: number | null,
+) {
+  const { systemsOnPage } = await import("@/lib/takeoff/evidence/scope");
+  const scope = projectId
+    ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
+    : [];
+  return deviceTriageAll(
+    provisional,
+    pages,
+    scope,
+    systemsOnPage,
+    triageDevicePage,
+  );
+}
+
 async function deviceVisionStep(
   takeoffId: number,
   files: PackageFile[],
@@ -1472,19 +1915,33 @@ async function deviceVisionStep(
   provisional: import("@/lib/takeoff/lighting/types").LightingResult,
   projectId: number | null,
 ): Promise<string | null> {
-  const { systemsOnPage } = await import("@/lib/takeoff/evidence/scope");
-  const scope = projectId
-    ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
-    : [];
   const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
-  const targets = deviceVisionTargets(
-    provisional,
-    pages,
-    scope,
-    systemsOnPage,
-  ).filter((t) => fileOf(t.p.fileSha));
+  const all = await deviceTriageFor(provisional, pages, projectId);
+  // Every page's disposition is stored once so the Files view can show why
+  // a page is or is not picture-read.
+  const unrecorded = all.filter(
+    (t) =>
+      t.p.deviceTriage?.disposition !== t.triage.disposition ||
+      t.p.deviceTriage?.reason !== t.triage.reason,
+  );
+  if (unrecorded.length) {
+    for (const t of unrecorded) t.p.deviceTriage = t.triage;
+    await savePages(
+      takeoffId,
+      unrecorded.map((t) => t.p),
+    );
+  }
+  const targets = all.filter(
+    (t) =>
+      t.triage.disposition !== "exclude" &&
+      t.systems.length > 0 &&
+      !deviceVisionDone(t.p) &&
+      taskState(t.p, "devices")?.status !== "failed" &&
+      !taskWaiting(t.p, "devices") &&
+      fileOf(t.p.fileSha),
+  );
   if (!targets.length) return null;
-  const ai = await import("./ai");
+  const ai = await aiModule();
   if (!ai.aiKeyPresent()) {
     // Unavailable reading stays unresolved (system incomplete), never zero.
     for (const t of targets) {
@@ -1493,8 +1950,11 @@ async function deviceVisionStep(
       t.p.deviceVisionVersion = DEVICE_VISION_VERSION;
       // Blocked, not attempted: a later Retry after configuring makes it eligible.
       t.p.deviceVisionAttempts = MAX_AUTO_VISION_ATTEMPTS;
-      await savePage(takeoffId, t.p);
     }
+    await savePages(
+      takeoffId,
+      targets.map((t) => t.p),
+    );
     return "Picture reader is not configured; selected device systems stay unresolved.";
   }
   const legends = provisional.sheets.filter(
@@ -1503,11 +1963,10 @@ async function deviceVisionStep(
       (s.status ?? "current") === "current",
   );
   const batch = targets.slice(0, VISION_PARALLEL);
-  // Reads run in parallel; the page writes are committed one by one.
-  const done = await Promise.all(
-    batch.map((t) =>
-      readDevicesByPicture(
-        ai.callStage,
+  // Reads run in parallel; each page is saved the moment its read settles.
+  return settleAll(
+    batch.map(async (t) => {
+      const msg = await readDevicesByPicture(
         takeoffId,
         t.s,
         t.p,
@@ -1525,20 +1984,18 @@ async function deviceVisionStep(
             page: l.page,
             file: fileOf(l.fileSha) ?? null,
           })),
-      ),
-    ),
+      );
+      await savePage(takeoffId, t.p);
+      return msg;
+    }),
   );
-  await savePages(
-    takeoffId,
-    batch.map((t) => t.p),
-  );
-  return done.join(" ");
 }
 
 const MAX_LEGEND_PAGES = 3;
 
+const DEVICE_REPLY_SHAPE = `Reply with JSON only, in exactly this shape (top-level key "devices", NOT "counts"): {"devices":[{"system":"electrical|fire_alarm|communications|security|av|theatrical|rigging","category":"wiring_device|lighting_control|gear|equipment_connection|raceway_wire|fire_alarm|communications|security|av|theatrical|rigging" or null,"itemType":glossary key or null,"symbol":"as printed","definition":text or null,"definitionSheet":sheet or null,"action":"new|remove|relocate|remain","scope":"BASE" or alternate id,"qty":integer or null,"context":"plan|legend|schedule|detail|riser|note","ambiguous":true|false,"note":text or null,"box":{"x":0-1,"y":0-1,"w":0-1,"h":0-1} or null}],"unreadRegions":[text],"complete":true|false}. Use only the listed values: a theatrical fixture is system "theatrical", category "theatrical", itemType "theatrical_fixture".`;
+
 async function readDevicesByPicture(
-  callStage: typeof import("./ai").callStage,
   takeoffId: number,
   target: { sheet: string; building?: string | null },
   page: PageRecord,
@@ -1546,26 +2003,24 @@ async function readDevicesByPicture(
   systems: DeviceSystem[],
   legendPages: { sheet: string; page: number; file: PackageFile | null }[],
 ): Promise<string> {
-  page.deviceVisionSystems = systems;
-  page.deviceVisionVersion = DEVICE_VISION_VERSION;
-  try {
-    const { deviceVisionSchema } = await import("@/lib/takeoff/aiSchemas");
-    const { ITEM_TYPES } = await import("@/lib/takeoff/itemTypes");
-    const { tiledPagePdf, appendPages } = await import("./tiles");
-    const one = await singlePagePdf(await packageFileBytes(f), page.page);
+  const { deviceVisionReplySchema } = await import("@/lib/takeoff/aiSchemas");
+  const { ITEM_TYPES } = await import("@/lib/takeoff/itemTypes");
+  const r = await aiRead(page, "devices", async () => {
+    const { appendPages } = await import("./tiles");
     // Same detail as the fixture reader: overview + overlapping zoomed tiles.
-    const tiled = await tiledPagePdf(one, 1);
+    const { pdf: base, tiled } = await fileTiles(f, page.page);
     const planPages = tiled ? tiled.tiles + 1 : 1;
-    // The applicable legends are ATTACHED, not just named.
+    // The applicable legends are ATTACHED, not just named (cached subsets).
     const attached: { sheet: string; at: number }[] = [];
     const extra: Uint8Array[] = [];
     for (const l of legendPages) {
       if (!l.file || l.sheet === target.sheet) continue;
-      extra.push(await singlePagePdf(await packageFileBytes(l.file), l.page));
+      extra.push(await filePage(l.file, l.page));
       attached.push({ sheet: l.sheet, at: planPages + attached.length + 1 });
     }
-    const base = tiled ? Buffer.from(tiled.b64, "base64") : one;
-    const pdf = extra.length ? await appendPages(base, extra) : base;
+    const pdf = extra.length
+      ? await timed("subset", () => appendPages(base, extra))
+      : base;
     const label = systems.map((x) => x.replace("_", " ")).join(", ");
     const view = tiled
       ? `PDF page 1 is the whole sheet ${target.sheet}; pages 2-${planPages} are overlapping zoomed tiles of it (${tiled.cols} across, ${tiled.rows} down, reading order). Count from the tiles; a symbol seen on two tiles is ONE device. `
@@ -1576,53 +2031,62 @@ async function readDevicesByPicture(
     const types = Object.entries(ITEM_TYPES)
       .map(([k, v]) => `${k}=${v}`)
       .join("; ");
-    const instruction = `${view}${legendText}Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each device its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id), one count per located device (qty 1) with "box" in PAGE 1 coordinates (0–1 of the whole sheet, top-left origin). If a device cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false.`;
-    const { data } = await callStage({
+    const instruction = `${view}${legendText}Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each device its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id), one count per located device (qty 1) with "box" in PAGE 1 coordinates (0–1 of the whole sheet, top-left origin). If a device cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false. ${DEVICE_REPLY_SHAPE}`;
+    return {
       promptKey: "takeoff_plan",
       pdfBase64: Buffer.from(pdf).toString("base64"),
       instruction,
-      schema: deviceVisionSchema,
+      schema: deviceVisionReplySchema as unknown as import("zod").ZodType<
+        import("@/lib/takeoff/aiSchemas").DeviceVisionResponse
+      >,
       refId: `lighting-${takeoffId}-devices-${target.sheet}`,
-    });
-    const allowed = new Set<string>(systems);
-    const { categoryOfItemType } = await import("@/lib/takeoff/itemTypes");
-    const { mergeDeviceDuplicates } = await import(
-      "@/lib/takeoff/evidence/deviceMerge"
-    );
-    page.deviceVision = mergeDeviceDuplicates(
-      data.devices
-        .filter((d) => d.context === "plan" || d.context === "detail")
-        // A system the reader was not asked for (or that is excluded) is not counted.
-        .filter((d) => allowed.has(d.system))
-        .map((d) => ({
-          system: d.system,
-          category:
-            d.category ??
-            categoryOfItemType(d.itemType) ??
-            (d.system === "electrical" || d.system === "lighting"
-              ? "unknown"
-              : d.system),
-          itemType: d.itemType ?? null,
-          symbol: d.symbol.trim().toUpperCase(),
-          definition: d.definition,
-          definitionSheet: d.definitionSheet,
-          action: d.action,
-          viewScope: d.scope?.trim().toUpperCase() || "BASE",
-          qty: d.ambiguous ? null : d.qty,
-          box: d.box,
-          ambiguous: d.ambiguous,
-          note: d.note,
-        })),
-    );
-    page.deviceVisionUnread = data.unreadRegions;
-    page.deviceVisionComplete = data.complete && !data.unreadRegions.length;
-    page.deviceVisionError = undefined;
-    page.deviceVisionAttempts = 0;
-  } catch (err) {
-    await rethrowIfRetryable(err);
-    page.deviceVisionError = err instanceof Error ? err.message : String(err);
-    page.deviceVisionAttempts = (page.deviceVisionAttempts ?? 0) + 1;
+    };
+  });
+  if (!r.ok && r.wait)
+    return `Devices on ${target.sheet} wait to retry (${r.message}).`;
+  page.deviceVisionSystems = systems;
+  page.deviceVisionVersion = DEVICE_VISION_VERSION;
+  if (!r.ok) {
+    // The persisted budget covered every retry layer: final until Retry.
+    page.deviceVisionError = r.message;
+    page.deviceVisionAttempts = MAX_AUTO_VISION_ATTEMPTS;
+    return `Devices on ${target.sheet} could not be read.`;
   }
+  const data = r.data;
+  const allowed = new Set<string>(systems);
+  const { categoryOfItemType } = await import("@/lib/takeoff/itemTypes");
+  const { mergeDeviceDuplicates } = await import(
+    "@/lib/takeoff/evidence/deviceMerge"
+  );
+  page.deviceVision = mergeDeviceDuplicates(
+    data.devices
+      .filter((d) => d.context === "plan" || d.context === "detail")
+      // A system the reader was not asked for (or that is excluded) is not counted.
+      .filter((d) => allowed.has(d.system))
+      .map((d) => ({
+        system: d.system,
+        category:
+          d.category ??
+          categoryOfItemType(d.itemType) ??
+          (d.system === "electrical" || d.system === "lighting"
+            ? "unknown"
+            : d.system),
+        itemType: d.itemType ?? null,
+        symbol: d.symbol.trim().toUpperCase(),
+        definition: d.definition,
+        definitionSheet: d.definitionSheet,
+        action: d.action,
+        viewScope: d.scope?.trim().toUpperCase() || "BASE",
+        qty: d.ambiguous ? null : d.qty,
+        box: d.box,
+        ambiguous: d.ambiguous,
+        note: d.note,
+      })),
+  );
+  page.deviceVisionUnread = data.unreadRegions;
+  page.deviceVisionComplete = data.complete && !data.unreadRegions.length;
+  page.deviceVisionError = undefined;
+  page.deviceVisionAttempts = 0;
   return `Picture-read selected devices on ${target.sheet}.`;
 }
 
@@ -1634,8 +2098,10 @@ async function readDevicesByPicture(
 export async function resetFailedVision(takeoffId: number): Promise<number> {
   const pages = await loadPages(takeoffId);
   let n = 0;
+  const { resetTaskBudgets } = await import("./readerRuntime");
   for (const p of pages) {
-    let changed = false;
+    // A fresh persisted AI budget for every failed/waiting task.
+    let changed = resetTaskBudgets(p);
     if (p.visionError) {
       p.visionError = null;
       p.vision = null;
@@ -1689,17 +2155,38 @@ async function markAllVisionUnavailable(
  * changes. No PDF reading, no model calls. Issued estimates are separate
  * immutable snapshots and are not touched.
  */
-export async function repriceProjectTakeoffs(projectId: number) {
+export type RepriceSummary = {
+  /** Draft takeoffs repriced now. */
+  repriced: number;
+  /** Still being read (or stopped): priced from the current book when built. */
+  pending: number;
+  failed: { id: number; error: string }[];
+};
+
+export async function repriceProjectTakeoffs(
+  projectId: number,
+): Promise<RepriceSummary> {
   const { db, S, eq } = await deps();
   const runs = await db
     .select({ id: S.lightingTakeoffs.id, status: S.lightingTakeoffs.status })
     .from(S.lightingTakeoffs)
     .where(eq(S.lightingTakeoffs.projectId, projectId));
-  let n = 0;
+  const out: RepriceSummary = { repriced: 0, pending: 0, failed: [] };
   for (const r of runs) {
-    if (r.status !== "ready") continue;
-    await buildAndStoreResult(r.id);
-    n++;
+    if (r.status === "failed" || r.status === "uploading") continue;
+    if (r.status !== "ready") {
+      out.pending++;
+      continue;
+    }
+    try {
+      await buildAndStoreResult(r.id);
+      out.repriced++;
+    } catch (e) {
+      out.failed.push({
+        id: r.id,
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
   }
-  return n;
+  return out;
 }

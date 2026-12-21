@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   advanceLightingTakeoffFn,
   getLightingTakeoff,
+  type LightingJobState,
   listLightingTakeoffs,
 } from "@/services/db/lightingTakeoffService";
 
@@ -26,6 +27,7 @@ export const LIGHTING_STATUS_LABEL: Record<string, string> = {
   building: "Building estimate",
   ready: "Ready",
   failed: "Failed",
+  stopped: "Stopped",
 };
 
 export function useLightingTakeoffs(projectId: number) {
@@ -51,6 +53,8 @@ export function useLightingDriver(
   const qc = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [job, setJob] = useState<LightingJobState | null>(null);
+  const [stalled, setStalled] = useState(false);
   // The previous loop, so a remount waits for it instead of stalling or
   // sending overlapping requests.
   const previous = useRef<Promise<void>>(Promise.resolve());
@@ -66,11 +70,14 @@ export function useLightingDriver(
       try {
         // The server's background worker does the processing; this loop only
         // reports progress, so closing the tab does not stop the takeoff.
+        // Ends on every terminal outcome (ready, partial draft, stopped).
         for (let i = 0; i < 5000 && !cancelled; i++) {
           const r = await advanceLightingTakeoffFn({
             data: { projectId, takeoffId: id },
           });
           setMessage(r.message);
+          setJob(r.job);
+          setStalled(r.stalled);
           void qc.invalidateQueries({
             queryKey: lightingTakeoffKey(projectId, id),
           });
@@ -90,5 +97,5 @@ export function useLightingDriver(
     };
   }, [processing, id, projectId, qc]);
 
-  return { message, error };
+  return { message, error, job, stalled };
 }

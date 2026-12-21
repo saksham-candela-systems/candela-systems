@@ -1,0 +1,232 @@
+- generic [active] [ref=f2e1]:
+  - generic [ref=f2e2]:
+    - generic [ref=f2e6]:
+      - list [ref=f2e8]:
+        - listitem [ref=f2e9]:
+          - button [ref=f2e10]
+      - generic [ref=f2e15]:
+        - generic [ref=f2e16]:
+          - generic: Navigation
+          - list [ref=f2e18]:
+            - listitem [ref=f2e19]:
+              - link "Projects" [ref=f2e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f2e128]:
+              - link "Manager View" [ref=f2e129] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f2e31]:
+              - link "Drafts" [ref=f2e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f2e36]:
+              - link "Audits & Files" [ref=f2e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f2e42]:
+              - link "Equipment & Material Prices" [ref=f2e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f2e46]:
+              - link "Installation Time" [ref=f2e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f2e51]:
+              - link "Vendors & Packages" [ref=f2e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f2e57]:
+              - link "Approvals" [ref=f2e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f2e63]:
+              - link "Settings" [ref=f2e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f2e68]:
+              - link "Profile" [ref=f2e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f2e74]:
+          - generic: Tools
+          - list [ref=f2e76]:
+            - listitem [ref=f2e77]:
+              - link "Lumen AI" [ref=f2e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f2e86]:
+              - link "Background jobs" [ref=f2e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f2e92]:
+              - link "Price Book" [ref=f2e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=f2e99]
+    - main [ref=f2e102]:
+      - generic [ref=f2e103]:
+        - generic [ref=f2e104]:
+          - generic [ref=f2e105]:
+            - button "Toggle Sidebar" [ref=f2e106]
+            - separator [ref=f2e108]
+            - navigation "breadcrumb" [ref=f2e109]:
+              - list [ref=f2e110]:
+                - listitem [ref=f2e111]:
+                  - generic [ref=f2e112]: Candela Systems
+                - listitem [ref=f2e113]
+                - listitem [ref=f2e116]:
+                  - link "Drawing Takeoff" [disabled] [ref=f2e117]
+          - textbox "Search projects…" [ref=f2e119]
+        - main [ref=f2e120]:
+          - generic [ref=f2e122]:
+            - generic [ref=f2e123]:
+              - link "Back to quote" [ref=f2e124] [cursor=pointer]:
+                - /url: /quote/155
+              - heading "Drawing Takeoff" [level=1] [ref=f2e125]
+              - button "All takeoffs" [ref=f2e126]
+            - generic [ref=f2e134]:
+              - generic [ref=f2e135]:
+                - generic [ref=f2e136]:
+                  - generic [ref=f2e137]:
+                    - generic [ref=f2e138]: "Bid takeoff #88"
+                    - generic [ref=f2e139]: Started 12/21/2026, 9:30:37 AM · 7 files
+                  - generic [ref=f2e140]: Stopped
+                  - generic [ref=f2e141]:
+                    - button "Resume reading" [ref=f2e293]
+                    - button "Reprice" [disabled]
+                    - button "Export Excel" [disabled]
+                - generic [ref=f2e143]:
+                  - generic [ref=f2e144]:
+                    - generic [ref=f2e148]:
+                      - generic [ref=f2e151]: Building estimate
+                      - generic [ref=f2e152]: · Cannot convert undefined or null to object
+                    - generic [ref=f2e153]:
+                      - generic [ref=f2e154]:
+                        - generic [ref=f2e155]: Text pages (rules)
+                        - generic [ref=f2e156]: 1686 of 1686
+                      - generic [ref=f2e157]:
+                        - generic [ref=f2e158]: Picture tasks (AI)
+                        - generic [ref=f2e159]: 52 done · 0 left
+                        - generic [ref=f2e160]: 44 sheet(s) not relevant · 5 uncertain (read)
+                      - generic [ref=f2e161]:
+                        - generic [ref=f2e162]: Worker
+                        - generic [ref=f2e163]: failed
+                        - generic [ref=f2e294]: Heartbeat 1 min ago · 47 steps
+                      - generic [ref=f2e164]:
+                        - generic [ref=f2e165]: Last saved progress
+                        - generic [ref=f2e166]: 19s ago
+                        - generic [ref=f2e167]: 4 AI call(s) so far
+                    - generic [ref=f2e168]:
+                      - generic [ref=f2e169]: "Lighting plans: 3/3"
+                      - generic [ref=f2e170]: "Device sheets: 49/49"
+                    - paragraph [ref=f2e171]: Time so far — download 2.8s, PDF open 0.2s, text 0.0s, graphics 0.0s, page subsets 3.3s, AI 67s, database 12s.
+                  - alert [ref=f2e295]:
+                    - generic [ref=f2e296]: Reading stopped
+                    - generic [ref=f2e297]: Cannot convert undefined or null to object Saved pages are kept — Resume reading continues from them.
+              - generic [ref=f2e172]:
+                - tablist [ref=f2e173]:
+                  - tab "Lighting estimate" [ref=f2e174]
+                  - tab "Fixture schedule count" [ref=f2e175]
+                  - tab "Review (0)" [ref=f2e176]
+                  - tab "Files" [selected] [ref=f2e177]
+                  - tab "Sheets" [ref=f2e178]
+                  - tab "Rates & markups" [ref=f2e179]
+                - tabpanel "Files" [ref=f2e180]:
+                  - generic [ref=f2e181]:
+                    - generic [ref=f2e182]:
+                      - generic [ref=f2e183]: Project system scope
+                      - generic [ref=f2e184]: Confirmed per system. Excluded systems need a reason.
+                    - generic [ref=f2e185]:
+                      - generic [ref=f2e186]:
+                        - generic [ref=f2e187]: Electrical
+                        - generic [ref=f2e188]: In scope
+                        - button "Include" [ref=f2e189]
+                        - textbox "Reason to exclude" [ref=f2e190]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e191]:
+                        - generic [ref=f2e192]: Lighting
+                        - generic [ref=f2e193]: In scope
+                        - button "Include" [ref=f2e194]
+                        - textbox "Reason to exclude" [ref=f2e195]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e196]:
+                        - generic [ref=f2e197]: Fire alarm
+                        - generic [ref=f2e198]: Not confirmed
+                        - button "Include" [ref=f2e199]
+                        - textbox "Reason to exclude" [ref=f2e200]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e201]:
+                        - generic [ref=f2e202]: Communications / data
+                        - generic [ref=f2e203]: Not confirmed
+                        - button "Include" [ref=f2e204]
+                        - textbox "Reason to exclude" [ref=f2e205]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e206]:
+                        - generic [ref=f2e207]: Security
+                        - generic [ref=f2e208]: Not confirmed
+                        - button "Include" [ref=f2e209]
+                        - textbox "Reason to exclude" [ref=f2e210]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e211]:
+                        - generic [ref=f2e212]: AV
+                        - generic [ref=f2e213]: Not confirmed
+                        - button "Include" [ref=f2e214]
+                        - textbox "Reason to exclude" [ref=f2e215]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e216]:
+                        - generic [ref=f2e217]: Theatrical
+                        - generic [ref=f2e218]: In scope
+                        - button "Include" [ref=f2e219]
+                        - textbox "Reason to exclude" [ref=f2e220]
+                        - button "Exclude" [disabled]
+                      - generic [ref=f2e221]:
+                        - generic [ref=f2e222]: Rigging
+                        - generic [ref=f2e223]: Not confirmed
+                        - button "Include" [ref=f2e224]
+                        - textbox "Reason to exclude" [ref=f2e225]
+                        - button "Exclude" [disabled]
+                  - table [ref=f2e229]:
+                    - rowgroup [ref=f2e230]:
+                      - row [ref=f2e231]:
+                        - columnheader "File" [ref=f2e232]
+                        - columnheader "Classified as" [ref=f2e233]
+                        - columnheader "Why" [ref=f2e234]
+                        - columnheader "Pages read" [ref=f2e235]
+                        - columnheader "Identical copies" [ref=f2e236]
+                    - rowgroup [ref=f2e237]:
+                      - row [ref=f2e238]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/.DS_Store" [ref=f2e239]
+                        - cell "unsupported · ignored" [ref=f2e240]
+                        - cell ".ds_store files are not drawings or specifications." [ref=f2e242]
+                        - cell "—" [ref=f2e243]
+                        - cell "—" [ref=f2e244]
+                      - row [ref=f2e245]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/001113-NFA-ADVERTISEMENT FOR BIDS.pdf" [ref=f2e246]
+                        - cell "admin · ignored" [ref=f2e247]
+                        - cell "Administrative document (bond, advertisement or letter)." [ref=f2e249]
+                        - cell "skipped" [ref=f2e250]
+                        - cell "—" [ref=f2e251]
+                      - row [ref=f2e252]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/NFA North - BID SET - Combine.pdf" [ref=f2e253]
+                        - cell "drawings" [ref=f2e254]
+                        - cell "Drawing set (title block sheet numbers)." [ref=f2e256]
+                        - cell "96 / 96" [ref=f2e257]
+                        - cell "—" [ref=f2e258]
+                      - row [ref=f2e259]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/Receipt for NFA North Auditorium Renovation.pdf" [ref=f2e260]
+                        - cell "admin · ignored" [ref=f2e261]
+                        - cell "No drawing sheets or specification sections found." [ref=f2e263]
+                        - cell "skipped" [ref=f2e264]
+                        - cell "—" [ref=f2e265]
+                      - row [ref=f2e266]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/SECTION 002113 - INSTRUCTIONS TO BIDDERS.pdf" [ref=f2e267]
+                        - cell "admin · ignored" [ref=f2e268]
+                        - cell "Administrative document (bond, advertisement or letter)." [ref=f2e270]
+                        - cell "skipped" [ref=f2e271]
+                        - cell "—" [ref=f2e272]
+                      - row [ref=f2e273]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/VOLUME 1 FINAL.pdf" [ref=f2e274]
+                        - cell "specs" [ref=f2e275]
+                        - cell "Project manual / specifications." [ref=f2e277]
+                        - cell "732 / 732" [ref=f2e278]
+                        - cell "—" [ref=f2e279]
+                      - row [ref=f2e280]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/VOLUME 2 FINAL.pdf" [ref=f2e281]
+                        - cell "specs" [ref=f2e282]
+                        - cell "Project manual / specifications." [ref=f2e284]
+                        - cell "762 / 762" [ref=f2e285]
+                        - cell "—" [ref=f2e286]
+                  - generic [ref=f2e288]:
+                    - generic [ref=f2e289]:
+                      - generic [ref=f2e290]: Page dispositions
+                      - generic [ref=f2e291]: "What happened to every stored page: text, picture reading and whether it was sent to the device reader (with the reason)."
+                    - button "Show pages" [ref=f2e292]
+  - region "Notifications alt+T"

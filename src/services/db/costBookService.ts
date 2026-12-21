@@ -220,8 +220,7 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
       await db
         .delete(S.projectCostBooks)
         .where(eq(S.projectCostBooks.projectId, data.projectId));
-      await repriceAfterRateChange(data.projectId);
-      return { ok: true, repriced: true };
+      return { ok: true, ...(await repriceAfterRateChange(data.projectId)) };
     }
     const [set] = await db
       .select()
@@ -246,8 +245,7 @@ export const selectProjectCostBook = createServerFn({ method: "POST" })
         },
       });
     // Saved takeoffs are repriced now from their stored quantities.
-    await repriceAfterRateChange(data.projectId);
-    return { ok: true, repriced: true };
+    return { ok: true, ...(await repriceAfterRateChange(data.projectId)) };
   });
 
 /** Shows exactly how a description would resolve, with match reasons. */
@@ -393,26 +391,52 @@ export const saveCompanyRate = createServerFn({ method: "POST" })
  * once (stored quantities, no re-reading). A repricing failure never undoes
  * the saved rate.
  */
-async function repriceAfterRateChange(projectId: number | null) {
+async function repriceAfterRateChange(projectId: number | null): Promise<{
+  /** "repriced" only when every draft was repriced now. */
+  repriceStatus: "repriced" | "pending" | "failed" | "none";
+  repriced: number;
+  pending: number;
+  failed: number;
+  repriceError: string | null;
+}> {
+  const sum = { repriced: 0, pending: 0, failed: 0 };
+  let repriceError: string | null = null;
   try {
     const { repriceProjectTakeoffs } = await import(
       "@/server/takeoff/lightingPackage"
     );
-    if (projectId) {
-      await repriceProjectTakeoffs(projectId);
-      return;
+    let ids: number[] = projectId ? [projectId] : [];
+    if (!projectId) {
+      const { db, S } = await deps();
+      ids = (
+        await db
+          .select({ projectId: S.projectCostBooks.projectId })
+          .from(S.projectCostBooks)
+      ).map((r) => r.projectId);
     }
-    const { db, S } = await deps();
-    const rows = await db
-      .select({ projectId: S.projectCostBooks.projectId })
-      .from(S.projectCostBooks);
-    for (const r of rows) await repriceProjectTakeoffs(r.projectId);
+    for (const id of ids) {
+      const r = await repriceProjectTakeoffs(id);
+      sum.repriced += r.repriced;
+      sum.pending += r.pending;
+      sum.failed += r.failed.length;
+      repriceError ??= r.failed[0]?.error ?? null;
+    }
   } catch (e) {
-    console.error(
-      "Reprice after rate change failed:",
-      e instanceof Error ? e.message : e,
-    );
+    sum.failed++;
+    repriceError = e instanceof Error ? e.message : String(e);
+    console.error("Reprice after rate change failed:", repriceError);
   }
+  return {
+    repriceStatus: sum.failed
+      ? "failed"
+      : sum.pending
+        ? "pending"
+        : sum.repriced
+          ? "repriced"
+          : "none",
+    ...sum,
+    repriceError,
+  };
 }
 
 export const listCompanyRateHistory = createServerFn({ method: "GET" })

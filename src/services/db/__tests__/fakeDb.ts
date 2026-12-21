@@ -492,7 +492,13 @@ class InsertBuilder {
               targets.every((k) => same(r[k], row[k])),
             );
             if (hit) {
-              Object.assign(hit, opts.set);
+              // sql`excluded.col` (see fakeSql.excludedSql) takes the
+              // inserted row's value, like Postgres.
+              const set: Row = {};
+              for (const [k, v] of Object.entries(opts.set))
+                set[k] =
+                  v && typeof v === "object" && "__excluded" in v ? row[k] : v;
+              Object.assign(hit, set);
               out.push({ ...hit });
             } else out.push({ ...this.db.insertRow(this.table, row) });
           }

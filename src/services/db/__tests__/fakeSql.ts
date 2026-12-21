@@ -72,3 +72,9 @@ export const like = (col: unknown, pattern: string): Cond => ({
 });
 export const asc = (col: unknown): Order => ({ kind: "asc", col });
 export const desc = (col: unknown): Order => ({ kind: "desc", col });
+
+/** Test `sql` tag: `excluded.<col>` becomes a marker FakeDb upserts resolve. */
+export const excludedSql = (strings: TemplateStringsArray | string[]) => {
+  const text = Array.isArray(strings) ? strings.join("") : String(strings);
+  return /excluded\./.test(text) ? { __excluded: true } : 0;
+};

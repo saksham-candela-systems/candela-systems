@@ -34,6 +34,8 @@ export type PackageFile = {
   specScanned?: number;
   /** Other copies (in the zip or folder) with the same bytes. */
   duplicates: string[];
+  /** What happens to this file's pages (shown in Files), e.g. "page 1 cover; 2–96 drawings". */
+  disposition?: string;
 };
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -161,6 +163,35 @@ export type PageRecord = {
   /** Failed picture attempts since the last explicit retry (auto-retry is bounded). */
   visionAttempts?: number;
   deviceVisionAttempts?: number;
+  /**
+   * Persisted AI budget per page task (calls + elapsed time across every
+   * retry layer). See server/takeoff/readerRuntime.ts.
+   */
+  aiTasks?: Record<
+    string,
+    {
+      status: "waiting" | "done" | "failed";
+      calls: number;
+      elapsedMs: number;
+      failures: number;
+      lastError: string | null;
+      retryAt: string | null;
+    }
+  >;
+  /** Relevance triage for the selected-system device reader. */
+  deviceTriage?: DeviceTriage;
+};
+
+/**
+ * Whether a drawing page is sent to the device picture reader and why.
+ * include = discipline or page content shows selected device scope;
+ * uncertain = cannot be told from text (scan / unclassified plan view), read;
+ * exclude = content and view show no selected device scope, not read.
+ */
+export type DeviceTriage = {
+  disposition: "include" | "uncertain" | "exclude";
+  reason: string;
+  systems: string[];
 };
 
 /** One graphic device observation from the selected-system picture reader. */

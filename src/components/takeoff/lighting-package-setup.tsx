@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import {
   BidPackagePicker,
   type PreparedPackage,
+  type UploadResume,
+  UploadInterruptedError,
   uploadBidPackage,
 } from "@/components/takeoff/bid-package";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -94,16 +96,21 @@ export function LightingPackageSetup({
     total: number;
   } | null>(null);
 
+  const [resume, setResume] = useState<UploadResume | null>(null);
   const start = async () => {
     if (!pkg) return;
     try {
       const id = await uploadBidPackage(projectId, pkg, {
         useVision,
+        resume,
         onProgress: (done, total) => setProgress({ done, total }),
       });
+      setResume(null);
       qc.invalidateQueries({ queryKey: lightingTakeoffsKey(projectId) });
       onCreated(id);
     } catch (e) {
+      // Keep the created takeoff and stored parts: Retry continues.
+      if (e instanceof UploadInterruptedError) setResume(e.resume);
       toast.error(e instanceof Error ? e.message : "Upload failed.");
       setProgress(null);
     }
@@ -113,7 +120,10 @@ export function LightingPackageSetup({
     <div className="flex flex-col gap-4">
       <BidPackagePicker
         value={pkg}
-        onChange={setPkg}
+        onChange={(p) => {
+          setPkg(p);
+          setResume(null);
+        }}
         disabled={progress !== null}
       />
       <VisionOption
@@ -126,7 +136,8 @@ export function LightingPackageSetup({
   );
   const button = (
     <Button disabled={!pkg || progress !== null} onClick={start}>
-      <IconUpload className="size-4" /> Upload and read drawings
+      <IconUpload className="size-4" />{" "}
+      {resume ? "Retry upload (continue)" : "Upload and read drawings"}
     </Button>
   );
 

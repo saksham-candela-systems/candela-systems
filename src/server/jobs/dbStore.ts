@@ -32,8 +32,21 @@ const toRow = (r: Raw): JobRow => ({
   attempts: Number(r.attempts),
 });
 
+/**
+ * Background loops name themselves `worker-v<N>-…`. A loop started by older
+ * code (still alive after a hot reload, or an old instance during a rolling
+ * deploy) would run stale step logic, so it may not claim jobs.
+ */
+export const MIN_WORKER_VERSION = 3;
+export function ownerMayClaim(owner: string): boolean {
+  if (!owner.startsWith("worker-")) return true; // tests / tools
+  const v = /^worker-v(\d+)-/.exec(owner);
+  return !!v && Number(v[1]) >= MIN_WORKER_VERSION;
+}
+
 export const dbJobStore: JobStore = {
   async claim(owner, leaseMs, jobId) {
+    if (!ownerMayClaim(owner)) return null;
     const { db, sql } = await deps();
     const secs = Math.ceil(leaseMs / 1000);
     const res = await db.execute(sql`
@@ -69,21 +82,41 @@ export const dbJobStore: JobStore = {
     return (res as unknown as { rows: Raw[] }).rows.length > 0;
   },
 
+  async checkpoint(jobId, owner, r, leaseMs) {
+    const { db, sql } = await deps();
+    const secs = Math.ceil(leaseMs / 1000);
+    const res = await db.execute(sql`
+      UPDATE background_jobs SET
+        steps_done = steps_done + 1,
+        progress_at = now(),
+        attempts = 0,
+        last_message = ${r.message.slice(0, 2000)},
+        last_error = NULL,
+        error_kind = NULL,
+        lease_until = now() + make_interval(secs => ${secs}),
+        heartbeat_at = now(),
+        updated_at = now()
+      WHERE id = ${jobId} AND lease_owner = ${owner} AND status = 'running'
+      RETURNING id`);
+    return (res as unknown as { rows: Raw[] }).rows.length > 0;
+  },
+
   async completeStep(jobId, owner, r) {
     const { db, sql } = await deps();
     const res = await db.execute(sql`
       UPDATE background_jobs SET
         status = ${r.partial ? "partial" : r.done ? "done" : "running"},
         steps_done = steps_done + 1,
+        progress_at = now(),
         attempts = 0,
         last_message = ${r.message.slice(0, 2000)},
         last_error = NULL,
         error_kind = NULL,
         lease_owner = NULL,
         lease_until = NULL,
-        next_run_at = now(),
+        next_run_at = ${r.delayUntil ?? new Date()},
         updated_at = now()
-      WHERE id = ${jobId} AND lease_owner = ${owner}
+      WHERE id = ${jobId} AND lease_owner = ${owner} AND status = 'running'
       RETURNING id`);
     return (res as unknown as { rows: Raw[] }).rows.length > 0;
   },
@@ -117,7 +150,12 @@ export const dbJobStore: JobStore = {
   async fail(
     jobId,
     owner,
-    e: { kind: ErrorKind; message: string; retryAt: Date | null },
+    e: {
+      kind: ErrorKind;
+      message: string;
+      retryAt: Date | null;
+      detail?: string;
+    },
   ) {
     const { db, sql } = await deps();
     const status = e.retryAt
@@ -125,17 +163,37 @@ export const dbJobStore: JobStore = {
       : e.kind === "configuration"
         ? "blocked"
         : "failed";
+    // A terminal job and its takeoff change together: a lighting takeoff is
+    // never left "reading" without a runnable job. It becomes "stopped" with
+    // the stage to resume from and the actionable error.
+    const stopped = status === "queued" ? null : status;
+    const shown = (
+      status === "blocked" ? `Blocked: ${e.message}` : e.message
+    ).slice(0, 2000);
     await db.execute(sql`
-      UPDATE background_jobs SET
-        status = ${status},
-        attempts = attempts + ${e.kind === "transient" ? 1 : 0},
-        last_error = ${e.message.slice(0, 2000)},
-        error_kind = ${e.kind},
-        lease_owner = NULL,
-        lease_until = NULL,
-        next_run_at = ${e.retryAt ?? new Date()},
+      WITH j AS (
+        UPDATE background_jobs SET
+          status = ${status},
+          attempts = attempts + ${e.kind === "transient" ? 1 : 0},
+          last_error = ${(e.detail ? `${e.message}\n${e.detail}` : e.message).slice(0, 4000)},
+          error_kind = ${e.kind},
+          lease_owner = NULL,
+          lease_until = NULL,
+          next_run_at = ${e.retryAt ?? new Date()},
+          updated_at = now()
+        WHERE id = ${jobId} AND lease_owner = ${owner} AND status = 'running'
+        RETURNING kind, target_id
+      )
+      UPDATE lighting_takeoffs t SET
+        resume_status = t.status,
+        status = 'stopped',
+        error = ${shown},
         updated_at = now()
-      WHERE id = ${jobId} AND lease_owner = ${owner}`);
+      FROM j
+      WHERE ${stopped !== null}
+        AND j.kind = 'lighting'
+        AND t.id = j.target_id
+        AND t.status IN ('extracting', 'vision', 'trades', 'building')`);
   },
 };
 
@@ -144,6 +202,16 @@ export const dbJobStore: JobStore = {
  * existing job; a failed/blocked job is resumed from its checkpoint instead
  * of being restarted.
  */
+/** Terminal job states an explicit Resume / Retry requeues (partial included). */
+const RESUMABLE = new Set([
+  "failed",
+  "blocked",
+  "done",
+  "partial",
+  "cancelled",
+]);
+export const TERMINAL_JOB = RESUMABLE;
+
 export async function enqueueJob(input: {
   kind: JobKind;
   targetId: number;
@@ -169,18 +237,14 @@ export async function enqueueJob(input: {
     .select()
     .from(S.backgroundJobs)
     .where(eq(S.backgroundJobs.idempotencyKey, input.idempotencyKey));
-  if (
-    input.resume &&
-    existing &&
-    (existing.status === "failed" ||
-      existing.status === "blocked" ||
-      existing.status === "done")
-  ) {
+  if (input.resume && existing && RESUMABLE.has(existing.status)) {
     const [resumed] = await db
       .update(S.backgroundJobs)
       .set({
         status: "queued",
         attempts: 0,
+        leaseOwner: null,
+        leaseUntil: null,
         nextRunAt: new Date(),
         lastError: null,
         errorKind: null,
@@ -207,4 +271,33 @@ export async function jobFor(kind: JobKind, targetId: number) {
     .orderBy(desc(S.backgroundJobs.id))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Cancel: the job leaves the runnable set at once. A worker still running a
+ * step loses its lease (heartbeat / guarded writes require status running),
+ * so nothing it does afterwards is committed. Saved pages are kept.
+ */
+export async function cancelJob(jobId: number, reason: string) {
+  const { db, sql } = await deps();
+  await db.execute(sql`
+    WITH j AS (
+      UPDATE background_jobs SET
+        status = 'cancelled',
+        lease_owner = NULL,
+        lease_until = NULL,
+        last_error = ${reason.slice(0, 2000)},
+        error_kind = NULL,
+        updated_at = now()
+      WHERE id = ${jobId} AND status IN ('queued', 'running')
+      RETURNING kind, target_id
+    )
+    UPDATE lighting_takeoffs t SET
+      resume_status = t.status,
+      status = 'stopped',
+      error = ${reason.slice(0, 2000)},
+      updated_at = now()
+    FROM j
+    WHERE j.kind = 'lighting' AND t.id = j.target_id
+      AND t.status IN ('extracting', 'vision', 'trades', 'building')`);
 }

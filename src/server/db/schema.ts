@@ -2264,7 +2264,9 @@ export type LightingTakeoffStatus =
   | "trades"
   | "building"
   | "ready"
-  | "failed";
+  | "failed"
+  /** Reading stopped (failed/blocked/cancelled job); `resumeStatus` is the checkpoint stage. */
+  | "stopped";
 
 export const lightingTakeoffs = pgTable("lighting_takeoffs", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -2288,6 +2290,10 @@ export const lightingTakeoffs = pgTable("lighting_takeoffs", {
   /** JSON string[] — intake messages (unzip, duplicates). */
   intakeLog: text("intake_log").notNull().default("[]"),
   error: text("error"),
+  /** Stage to continue from when status is "stopped". */
+  resumeStatus: text("resume_status").$type<LightingTakeoffStatus>(),
+  /** JSON `ReadingProgress` — stage, planned/done tasks, timings. */
+  progress: text("progress"),
   createdBy: text("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -2485,12 +2491,22 @@ export const backgroundJobs = pgTable(
     projectId: integer("project_id"),
     idempotencyKey: text("idempotency_key").notNull().unique(),
     status: text("status")
-      .$type<"queued" | "running" | "done" | "partial" | "failed" | "blocked">()
+      .$type<
+        | "queued"
+        | "running"
+        | "done"
+        | "partial"
+        | "failed"
+        | "blocked"
+        | "cancelled"
+      >()
       .notNull()
       .default("queued"),
     leaseOwner: text("lease_owner"),
     leaseUntil: timestamp("lease_until"),
     heartbeatAt: timestamp("heartbeat_at"),
+    /** Last time a step committed progress (no-progress detection). */
+    progressAt: timestamp("progress_at"),
     stepsDone: integer("steps_done").notNull().default(0),
     attempts: integer("attempts").notNull().default(0),
     nextRunAt: timestamp("next_run_at").notNull().defaultNow(),

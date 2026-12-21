@@ -9,7 +9,21 @@ import type { PackageFileKind } from "./types";
 export type RawEntry = { path: string; bytes: Uint8Array };
 
 const MAX_DEPTH = 4;
-const MAX_ENTRIES = 2000;
+/** Raw entries a package may expand to (before junk filtering / de-duplication). */
+export const MAX_ENTRIES = 2000;
+/** Distinct files one takeoff accepts (the server enforces the same number). */
+export const MAX_PACKAGE_FILES = 300;
+
+/** OS metadata that is never part of a bid package (loose or zipped). */
+export function isJunkEntry(path: string): boolean {
+  const name = path.split("/").pop() ?? path;
+  return (
+    path.startsWith("__MACOSX/") ||
+    path.includes("/__MACOSX/") ||
+    /^\.DS_Store$|^Thumbs\.db$|^desktop\.ini$|^\._/i.test(name) ||
+    /^~\$/.test(name)
+  );
+}
 
 function isZip(path: string, bytes: Uint8Array): boolean {
   return (
@@ -31,6 +45,10 @@ export function expandEntries(
 ): RawEntry[] {
   const out: RawEntry[] = [];
   for (const e of entries) {
+    if (isJunkEntry(e.path)) {
+      log.push(`Ignored system file "${e.path}".`);
+      continue;
+    }
     if (isZip(e.path, e.bytes) && depth < MAX_DEPTH) {
       let inner: Record<string, Uint8Array>;
       try {
@@ -40,13 +58,7 @@ export function expandEntries(
         continue;
       }
       const children = Object.entries(inner)
-        .filter(
-          ([p, b]) =>
-            !p.endsWith("/") &&
-            b.length > 0 &&
-            !p.startsWith("__MACOSX/") &&
-            !/(^|\/)\.DS_Store$/.test(p),
-        )
+        .filter(([p, b]) => !p.endsWith("/") && b.length > 0 && !isJunkEntry(p))
         .map(([p, b]) => ({ path: `${e.path}/${p}`, bytes: b }));
       log.push(`Unzipped "${e.path}" (${children.length} files).`);
       out.push(...expandEntries(children, depth + 1, log));
@@ -54,7 +66,9 @@ export function expandEntries(
       out.push(e);
     }
     if (out.length > MAX_ENTRIES)
-      throw new Error(`The package has more than ${MAX_ENTRIES} files.`);
+      throw new Error(
+        `The package expands to more than ${MAX_ENTRIES} files. Upload the drawings, addenda and specifications only.`,
+      );
   }
   return out;
 }
@@ -106,6 +120,12 @@ export function classifyFile(input: {
   firstPageText: string | null;
   sheetLike?: boolean;
   pageCount?: number | null;
+  /** Sampled pages have (almost) no text layer — a scan. */
+  scanned?: boolean;
+  /** Most sampled pages are drawing-sized (larger than 11×17). */
+  largeFormat?: boolean;
+  /** Sampled pages after page 1 that carry a drawing sheet number. */
+  laterSheetPages?: number;
 }): { kind: PackageFileKind; reason: string; addendumNo: number | null } {
   const name = input.name;
   const lower = name.toLowerCase();
@@ -141,11 +161,39 @@ export function classifyFile(input: {
       addendumNo: addNo,
     };
 
+  const adminName =
+    /advert|invitation|bond|receipt|letter|bid form|proposal|instruction|notice|agreement|contract|insurance|w-?9|addressed/i.test(
+      name,
+    );
+  // A combined set often opens with an invitation / cover sheet: drawing
+  // sheets on later pages make it a drawing set, never an admin document.
+  const laterDrawings =
+    (input.laterSheetPages ?? 0) >= 2 ||
+    ((input.laterSheetPages ?? 0) >= 1 && !!input.largeFormat);
+  if (laterDrawings && !input.sheetLike)
+    return {
+      kind: "drawings",
+      reason: `Drawing set (sheet numbers on later pages; page 1 is a cover).`,
+      addendumNo: null,
+    };
+  // A scan has no text to classify by: unless its NAME says it is an admin
+  // document it is read as drawings (sheet numbers read by picture), so a
+  // scanned "001.pdf" set is never skipped.
+  if (input.scanned && !input.sheetLike && !adminName)
+    return {
+      kind: "drawings",
+      reason: input.largeFormat
+        ? "Scanned drawing-size PDF (no text layer) — sheets identified by picture."
+        : "Scanned PDF (no text layer) — pages identified by picture; non-drawing pages are reported.",
+      addendumNo: null,
+    };
+
   if (
     /advertisement|invitation to bid|bid bond|performance bond|payment bond|cover letter|notice to bidders/i.test(
       both.slice(0, 1500),
     ) &&
-    !input.sheetLike
+    !input.sheetLike &&
+    !input.largeFormat
   )
     return {
       kind: "admin",
@@ -179,9 +227,27 @@ export function classifyFile(input: {
       addendumNo: null,
     };
 
+  if (input.largeFormat)
+    return {
+      kind: "drawings",
+      reason: "Drawing-size pages (no sheet numbers found in the text).",
+      addendumNo: null,
+    };
+
   return {
     kind: "admin",
     reason: "No drawing sheets or specification sections found.",
     addendumNo: null,
   };
+}
+
+/** Pages sampled to classify a PDF: first two plus up to six spread across it. */
+export function classificationSample(pageCount: number): number[] {
+  const out = new Set<number>([1, 2].filter((n) => n <= pageCount));
+  const spread = Math.min(6, Math.max(0, pageCount - 2));
+  for (let i = 1; i <= spread; i++)
+    out.add(
+      Math.min(pageCount, 2 + Math.round((i * (pageCount - 2)) / spread)),
+    );
+  return [...out].sort((a, b) => a - b);
 }

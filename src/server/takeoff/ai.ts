@@ -125,6 +125,8 @@ export type StageCall<T> = {
   refId: string;
   /** Max provider calls this call may make (shared unit budget). */
   budget?: number;
+  /** Per-request timeout; capped by the task's remaining time budget. */
+  timeoutMs?: number;
   /** Same immutable prompt snapshot used for the cache key and provenance. */
   prompt?: import("@/services/ai/promptLoader").LoadedPrompt;
 };
@@ -147,22 +149,26 @@ type MessagesClient = {
   models?: { retrieve: (id: string) => Promise<{ id: string }> };
 };
 
-let clientFactory: (refId: string) => Promise<MessagesClient> = async (
-  refId,
-) => {
+let clientFactory: (
+  refId: string,
+  timeoutMs?: number,
+) => Promise<MessagesClient> = async (refId, timeoutMs) => {
   const { createAnthropicClient } = await import("@/server/httpLog");
   return (await createAnthropicClient(
     apiKey() as string,
     { module: "drawing-takeoff", refId },
     {
       maxRetries: 0,
-      timeoutMs: refId === "ai-config-check" ? 30_000 : REQUEST_TIMEOUT_MS,
+      timeoutMs:
+        refId === "ai-config-check"
+          ? 30_000
+          : Math.min(timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS),
     },
   )) as unknown as MessagesClient;
 };
 /** Test hook: inject a mocked provider. */
 export function __setClientFactoryForTests(
-  fn: (refId: string) => Promise<MessagesClient>,
+  fn: (refId: string, timeoutMs?: number) => Promise<MessagesClient>,
 ) {
   clientFactory = fn;
 }
@@ -186,7 +192,7 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
       makeErrorInfo("key_missing", { ...ctx, attempts: 0 }),
     );
   }
-  const client = await clientFactory(call.refId);
+  const client = await clientFactory(call.refId, call.timeoutMs);
 
   const maxCalls = Math.max(
     1,

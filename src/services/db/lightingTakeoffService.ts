@@ -99,8 +99,15 @@ export const createLightingTakeoff = createServerFn({ method: "POST" })
       .where(eq(S.projects.id, data.projectId));
     if (!project) throw new Error("That project no longer exists.");
     if (!data.files.length) throw new Error("The package has no files.");
-    if (data.files.length > 300)
-      throw new Error("A package can have at most 300 distinct files.");
+    const { MAX_PACKAGE_FILES, isJunkEntry } = await import(
+      "@/lib/takeoff/lighting/intake"
+    );
+    if (data.files.length > MAX_PACKAGE_FILES)
+      throw new Error(
+        `A package can have at most ${MAX_PACKAGE_FILES} distinct files (this one has ${data.files.length}).`,
+      );
+    data.files = data.files.filter((f) => !isJunkEntry(f.path));
+    if (!data.files.length) throw new Error("The package has no files.");
     const shas = new Set<string>();
     for (const f of data.files) {
       if (!/^[a-f0-9]{64}$/.test(f.sha256)) throw new Error("Bad file hash.");
@@ -213,10 +220,92 @@ async function acceptLightingJob(
   return job;
 }
 
+const PROCESSING = new Set(["extracting", "vision", "trades", "building"]);
+/** No committed progress for this long while the job is runnable = stalled. */
+const STALL_MS = 10 * 60_000;
+
+export type LightingJobState = {
+  status: string;
+  stepsDone: number;
+  attempts: number;
+  errorKind: string | null;
+  heartbeatAt: string | null;
+  progressAt: string | null;
+  nextRunAt: string | null;
+  leaseLive: boolean;
+};
+
+/**
+ * Keeps the takeoff and its job consistent: a reading takeoff always has a
+ * runnable or live-leased job. A finished (done/partial) job under a reading
+ * takeoff is requeued; a failed/blocked/cancelled one stops the takeoff with
+ * its error (resumable). Returns the job as it is now.
+ */
+async function reconcileLighting(run: {
+  id: number;
+  projectId: number;
+  status: string;
+}) {
+  const { jobFor, TERMINAL_JOB } = await import("@/server/jobs/dbStore");
+  let job = await jobFor("lighting", run.id);
+  if (!PROCESSING.has(run.status)) return { job, status: run.status };
+  if (!job || job.status === "done" || job.status === "partial") {
+    job = await acceptLightingJob(run.id, run.projectId, true);
+    return { job, status: run.status };
+  }
+  if (TERMINAL_JOB.has(job.status)) {
+    const { db, S, eq, and, inArray } = await deps();
+    // The job row may carry a diagnostic stack after the first line.
+    const lastError = job.lastError?.split("\n")[0] ?? null;
+    const error =
+      job.status === "blocked"
+        ? `Blocked: ${lastError ?? "configuration problem"}`
+        : job.status === "cancelled"
+          ? (lastError ?? "Reading was cancelled.")
+          : (lastError ?? "Background processing stopped.");
+    await db
+      .update(S.lightingTakeoffs)
+      .set({
+        status: "stopped",
+        resumeStatus: run.status as "extracting",
+        error,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(S.lightingTakeoffs.id, run.id),
+          inArray(S.lightingTakeoffs.status, [...PROCESSING] as "extracting"[]),
+        ),
+      );
+    return { job, status: "stopped" };
+  }
+  // queued / running: make sure this process's worker is polling.
+  const { wakeWorker } = await import("@/server/jobs/worker");
+  wakeWorker();
+  return { job, status: run.status };
+}
+
+function jobState(
+  job: Awaited<ReturnType<typeof import("@/server/jobs/dbStore").jobFor>>,
+): LightingJobState | null {
+  if (!job) return null;
+  return {
+    status: job.status,
+    stepsDone: job.stepsDone,
+    attempts: job.attempts,
+    errorKind: job.errorKind,
+    heartbeatAt: job.heartbeatAt?.toISOString() ?? null,
+    progressAt: job.progressAt?.toISOString() ?? null,
+    nextRunAt: job.nextRunAt?.toISOString() ?? null,
+    leaseLive: !!job.leaseUntil && job.leaseUntil.getTime() > Date.now(),
+  };
+}
+
 /**
  * Progress check. Processing runs in the server's background worker (it
- * continues after the tab closes); this only accepts/resumes the job and
- * reports its latest step.
+ * continues after the tab closes); this reconciles the job with the takeoff
+ * and reports progress. `done` is true for every terminal outcome (ready,
+ * partial draft, stopped, failed), so polling always ends.
  */
 export const advanceLightingTakeoffFn = createServerFn({ method: "POST" })
   .inputValidator((input: number | { projectId: number; takeoffId: number }) =>
@@ -227,33 +316,132 @@ export const advanceLightingTakeoffFn = createServerFn({ method: "POST" })
     const run = await loadRun(data.takeoffId);
     if (data.projectId !== null && run.projectId !== data.projectId)
       throw new Error("That takeoff belongs to another project.");
-    if (run.status === "ready" || run.status === "failed")
-      return { done: true, message: run.status };
     if (run.status === "uploading")
-      return { done: false, message: "Waiting for the upload to finish." };
-    // Polling never resumes a blocked/failed job (that would loop on a
-    // configuration error); Resume / Rebuild does that explicitly.
-    const job = await acceptLightingJob(run.id, run.projectId, false);
+      return {
+        done: false,
+        message: "Waiting for the upload to finish.",
+        job: null,
+        stalled: false,
+      };
+    const { job, status } = await reconcileLighting(run);
+    const js = jobState(job);
+    const processing = PROCESSING.has(status);
+    const lastProgress = job?.progressAt ?? job?.createdAt ?? null;
+    const stalled =
+      processing &&
+      !!job &&
+      job.nextRunAt.getTime() <= Date.now() &&
+      !!lastProgress &&
+      Date.now() - lastProgress.getTime() > STALL_MS;
+    const fresh = status === run.status ? run : await loadRun(run.id);
     return {
-      done: false,
-      // A blocked/failed job is terminal for the poller; the screen shows it
-      // and the estimator resumes explicitly.
-      ...(job.status === "blocked" || job.status === "failed"
-        ? { done: true }
-        : {}),
-      message:
-        job.status === "blocked"
-          ? `Blocked: ${job.lastError ?? "configuration problem"} — fix it, then Resume.`
-          : job.status === "failed"
-            ? (job.lastError ?? "Background processing stopped.")
-            : (job.lastMessage ?? "Processing in the background."),
-      job: {
-        status: job.status,
-        stepsDone: job.stepsDone,
-        attempts: job.attempts,
-        errorKind: job.errorKind,
-      },
+      done: !processing,
+      message: processing
+        ? (job?.lastMessage ?? "Processing in the background.")
+        : status === "ready"
+          ? job?.status === "partial"
+            ? (job.lastMessage ?? "Draft ready with unread regions.")
+            : "Takeoff ready."
+          : (fresh.error ?? status),
+      job: js,
+      stalled,
     };
+  });
+
+/**
+ * Cancel reading. The job leaves the runnable set at once; a step still
+ * running loses its lease, so nothing it does afterwards is committed. Saved
+ * pages, quantities and decisions are kept; Resume continues from them.
+ */
+export const cancelLightingTakeoff = createServerFn({ method: "POST" })
+  .inputValidator((input: { projectId: number; takeoffId: number }) => input)
+  .handler(async ({ data }) => {
+    const viewer = await (await import("@/server/viewer")).requireViewer(
+      "cancel a takeoff",
+    );
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    if (!PROCESSING.has(run.status)) return { ok: true, status: run.status };
+    const reason = `Cancelled by ${viewer.name ?? viewer.email ?? "an estimator"}. Saved pages are kept; Resume continues from them.`;
+    const { jobFor, cancelJob } = await import("@/server/jobs/dbStore");
+    const job = await jobFor("lighting", run.id);
+    if (job && (job.status === "queued" || job.status === "running"))
+      await cancelJob(job.id, reason);
+    // No live job (or it raced to a terminal state): stop the takeoff directly.
+    const after = await loadRun(run.id);
+    if (PROCESSING.has(after.status)) {
+      const { db, S, eq } = await deps();
+      await db
+        .update(S.lightingTakeoffs)
+        .set({
+          status: "stopped",
+          resumeStatus: after.status,
+          error: reason,
+          updatedAt: new Date(),
+        })
+        .where(eq(S.lightingTakeoffs.id, run.id));
+    }
+    return { ok: true, status: "stopped" };
+  });
+
+/** Per-page disposition for the Files view: what happened to every page. */
+export type PageDisposition = {
+  fileSha: string;
+  page: number;
+  sheet: string | null;
+  kind: string | null;
+  text: "read" | "no_text_layer" | "skipped";
+  picture: string | null;
+  devices: string | null;
+};
+
+export const listPageDispositions = createServerFn({ method: "GET" })
+  .inputValidator((input: { projectId: number; takeoffId: number }) => input)
+  .handler(async ({ data }): Promise<PageDisposition[]> => {
+    await (await import("@/server/viewer")).requireViewer("view takeoffs");
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    const { loadPages } = await import("@/server/takeoff/lightingPackage");
+    const pages = await loadPages(run.id);
+    return pages
+      .sort((a, b) => a.fileSha.localeCompare(b.fileSha) || a.page - b.page)
+      .map((p) => {
+        const task = (k: string) => p.aiTasks?.[k];
+        const picture = p.vision
+          ? "fixtures read"
+          : p.visionError
+            ? `failed: ${p.visionError}`
+            : task("plan")?.status === "waiting"
+              ? `waiting to retry (${task("plan")?.lastError ?? ""})`
+              : !p.hasText && p.indexSource === "vision"
+                ? "sheet identified by picture"
+                : null;
+        const tr = p.deviceTriage;
+        const devices = p.deviceVisionError
+          ? `failed: ${p.deviceVisionError}`
+          : p.deviceVisionVersion && p.deviceVision
+            ? `read (${p.deviceVision.length} device group(s))`
+            : task("devices")?.status === "waiting"
+              ? "waiting to retry"
+              : tr
+                ? `${tr.disposition}: ${tr.reason}`
+                : null;
+        return {
+          fileSha: p.fileSha,
+          page: p.page,
+          sheet: p.sheet,
+          kind: p.kind,
+          text: p.hasText
+            ? "read"
+            : p.fileKind === "admin"
+              ? "skipped"
+              : "no_text_layer",
+          picture,
+          devices,
+        };
+      });
   });
 
 export type LightingTakeoffView = {
@@ -272,6 +460,9 @@ export type LightingTakeoffView = {
   /** Read by an older version of the reader — "Re-read drawings" fixes it. */
   outdated: boolean;
   createdAt: string;
+  /** Stage a stopped takeoff resumes from. */
+  resumeStatus: string | null;
+  progress: import("@/server/takeoff/lightingPackage").ReadingProgress | null;
 };
 
 export const getLightingTakeoff = createServerFn({ method: "GET" })
@@ -315,6 +506,8 @@ export const getLightingTakeoff = createServerFn({ method: "GET" })
       decisions: JSON.parse(run.decisions || "[]"),
       pagesRead: Number(n),
       createdAt: run.createdAt.toISOString(),
+      resumeStatus: run.resumeStatus ?? null,
+      progress: run.progress ? JSON.parse(run.progress) : null,
     };
   });
 
@@ -651,6 +844,7 @@ export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
       .set({
         status: reading ? "extracting" : run.useVision ? "vision" : "trades",
         error: null,
+        resumeStatus: null,
         updatedAt: new Date(),
       })
       .where(eq(S.lightingTakeoffs.id, run.id));
@@ -673,7 +867,9 @@ export const repriceLightingTakeoff = createServerFn({ method: "POST" })
       throw new Error("That takeoff belongs to another project.");
     if (run.status !== "ready")
       throw new Error(
-        "The drawings are still being read; reprice when reading finishes.",
+        run.status === "stopped"
+          ? "Reading stopped before the estimate was built; Resume first."
+          : "The drawings are still being read; reprice when reading finishes.",
       );
     const { buildAndStoreResult } = await import(
       "@/server/takeoff/lightingPackage"

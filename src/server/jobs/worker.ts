@@ -8,7 +8,7 @@
  */
 import "@tanstack/react-start/server-only";
 import { randomUUID } from "node:crypto";
-import { drain, type JobKind, type StepHandler } from "./core";
+import type { JobKind, StepHandler } from "./core";
 
 const KEY = Symbol.for("candela.backgroundWorker");
 type State = {
@@ -16,7 +16,14 @@ type State = {
   timer: ReturnType<typeof setTimeout> | null;
   running: boolean;
   startedAt: number;
+  version?: number;
 };
+/**
+ * Bumped when the loop's code changes. A reloaded module (dev server hot
+ * reload) retires a loop started by older code instead of letting it keep
+ * running stale step/store logic next to the new one.
+ */
+const WORKER_VERSION = 3;
 const g = globalThis as unknown as Record<symbol, State | undefined>;
 
 export const POLL_MS = 3_000;
@@ -25,15 +32,25 @@ export const CONCURRENCY = 2;
 export async function jobHandlers(): Promise<Record<JobKind, StepHandler>> {
   return {
     lighting: async (job, { fence }) => {
-      const { advanceLightingTakeoff, lightingOutcome } = await import(
-        "@/server/takeoff/lightingPackage"
-      );
+      const { advanceLightingTakeoff, lightingOutcome, MAX_IDLE_STEPS } =
+        await import("@/server/takeoff/lightingPackage");
       const r = await advanceLightingTakeoff(job.targetId, {
         throwOnError: true,
         fence,
       });
+      if (r.stalled)
+        return {
+          done: true,
+          outcome: "failed",
+          message: `No progress after ${MAX_IDLE_STEPS} steps (${r.message}). Reading was stopped; saved pages are kept — use Resume.`,
+        };
       if (!r.done)
-        return { done: false, message: r.message, outcome: "progress" };
+        return {
+          done: false,
+          message: r.message,
+          outcome: "progress",
+          delayUntil: r.retryAt ?? null,
+        };
       // Typed final outcome from what was stored, not from "done" alone.
       const o = await lightingOutcome(job.targetId);
       return { done: true, message: o.message, outcome: o.outcome };
@@ -62,7 +79,9 @@ async function tick(state: State) {
   if (state.running) return;
   state.running = true;
   try {
+    // Loaded per tick so a reloaded module is used, never a stale closure.
     const { dbJobStore } = await import("./dbStore");
+    const { drain } = await import("./core");
     await drain({
       store: dbJobStore,
       owner: state.owner,
@@ -83,12 +102,17 @@ export function ensureWorker(): { owner: string; startedAt: number } {
   if (!process.env.DATABASE_URL)
     return { owner: "disabled (no database)", startedAt: 0 };
   let s = g[KEY];
+  if (s && s.version !== WORKER_VERSION) {
+    retire(s);
+    s = undefined;
+  }
   if (!s) {
     s = {
-      owner: `worker-${process.pid}-${randomUUID().slice(0, 8)}`,
+      owner: `worker-v${WORKER_VERSION}-${process.pid}-${randomUUID().slice(0, 8)}`,
       timer: null,
       running: false,
       startedAt: Date.now(),
+      version: WORKER_VERSION,
     };
     g[KEY] = s;
     s.timer = setTimeout(() => void tick(s as State), 250);
@@ -97,10 +121,28 @@ export function ensureWorker(): { owner: string; startedAt: number } {
   return { owner: s.owner, startedAt: s.startedAt };
 }
 
+/**
+ * Stops an older loop: its tick returns at once while `running` is set, so
+ * it is poisoned as soon as its current drain (if any) has finished.
+ */
+function retire(old: State) {
+  const poison = () => {
+    if (old.running) {
+      setTimeout(poison, 500);
+      return;
+    }
+    if (old.timer) clearTimeout(old.timer);
+    old.timer = null;
+    old.running = true;
+  };
+  poison();
+  console.info(`[background-worker] retired ${old.owner} (code changed)`);
+}
+
 /** Nudge the loop now (after a job was accepted). */
 export function wakeWorker() {
   const s = g[KEY];
-  if (!s) return ensureWorker();
+  if (!s || s.version !== WORKER_VERSION) return ensureWorker();
   if (!s.running) {
     if (s.timer) clearTimeout(s.timer);
     s.timer = setTimeout(() => void tick(s), 0);

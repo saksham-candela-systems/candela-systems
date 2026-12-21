@@ -498,6 +498,13 @@
       "when": 1797601184819,
       "tag": "0070_keen_deathbird",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797848935086,
+      "tag": "0071_serious_bucky",
+      "breakpoints": true
     }
   ]
 }

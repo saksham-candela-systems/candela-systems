@@ -25,6 +25,7 @@ import {
   baseName,
   dedupeBySha,
   expandEntries,
+  MAX_PACKAGE_FILES,
   type HashedEntry,
   type RawEntry,
 } from "@/lib/takeoff/lighting/intake";
@@ -79,6 +80,10 @@ export async function prepareBidPackage(
   const { unique, dropped } = dedupeBySha(hashed);
   if (dropped)
     log.push(`${dropped} byte-identical duplicate file(s) removed (SHA-256).`);
+  if (unique.length > MAX_PACKAGE_FILES)
+    throw new Error(
+      `The package has ${unique.length} distinct files; at most ${MAX_PACKAGE_FILES} can be read in one takeoff. Upload the drawings, addenda and specifications only.`,
+    );
   return {
     unique,
     dropped,
@@ -87,46 +92,94 @@ export async function prepareBidPackage(
   };
 }
 
-/** Creates the takeoff, uploads every part and starts reading. */
+/**
+ * Upload state kept across retries: the takeoff already created and the
+ * parts already stored, so "Retry upload" continues instead of starting a
+ * new takeoff and re-sending everything.
+ */
+export type UploadResume = { takeoffId: number; done: Set<string> };
+
+export class UploadInterruptedError extends Error {
+  constructor(
+    message: string,
+    readonly resume: UploadResume,
+  ) {
+    super(message);
+    this.name = "UploadInterruptedError";
+  }
+}
+
+const PART_TRIES = 3;
+
+/** Creates the takeoff (once), uploads every missing part and starts reading. */
 export async function uploadBidPackage(
   projectId: number,
   pkg: PreparedPackage,
   opts: {
     useVision: boolean;
     onProgress?: (done: number, total: number) => void;
+    resume?: UploadResume | null;
   },
 ): Promise<number> {
   const parts = (f: { bytes: Uint8Array }) =>
     Math.max(1, Math.ceil(f.bytes.length / CHUNK));
   const total = pkg.unique.reduce((a, f) => a + parts(f), 0);
-  const { id } = await createLightingTakeoff({
-    data: {
-      projectId,
-      useVision: opts.useVision,
-      intakeLog: pkg.log,
-      files: pkg.unique.map((f) => ({
-        path: f.path,
-        name: baseName(f.path),
-        sha256: f.sha256,
-        size: f.bytes.length,
-        chunks: parts(f),
-        duplicates: f.duplicates,
-      })),
-    },
-  });
-  let done = 0;
-  opts.onProgress?.(0, total);
+  if (pkg.unique.length > MAX_PACKAGE_FILES)
+    throw new Error(
+      `A package can have at most ${MAX_PACKAGE_FILES} distinct files (this one has ${pkg.unique.length}).`,
+    );
+  const id =
+    opts.resume?.takeoffId ??
+    (
+      await createLightingTakeoff({
+        data: {
+          projectId,
+          useVision: opts.useVision,
+          intakeLog: pkg.log,
+          files: pkg.unique.map((f) => ({
+            path: f.path,
+            name: baseName(f.path),
+            sha256: f.sha256,
+            size: f.bytes.length,
+            chunks: parts(f),
+            duplicates: f.duplicates,
+          })),
+        },
+      })
+    ).id;
+  const state: UploadResume = opts.resume ?? { takeoffId: id, done: new Set() };
+  opts.onProgress?.(state.done.size, total);
   for (const f of pkg.unique) {
     for (let i = 0; i < parts(f); i++) {
-      await uploadLightingChunk({
-        data: {
-          takeoffId: id,
-          sha256: f.sha256,
-          index: i,
-          base64: await toBase64(f.bytes.subarray(i * CHUNK, (i + 1) * CHUNK)),
-        },
-      });
-      opts.onProgress?.(++done, total);
+      const key = `${f.sha256}:${i}`;
+      if (state.done.has(key)) continue;
+      let lastErr: unknown = null;
+      for (let t = 0; t < PART_TRIES; t++) {
+        try {
+          await uploadLightingChunk({
+            data: {
+              takeoffId: id,
+              sha256: f.sha256,
+              index: i,
+              base64: await toBase64(
+                f.bytes.subarray(i * CHUNK, (i + 1) * CHUNK),
+              ),
+            },
+          });
+          lastErr = null;
+          break;
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 1000 * 2 ** t));
+        }
+      }
+      if (lastErr)
+        throw new UploadInterruptedError(
+          `Upload stopped at "${baseName(f.path)}" part ${i + 1} (${state.done.size} of ${total} parts stored): ${lastErr instanceof Error ? lastErr.message : String(lastErr)}. Retry continues from here.`,
+          state,
+        );
+      state.done.add(key);
+      opts.onProgress?.(state.done.size, total);
     }
   }
   await startLightingTakeoff({ data: id });

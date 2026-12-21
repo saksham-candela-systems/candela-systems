@@ -8,16 +8,15 @@ import { EstimatingPanel } from "@/components/takeoff/estimating-panel";
 import { VendorPackagesPanel } from "@/components/vendor/vendor-packages-panel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  IconDownload,
-  IconEdit,
-  IconLoader2,
-  IconRefresh,
-} from "@tabler/icons-react";
+import { IconDownload, IconEdit, IconRefresh } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { BidReport } from "@/components/takeoff/bid-report";
 import { PageEvidence } from "@/components/takeoff/lighting-evidence";
+import {
+  PageDispositionsCard,
+  ReadingProgressPanel,
+} from "@/components/takeoff/reading-progress";
 import { SystemScopeCard } from "@/components/takeoff/system-scope-card";
 import { ViewLinkPanel } from "@/components/takeoff/view-link-editor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -56,7 +55,6 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -98,6 +96,7 @@ import {
   toLightingSettings,
 } from "@/lib/takeoff/est/settingsContract";
 import {
+  cancelLightingTakeoff,
   decideSheetIssue,
   rebuildLightingTakeoff,
   repriceLightingTakeoff,
@@ -127,6 +126,17 @@ export function LightingTakeoffView({
       }),
     onError: (e) =>
       toast.error(e instanceof Error ? e.message : "Could not rebuild"),
+  });
+  const cancel = useMutation({
+    mutationFn: () => cancelLightingTakeoff({ data: { projectId, takeoffId } }),
+    onSuccess: () => {
+      toast.success("Reading cancelled. Saved pages are kept.");
+      qc.invalidateQueries({
+        queryKey: lightingTakeoffKey(projectId, takeoffId),
+      });
+    },
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not cancel"),
   });
   const reprice = useMutation({
     mutationFn: () =>
@@ -179,7 +189,7 @@ export function LightingTakeoffView({
           </div>
           <Badge
             variant={
-              v.status === "failed"
+              v.status === "failed" || v.status === "stopped"
                 ? "destructive"
                 : v.status === "ready"
                   ? "default"
@@ -197,6 +207,16 @@ export function LightingTakeoffView({
             </div>
           )}
           <div className="ml-auto flex gap-2">
+            {processing && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={cancel.isPending}
+                onClick={() => cancel.mutate()}
+              >
+                Cancel reading
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -204,9 +224,11 @@ export function LightingTakeoffView({
               onClick={() => rebuild.mutate()}
             >
               <IconRefresh className="size-4" />{" "}
-              {v.status === "failed" || v.error
-                ? "Resume / retry failed reads"
-                : "Retry failed reads"}
+              {v.status === "stopped"
+                ? "Resume reading"
+                : v.status === "failed" || v.error
+                  ? "Resume / retry failed reads"
+                  : "Retry failed reads"}
             </Button>
             <Button
               size="sm"
@@ -241,24 +263,32 @@ export function LightingTakeoffView({
             )}
           </div>
         </CardHeader>
-        {(processing || v.error || driver.error) && (
+        {(processing || v.error || driver.error || v.status === "stopped") && (
           <CardContent className="flex flex-col gap-2">
-            {processing && (
-              <>
-                <Progress
-                  value={totalPages ? (donePages / totalPages) * 100 : 5}
-                />
-                <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <IconLoader2 className="size-3 animate-spin" />
-                  {driver.message ?? "Working…"} ({donePages} of{" "}
-                  {totalPages || "?"} pages)
-                </p>
-              </>
+            {(processing || v.status === "stopped") && (
+              <ReadingProgressPanel
+                status={v.status}
+                progress={v.progress}
+                job={driver.job}
+                stalled={driver.stalled}
+                message={driver.message}
+                pagesDone={donePages}
+                pagesTotal={totalPages}
+                processing={processing}
+              />
             )}
             {(v.error || driver.error) && (
               <Alert variant="destructive">
-                <AlertTitle>Processing stopped</AlertTitle>
-                <AlertDescription>{v.error ?? driver.error}</AlertDescription>
+                <AlertTitle>
+                  {v.status === "stopped"
+                    ? "Reading stopped"
+                    : "Processing stopped"}
+                </AlertTitle>
+                <AlertDescription>
+                  {v.error ?? driver.error}
+                  {v.status === "stopped" &&
+                    " — Saved pages are kept; Resume reading continues from them."}
+                </AlertDescription>
               </Alert>
             )}
           </CardContent>
@@ -332,6 +362,7 @@ export function LightingTakeoffView({
           <CoverageCard view={v} projectId={projectId} />
           <SystemScopeCard projectId={projectId} />
           <FilesTab view={v} />
+          <PageDispositionsCard projectId={projectId} takeoffId={v.id} />
         </TabsContent>
         <TabsContent value="sheets">
           {r ? <SheetsTab view={v} projectId={projectId} /> : <NotYet />}
@@ -723,7 +754,14 @@ function FilesTab({ view }: { view: View }) {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs">{f.reason ?? ""}</TableCell>
+                  <TableCell className="text-xs">
+                    {f.reason ?? ""}
+                    {f.disposition && (
+                      <span className="block text-muted-foreground">
+                        {f.disposition}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right text-sm">
                     {f.pageCount === null
                       ? "—"

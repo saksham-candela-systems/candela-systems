@@ -1,0 +1,232 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e128]:
+              - link "Manager View" [ref=e129] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Vendors & Packages" [ref=e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=e57]:
+              - link "Approvals" [ref=e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e63]:
+              - link "Settings" [ref=e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e68]:
+              - link "Profile" [ref=e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e74]:
+          - generic: Tools
+          - list [ref=e76]:
+            - listitem [ref=e77]:
+              - link "Lumen AI" [ref=e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e86]:
+              - link "Background jobs" [ref=e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=e92]:
+              - link "Price Book" [ref=e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=e99]
+    - main [ref=e102]:
+      - generic [ref=e103]:
+        - generic [ref=e104]:
+          - generic [ref=e105]:
+            - button "Toggle Sidebar" [ref=e106]
+            - separator [ref=e108]
+            - navigation "breadcrumb" [ref=e109]:
+              - list [ref=e110]:
+                - listitem [ref=e111]:
+                  - generic [ref=e112]: Candela Systems
+                - listitem [ref=e113]
+                - listitem [ref=e116]:
+                  - link "Drawing Takeoff" [disabled] [ref=e117]
+          - textbox "Search projects…" [ref=e119]
+        - main [ref=e120]:
+          - generic [ref=e122]:
+            - generic [ref=e123]:
+              - link "Back to quote" [ref=e124] [cursor=pointer]:
+                - /url: /quote/155
+              - heading "Drawing Takeoff" [level=1] [ref=e125]
+              - button "All takeoffs" [ref=e126]
+            - generic [ref=e134]:
+              - generic [ref=e135]:
+                - generic [ref=e136]:
+                  - generic [ref=e137]:
+                    - generic [ref=e138]: "Bid takeoff #88"
+                    - generic [ref=e139]: Started 12/21/2026, 9:30:37 AM · 7 files
+                  - generic [ref=e140]: Stopped
+                  - generic [ref=e141]:
+                    - button "Resume reading" [ref=e254]
+                    - button "Reprice" [disabled]
+                    - button "Export Excel" [disabled]
+                - generic [ref=e143]:
+                  - generic [ref=e144]:
+                    - generic [ref=e148]:
+                      - generic [ref=e151]: Reading trade sheets
+                      - generic [ref=e152]: · Cannot convert undefined or null to object
+                    - generic [ref=e153]:
+                      - generic [ref=e154]:
+                        - generic [ref=e155]: Text pages (rules)
+                        - generic [ref=e156]: 1686 of 1686
+                      - generic [ref=e157]:
+                        - generic [ref=e158]: Picture tasks (AI)
+                        - generic [ref=e159]: 43 done · 9 left
+                        - generic [ref=e160]: 44 sheet(s) not relevant · 5 uncertain (read)
+                      - generic [ref=e161]:
+                        - generic [ref=e162]: Worker
+                        - generic [ref=e163]: failed
+                        - generic [ref=e255]: Heartbeat 2 min ago · 47 steps
+                      - generic [ref=e164]:
+                        - generic [ref=e165]: Last saved progress
+                        - generic [ref=e166]: 2 min ago
+                        - generic [ref=e167]: 15 AI call(s) so far
+                    - generic [ref=e168]:
+                      - generic [ref=e169]: "Lighting plans: 3/3"
+                      - generic [ref=e170]: "Device sheets: 40/49"
+                    - paragraph [ref=e171]: Time so far — download 5.7s, PDF open 0.4s, text 0.0s, graphics 0.0s, page subsets 20s, AI 322s, database 34s.
+                  - alert [ref=e256]:
+                    - generic [ref=e257]: Reading stopped
+                    - generic [ref=e258]: Cannot convert undefined or null to object Saved pages are kept — Resume reading continues from them.
+              - generic [ref=e172]:
+                - tablist [ref=e173]:
+                  - tab "Lighting estimate" [ref=e174]
+                  - tab "Fixture schedule count" [ref=e175]
+                  - tab "Review (0)" [ref=e176]
+                  - tab "Files" [selected] [ref=e177]
+                  - tab "Sheets" [ref=e178]
+                  - tab "Rates & markups" [ref=e179]
+                - tabpanel "Files" [ref=e180]:
+                  - generic [ref=e181]:
+                    - generic [ref=e182]:
+                      - generic [ref=e183]: Project system scope
+                      - generic [ref=e184]: Confirmed per system. Excluded systems need a reason.
+                    - generic [ref=e185]:
+                      - generic [ref=e259]:
+                        - generic [ref=e260]: Electrical
+                        - generic [ref=e261]: In scope
+                        - button "Include" [ref=e262]
+                        - textbox "Reason to exclude" [ref=e263]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e264]:
+                        - generic [ref=e265]: Lighting
+                        - generic [ref=e266]: In scope
+                        - button "Include" [ref=e267]
+                        - textbox "Reason to exclude" [ref=e268]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e269]:
+                        - generic [ref=e270]: Fire alarm
+                        - generic [ref=e271]: Not confirmed
+                        - button "Include" [ref=e272]
+                        - textbox "Reason to exclude" [ref=e273]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e274]:
+                        - generic [ref=e275]: Communications / data
+                        - generic [ref=e276]: Not confirmed
+                        - button "Include" [ref=e277]
+                        - textbox "Reason to exclude" [ref=e278]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e279]:
+                        - generic [ref=e280]: Security
+                        - generic [ref=e281]: Not confirmed
+                        - button "Include" [ref=e282]
+                        - textbox "Reason to exclude" [ref=e283]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e284]:
+                        - generic [ref=e285]: AV
+                        - generic [ref=e286]: Not confirmed
+                        - button "Include" [ref=e287]
+                        - textbox "Reason to exclude" [ref=e288]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e289]:
+                        - generic [ref=e290]: Theatrical
+                        - generic [ref=e291]: In scope
+                        - button "Include" [ref=e292]
+                        - textbox "Reason to exclude" [ref=e293]
+                        - button "Exclude" [disabled]
+                      - generic [ref=e294]:
+                        - generic [ref=e295]: Rigging
+                        - generic [ref=e296]: Not confirmed
+                        - button "Include" [ref=e297]
+                        - textbox "Reason to exclude" [ref=e298]
+                        - button "Exclude" [disabled]
+                  - table [ref=e190]:
+                    - rowgroup [ref=e191]:
+                      - row [ref=e192]:
+                        - columnheader "File" [ref=e193]
+                        - columnheader "Classified as" [ref=e194]
+                        - columnheader "Why" [ref=e195]
+                        - columnheader "Pages read" [ref=e196]
+                        - columnheader "Identical copies" [ref=e197]
+                    - rowgroup [ref=e198]:
+                      - row [ref=e199]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/.DS_Store" [ref=e200]
+                        - cell "unsupported · ignored" [ref=e201]
+                        - cell ".ds_store files are not drawings or specifications." [ref=e203]
+                        - cell "—" [ref=e204]
+                        - cell "—" [ref=e205]
+                      - row [ref=e206]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/001113-NFA-ADVERTISEMENT FOR BIDS.pdf" [ref=e207]
+                        - cell "admin · ignored" [ref=e208]
+                        - cell "Administrative document (bond, advertisement or letter)." [ref=e210]
+                        - cell "skipped" [ref=e211]
+                        - cell "—" [ref=e212]
+                      - row [ref=e213]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/NFA North - BID SET - Combine.pdf" [ref=e214]
+                        - cell "drawings" [ref=e215]
+                        - cell "Drawing set (title block sheet numbers)." [ref=e217]
+                        - cell "96 / 96" [ref=e218]
+                        - cell "—" [ref=e219]
+                      - row [ref=e220]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/Receipt for NFA North Auditorium Renovation.pdf" [ref=e221]
+                        - cell "admin · ignored" [ref=e222]
+                        - cell "No drawing sheets or specification sections found." [ref=e224]
+                        - cell "skipped" [ref=e225]
+                        - cell "—" [ref=e226]
+                      - row [ref=e227]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/SECTION 002113 - INSTRUCTIONS TO BIDDERS.pdf" [ref=e228]
+                        - cell "admin · ignored" [ref=e229]
+                        - cell "Administrative document (bond, advertisement or letter)." [ref=e231]
+                        - cell "skipped" [ref=e232]
+                        - cell "—" [ref=e233]
+                      - row [ref=e234]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/VOLUME 1 FINAL.pdf" [ref=e235]
+                        - cell "specs" [ref=e236]
+                        - cell "Project manual / specifications." [ref=e238]
+                        - cell "732 / 732" [ref=e239]
+                        - cell "—" [ref=e240]
+                      - row [ref=e241]:
+                        - cell "OneDrive_1_12-8-2026 (1) copy/VOLUME 2 FINAL.pdf" [ref=e242]
+                        - cell "specs" [ref=e243]
+                        - cell "Project manual / specifications." [ref=e245]
+                        - cell "762 / 762" [ref=e246]
+                        - cell "—" [ref=e247]
+                  - generic [ref=e249]:
+                    - generic [ref=e250]:
+                      - generic [ref=e251]: Page dispositions
+                      - generic [ref=e252]: "What happened to every stored page: text, picture reading and whether it was sent to the device reader (with the reason)."
+                    - button "Show pages" [ref=e253]
+  - region "Notifications alt+T"

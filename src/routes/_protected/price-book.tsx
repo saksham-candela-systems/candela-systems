@@ -392,8 +392,18 @@ function ProjectSelection({ setId }: { setId: number }) {
           setId: sel,
         },
       }),
-    onSuccess: () => {
-      toast.success("Saved. The project's takeoffs were repriced.");
+    onSuccess: (r) => {
+      if (r.repriceStatus === "failed")
+        toast.error(
+          `Saved, but repricing failed for ${r.failed} takeoff(s): ${r.repriceError ?? "unknown error"}. Use Reprice on the takeoff to retry.`,
+        );
+      else if (r.repriceStatus === "pending")
+        toast.success(
+          `Saved. ${r.repriced} takeoff(s) repriced; ${r.pending} still being read will use this Price Book when they finish.`,
+        );
+      else if (r.repriceStatus === "repriced")
+        toast.success(`Saved. ${r.repriced} takeoff(s) repriced.`);
+      else toast.success("Saved. No finished takeoffs to reprice yet.");
       qc.invalidateQueries({ queryKey: ["project-cost-book", projectId] });
       qc.invalidateQueries({ queryKey: ["lighting-takeoff"] });
     },

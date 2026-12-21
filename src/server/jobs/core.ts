@@ -15,7 +15,8 @@ export type JobStatus =
   | "done"
   | "partial"
   | "failed"
-  | "blocked";
+  | "blocked"
+  | "cancelled";
 export type ErrorKind = "transient" | "configuration" | "fatal";
 
 export type JobRow = {
@@ -34,16 +35,39 @@ export interface JobStore {
   claim(owner: string, leaseMs: number, jobId?: number): Promise<JobRow | null>;
   /** Extends the lease only while `owner` still holds it. */
   heartbeat(jobId: number, owner: string, leaseMs: number): Promise<boolean>;
+  /**
+   * Records a finished step but KEEPS the lease (and extends it), so the
+   * same worker continues with the next step and no other worker can
+   * interleave. False if the lease was lost. Optional.
+   */
+  checkpoint?(
+    jobId: number,
+    owner: string,
+    r: { message: string },
+    leaseMs: number,
+  ): Promise<boolean>;
   /** Records a finished step and releases the lease; false if the lease was lost. */
   completeStep(
     jobId: number,
     owner: string,
-    r: { done: boolean; message: string; partial?: boolean },
+    r: {
+      done: boolean;
+      message: string;
+      partial?: boolean;
+      /** Next step not before this time (a task is waiting for Retry-After). */
+      delayUntil?: Date | null;
+    },
   ): Promise<boolean>;
   fail(
     jobId: number,
     owner: string,
-    e: { kind: ErrorKind; message: string; retryAt: Date | null },
+    e: {
+      kind: ErrorKind;
+      message: string;
+      retryAt: Date | null;
+      /** Diagnostic detail (stack) kept on the job row only. */
+      detail?: string;
+    },
   ): Promise<void>;
   /**
    * Executes one data write only while `owner` holds the lease, atomically
@@ -69,6 +93,8 @@ export type StepResult = {
   message: string;
   busy?: boolean;
   outcome?: StepOutcome;
+  /** Nothing runnable before this time (provider Retry-After / backoff). */
+  delayUntil?: Date | null;
 };
 export type StepHandler = (
   job: JobRow,
@@ -87,6 +113,10 @@ export class LeaseLostError extends Error {
 }
 
 export const MAX_ATTEMPTS = 5;
+/** Steps one claim may run back to back before releasing the lease. */
+export const MAX_CHAINED_STEPS = 200;
+/** Wall time one claim may hold a job before giving other jobs a turn. */
+export const MAX_CHAIN_MS = 10 * 60_000;
 
 /** Exponential backoff with a cap: 5s, 10s, 20s, 40s, 80s… */
 export function backoffMs(attempts: number): number {
@@ -158,42 +188,76 @@ export async function runOneStep(opts: {
   };
   try {
     const { withLease } = await import("./fence");
-    const result = await withLease(lease, () =>
-      opts.handlers[job.kind](job, { fence, lease }),
-    );
-    if (lost) return { job, result, error: "lease lost" };
-    if (result.outcome === "blocked" || result.outcome === "failed") {
-      await opts.store.fail(job.id, opts.owner, {
-        kind: result.outcome === "blocked" ? "configuration" : "fatal",
+    const started = opts.now?.() ?? Date.now();
+    let chained = 0;
+    for (;;) {
+      const result = await withLease(lease, () =>
+        opts.handlers[job.kind](job, { fence, lease }),
+      );
+      if (lost) return { job, result, error: "lease lost" };
+      if (result.outcome === "blocked" || result.outcome === "failed") {
+        await opts.store.fail(job.id, opts.owner, {
+          kind: result.outcome === "blocked" ? "configuration" : "fatal",
+          message: result.message,
+          retryAt: null,
+        });
+        return { job, result };
+      }
+      if (result.busy) {
+        // Someone else (e.g. a legacy browser loop) holds the target's own lock.
+        await opts.store.fail(job.id, opts.owner, {
+          kind: "transient",
+          message: result.message,
+          retryAt: new Date((opts.now?.() ?? Date.now()) + 3_000),
+        });
+        return { job, result };
+      }
+      // Keep the lease for the next step while there is runnable work, so
+      // no other worker can interleave steps of this job.
+      const keep =
+        !result.done &&
+        !result.delayUntil &&
+        !!opts.store.checkpoint &&
+        chained < MAX_CHAINED_STEPS &&
+        (opts.now?.() ?? Date.now()) - started < MAX_CHAIN_MS;
+      if (keep && opts.store.checkpoint) {
+        const ok = await opts.store.checkpoint(
+          job.id,
+          opts.owner,
+          { message: result.message },
+          leaseMs,
+        );
+        if (!ok) {
+          lost = true;
+          return { job, result, error: "lease lost" };
+        }
+        chained++;
+        continue;
+      }
+      await opts.store.completeStep(job.id, opts.owner, {
+        done: result.done,
         message: result.message,
-        retryAt: null,
+        partial: result.outcome === "partial",
+        delayUntil: result.delayUntil ?? null,
       });
       return { job, result };
     }
-    if (result.busy) {
-      // Someone else (e.g. a legacy browser loop) holds the target's own lock.
-      await opts.store.fail(job.id, opts.owner, {
-        kind: "transient",
-        message: result.message,
-        retryAt: new Date((opts.now?.() ?? Date.now()) + 3_000),
-      });
-      return { job, result };
-    }
-    await opts.store.completeStep(job.id, opts.owner, {
-      done: result.done,
-      message: result.message,
-      partial: result.outcome === "partial",
-    });
-    return { job, result };
   } catch (err) {
     if (err instanceof LeaseLostError || lost)
       return { job, result: null, error: "lease lost" };
     const kind = classifyError(err);
     const message = err instanceof Error ? err.message : String(err);
+    // Unexpected failures keep the code location for diagnosis (server log).
+    if (kind === "fatal")
+      console.error(
+        `[background-worker] job ${job.id} step failed:`,
+        err instanceof Error ? err.stack : err,
+      );
     const attempts = job.attempts + 1;
     await opts.store.fail(job.id, opts.owner, {
       kind: kind === "transient" && attempts >= MAX_ATTEMPTS ? "fatal" : kind,
       message,
+      detail: kind === "fatal" && err instanceof Error ? err.stack : undefined,
       retryAt:
         kind === "transient" && attempts < MAX_ATTEMPTS
           ? new Date((opts.now?.() ?? Date.now()) + backoffMs(attempts))

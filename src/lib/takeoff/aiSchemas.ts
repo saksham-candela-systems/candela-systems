@@ -203,6 +203,85 @@ export const deviceVisionSchema = z.object({
 });
 export type DeviceVisionResponse = z.infer<typeof deviceVisionSchema>;
 
+const DEVICE_CATEGORIES = new Set([
+  "wiring_device",
+  "lighting_control",
+  "gear",
+  "equipment_connection",
+  "raceway_wire",
+  "fire_alarm",
+  "communications",
+  "security",
+  "av",
+  "theatrical",
+  "rigging",
+]);
+const DEVICE_CONTEXTS: Record<string, string> = {
+  plan: "plan",
+  legend: "legend",
+  schedule: "schedule",
+  detail: "detail",
+  riser: "riser",
+  note: "note",
+  diagram: "riser",
+  enlarged_detail: "detail",
+  title_block: "note",
+};
+
+/**
+ * Repairs known, unambiguous deviations before validation (observed on
+ * theatrical/rigging sheets): the list under "counts" instead of "devices",
+ * an item type given as the category ("theatrical_fixture" → itemType +
+ * category "theatrical"), "diagram" context. Anything else still fails
+ * validation — nothing is guessed.
+ */
+export function normalizeDeviceReply(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = { ...(raw as Record<string, unknown>) };
+  if (!Array.isArray(r.devices) && Array.isArray(r.counts)) {
+    const list = r.counts as Record<string, unknown>[];
+    if (list.every((d) => d && typeof d === "object" && "system" in d))
+      r.devices = list.map((d) => ({ symbol: d.tag, ...d }));
+  }
+  if (Array.isArray(r.devices))
+    r.devices = (r.devices as Record<string, unknown>[]).map((d) => {
+      if (!d || typeof d !== "object") return d;
+      const out = { ...d };
+      const cat = typeof out.category === "string" ? out.category : null;
+      if (cat && !DEVICE_CATEGORIES.has(cat)) {
+        if (
+          (ITEM_TYPE_KEYS as readonly string[]).includes(cat) &&
+          out.itemType == null
+        )
+          out.itemType = cat;
+        const fam =
+          /^(theatrical|rigging|av|fire_alarm|security|communications)/.exec(
+            cat,
+          )?.[1];
+        out.category = fam && DEVICE_CATEGORIES.has(fam) ? fam : null;
+      }
+      if (
+        typeof out.itemType === "string" &&
+        !(ITEM_TYPE_KEYS as readonly string[]).includes(out.itemType)
+      )
+        out.itemType = null;
+      if (typeof out.context === "string" && DEVICE_CONTEXTS[out.context])
+        out.context = DEVICE_CONTEXTS[out.context];
+      for (const k of ["definition", "definitionSheet", "scope", "note"])
+        if (out[k] === undefined) out[k] = null;
+      if (out.box === undefined) out.box = null;
+      if (out.ambiguous === undefined) out.ambiguous = false;
+      return out;
+    });
+  if (r.unreadRegions === undefined) r.unreadRegions = [];
+  return r;
+}
+
+export const deviceVisionReplySchema = z.preprocess(
+  normalizeDeviceReply,
+  deviceVisionSchema,
+);
+
 /**
  * Pulls the JSON object out of a model reply. Accepts a bare object or one
  * wrapped in a ```json fence; anything else is a parse failure.

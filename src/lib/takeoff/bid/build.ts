@@ -1797,6 +1797,15 @@ export function deviceVisionLines(
       mainSeen.set(k, [...(mainSeen.get(k) ?? []), s.sheet]);
     }
   }
+  // Weak-hint pages (keyword only in notes, bare ceiling plan on another
+  // discipline) are not auto-read: listed as unresolved review, not zero.
+  const reviewSheets = current
+    .filter((s) => pageOf(pages, s)?.deviceTriage?.disposition === "review")
+    .map((s) => s.sheet);
+  if (reviewSheets.length)
+    openItems.push(
+      `Device scope to review on ${reviewSheets.length} sheet(s) of other disciplines (${reviewSheets.slice(0, 8).join(", ")}${reviewSheets.length > 8 ? "…" : ""}): only a weak hint of selected systems, so they were not picture-read. Quantities there are unresolved, not zero — open a sheet to include it.`,
+    );
   for (const s of current) {
     const p = pageOf(pages, s);
     if (!p?.deviceVisionSystems?.length) continue;

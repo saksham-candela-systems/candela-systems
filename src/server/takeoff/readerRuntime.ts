@@ -29,7 +29,14 @@ export type TimingKey =
   | "ai"
   | "ocr"
   | "db";
-export type StepTimings = Record<TimingKey, number> & { aiCalls: number };
+export type StepTimings = Record<TimingKey, number> & {
+  /** Provider attempts, retries included. */
+  aiCalls: number;
+  /** Bytes of PDF input built for provider requests (per request build). */
+  aiInputBytes?: number;
+  /** Request builds that were answered from a checkpoint instead. */
+  aiReused?: number;
+};
 
 export const emptyTimings = (): StepTimings => ({
   download: 0,
@@ -41,6 +48,8 @@ export const emptyTimings = (): StepTimings => ({
   ocr: 0,
   db: 0,
   aiCalls: 0,
+  aiInputBytes: 0,
+  aiReused: 0,
 });
 
 const KEY = Symbol.for("candela.readerTimings");
@@ -70,6 +79,16 @@ export async function timed<T>(key: TimingKey, fn: () => Promise<T>) {
 export function countAiCalls(n: number) {
   const t = als.getStore();
   if (t) t.aiCalls += n;
+}
+
+export function countAiInput(bytes: number) {
+  const t = als.getStore();
+  if (t) t.aiInputBytes = (t.aiInputBytes ?? 0) + bytes;
+}
+
+export function countAiReused(n = 1) {
+  const t = als.getStore();
+  if (t) t.aiReused = (t.aiReused ?? 0) + n;
 }
 
 export function addTimings(a: StepTimings, b: StepTimings): StepTimings {
@@ -201,6 +220,45 @@ export async function tiledSubset(
   return { pdf, tiled: tileMeta.get(key) ?? null };
 }
 
+export type BandSubset = Omit<import("./tiles").BandPdf, "pdf"> & {
+  pdf: Uint8Array;
+};
+const bandMeta = new Map<string, Omit<BandSubset, "pdf">>();
+
+/** One band crop (+ its tiles) of one page (cached, immutable). */
+export async function bandSubset(
+  f: PackageFile,
+  page: number,
+  band: number,
+  bands: number,
+  bytes: () => Promise<Uint8Array>,
+): Promise<BandSubset> {
+  const key = `${f.sha256}:${page}:band${band}of${bands}:v${SUBSET_VERSION}`;
+  const pdf = await cached(key, async () => {
+    const one = await pageSubset(f, page, bytes);
+    return timed("subset", async () => {
+      const { bandPagePdf } = await import("./tiles");
+      const { pdf: out, ...meta } = await bandPagePdf(one, 1, band, bands);
+      bandMeta.set(key, meta);
+      return out;
+    });
+  });
+  let meta = bandMeta.get(key);
+  if (!meta) {
+    // Evicted metadata: recompute geometry from the cached single page.
+    const { bandPagePdf } = await import("./tiles");
+    const { pdf: _p, ...m } = await bandPagePdf(
+      await pageSubset(f, page, bytes),
+      1,
+      band,
+      bands,
+    );
+    meta = m;
+    bandMeta.set(key, m);
+  }
+  return { pdf, ...meta };
+}
+
 export function subsetCacheStats() {
   return { entries: subsets.size, bytes: cachedBytes, docs: sourceDocs.size };
 }
@@ -210,6 +268,7 @@ export function __clearSubsetCacheForTests() {
   sizes.clear();
   sourceDocs.clear();
   tileMeta.clear();
+  bandMeta.clear();
   cachedBytes = 0;
 }
 

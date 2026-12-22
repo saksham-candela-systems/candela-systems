@@ -2,10 +2,15 @@
  * Server-only: local OCR of a scanned sheet's title-block corner, so
  * image-only pages are identified (sheet number) without an AI request.
  * Uses poppler `pdftoppm` (honours /Rotate and the CropBox) + `tesseract`
- * when present; returns null when the tools are unavailable.
+ * when present; returns null when the tools are unavailable and `{ error }`
+ * when OCR of this page failed (recorded on the page, not retried per poll).
  */
 import "@tanstack/react-start/server-only";
 
+/**
+ * OCR rule version. Records also carry a status (ok / no_sheet / failed /
+ * unavailable); older records without one are not re-OCR'd.
+ */
 export const TITLE_OCR_VERSION = 1;
 
 let available: Promise<boolean> | null = null;
@@ -82,7 +87,9 @@ export function sheetFromOcr(
     .filter(Boolean);
   const valid = (t: string) =>
     isSheetNumber(t) && /[A-Z]/.test(t) && /\d/.test(t) && t.length <= 10;
-  const label = text.toUpperCase().search(/(DRAWING|SHEET|DWG\.?)\s*(NO|NUMBER|#)/);
+  const label = text
+    .toUpperCase()
+    .search(/(DRAWING|SHEET|DWG\.?)\s*(NO|NUMBER|#)/);
   if (label >= 0) {
     const after = text
       .toUpperCase()
@@ -105,7 +112,7 @@ export async function ocrTitleBlock(opts: {
     crop: [number, number, number, number];
     rotate: 0 | 90 | 180 | 270;
   } | null;
-}): Promise<{ text: string } | null> {
+}): Promise<{ text: string } | { error: string } | null> {
   if (!(await titleOcrAvailable())) return null;
   const file = await pdfPath(opts.sha, opts.bytes);
   // Displayed size in points (CropBox, rotation applied) → crop pixels.
@@ -153,7 +160,7 @@ export async function ocrTitleBlock(opts: {
     return { text };
   } catch (e) {
     console.error(`[ocr] title block p.${opts.page} failed`, e);
-    return null;
+    return { error: e instanceof Error ? e.message : String(e) };
   } finally {
     await fs.rm(`${base}.png`, { force: true });
   }

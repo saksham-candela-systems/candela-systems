@@ -106,7 +106,14 @@ const gapX = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
 export function nativeTagHits(
   p: PageRecord,
   accept: (tag: string) => boolean,
+  /**
+   * Identifiers defined only for ANOTHER building's schedule. Such a hit is
+   * never counted or tied to that building's definition: it is kept as an
+   * unmatched review candidate (targeted review), never silently dropped.
+   */
+  foreign: (tag: string) => boolean = () => false,
 ): NativeTagHit[] {
+  const consider = (tag: string) => accept(tag) || foreign(tag);
   if (!PLAN_KINDS.has(p.kind) || !p.textItems?.length) return [];
   const items = expandText(p);
   const pieces = items.filter((i) => PIECE.test(i.str.trim()));
@@ -137,7 +144,13 @@ export function nativeTagHits(
     if (!b) continue;
     const raw = `${a.str.trim()}${b.str.trim()}`;
     const tag = raw.toUpperCase();
-    if (raw !== tag || !accept(tag) || !/^[A-Z]/.test(tag)) continue;
+    if (raw !== tag || !consider(tag) || !/^[A-Z]/.test(tag)) continue;
+    // A foreign pairing never consumes a piece this building counts.
+    if (
+      !accept(tag) &&
+      (accept(a.str.trim().toUpperCase()) || accept(b.str.trim().toUpperCase()))
+    )
+      continue;
     used.add(a);
     used.add(b);
     cands.push({
@@ -158,7 +171,7 @@ export function nativeTagHits(
     if (used.has(i)) continue;
     const raw = i.str.trim();
     if (!ALPHA.test(raw) || CONDITION_MARKER.test(raw.toUpperCase())) continue;
-    if (!accept(raw.toUpperCase())) continue;
+    if (!consider(raw.toUpperCase())) continue;
     cands.push({
       tag: raw.toUpperCase(),
       raw,
@@ -248,6 +261,9 @@ export function nativeTagHits(
     else if (words.length) {
       excluded = `Beside text "${words[0].str.trim().slice(0, 30)}" — note or label, not confirmed as a fixture`;
       review = true;
+    } else if (!accept(c.tag)) {
+      excluded = `${UNMATCHED_PREFIX} type ${c.tag} is not in this building's fixture schedule${p.building ? ` (${p.building})` : ""} — not counted and not tied to another building's type; needs targeted review`;
+      review = true;
     }
     out.push({
       tag: c.tag,
@@ -260,6 +276,13 @@ export function nativeTagHits(
     });
   }
   return styleCheck(out, items, accept);
+}
+
+/** Reason prefix of a plan tag with no definition in the page's building. */
+export const UNMATCHED_PREFIX = "Unmatched tag:";
+
+export function isUnmatchedHit(h: { excluded: string | null }): boolean {
+  return !!h.excluded?.startsWith(UNMATCHED_PREFIX);
 }
 
 const hKey = (h: number) => Math.round(h * 10000);

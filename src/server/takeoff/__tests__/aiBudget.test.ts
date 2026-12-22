@@ -71,7 +71,12 @@ describe("run-level AI budget", () => {
     row().aiStartedAt = new Date(Date.now() - 400_000);
     await B.continueAiBudget(1);
     const s = await B.aiBudgetLeft(1);
-    expect(s).toMatchObject({ used: 30, limit: 60, calls: 30, exhausted: false });
+    expect(s).toMatchObject({
+      used: 30,
+      limit: 60,
+      calls: 30,
+      exhausted: false,
+    });
   });
 
   it("a reservation's deadline caps the request deadline", async () => {
@@ -88,6 +93,8 @@ describe("title-block OCR sheet pick", () => {
     expect(sheetFromOcr(text, isSheetNumber)).toBe("CC-2.0");
   });
   it("returns null when nothing looks like a sheet number", () => {
-    expect(sheetFromOcr("DATE ISSUED TO SCALE NOTED", isSheetNumber)).toBeNull();
+    expect(
+      sheetFromOcr("DATE ISSUED TO SCALE NOTED", isSheetNumber),
+    ).toBeNull();
   });
 });

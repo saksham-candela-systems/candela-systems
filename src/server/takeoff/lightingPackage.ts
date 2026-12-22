@@ -607,11 +607,18 @@ export type ReadingProgress = {
     /** Pages the triage decided not to picture-read (with reasons). */
     excluded: number;
     uncertain: number;
+    /** Weak-hint pages kept as unresolved review (not auto-read). */
+    review?: number;
     byTask: Record<
       string,
       { done: number; failed: number; waiting: number; remaining: number }
     >;
   };
+  /**
+   * The explainable reading plan: every planned / skipped / reused / review
+   * task with its reader, systems and reason.
+   */
+  manifest?: import("@/lib/takeoff/lighting/readingPlan").ReadingManifestSummary;
   steps: number;
   idleSteps: number;
   fingerprint: string;
@@ -628,7 +635,9 @@ export async function planReading(
   run: { status: string; projectId: number; useVision: boolean },
   files: PackageFile[],
   pages?: PageRecord[],
-): Promise<Pick<ReadingProgress, "native" | "visual" | "currentFile">> {
+): Promise<
+  Pick<ReadingProgress, "native" | "visual" | "currentFile" | "manifest">
+> {
   const all = pages ?? (await loadPages(takeoffId));
   const readable = files.filter((f) =>
     ["drawings", "addendum", "specs"].includes(f.kind ?? ""),
@@ -666,8 +675,56 @@ export async function planReading(
   const extracted = !["uploading", "extracting"].includes(run.status);
   let excluded = 0;
   let uncertain = 0;
+  let review = 0;
+  const tasks: import("@/lib/takeoff/lighting/readingPlan").ReadingTask[] = [];
+  const task = (
+    p: PageRecord,
+    reader: (typeof tasks)[number]["reader"],
+    decision: (typeof tasks)[number]["decision"],
+    reason: string,
+    systems: string[] = [],
+    region: string | null = null,
+  ) =>
+    tasks.push({
+      fileSha: p.fileSha,
+      page: p.page,
+      sheet: p.sheet,
+      reader,
+      systems,
+      decision,
+      reason,
+      region,
+    });
   if (extracted && run.useVision) {
     for (const p of all) {
+      if (
+        (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+        !p.hasText
+      ) {
+        const ocrWhy = p.titleOcr?.status
+          ? ` (title-block OCR: ${p.titleOcr.status}${p.titleOcr.error ? ` — ${p.titleOcr.error.slice(0, 60)}` : ""})`
+          : "";
+        if (p.indexSource === "ocr")
+          task(p, "index", "native", "Identified by local title-block OCR");
+        else if (p.indexSource === "vision")
+          task(
+            p,
+            "index",
+            "cached",
+            `Identified by an earlier AI read${ocrWhy}`,
+          );
+        else if (p.indexSource !== "none")
+          task(p, "index", "native", "Identified from the text layer");
+        else if (p.indexDeferred) task(p, "index", "review", p.indexDeferred);
+        else if (p.visionError)
+          task(
+            p,
+            "index",
+            "review",
+            `AI identification failed: ${p.visionError}`,
+          );
+        else task(p, "index", "ai", `Unidentified scan${ocrWhy}`);
+      }
       if (
         (p.fileKind === "drawings" || p.fileKind === "addendum") &&
         !p.hasText
@@ -694,6 +751,65 @@ export async function planReading(
     const pending = new Set(
       planVisionTargets(prov, all).map((s) => `${s.fileSha}:${s.page}`),
     );
+    const textGroups = new Map<string, number>();
+    for (const g of prov.groups)
+      if (g.basis === "text" && (g.qty ?? 0) > 0)
+        textGroups.set(
+          `${g.fileSha}:${g.page}`,
+          (textGroups.get(`${g.fileSha}:${g.page}`) ?? 0) + (g.qty ?? 0),
+        );
+    for (const s of prov.sheets) {
+      if (
+        s.superseded ||
+        !["lighting_plan", "enlarged_plan", "removal_plan"].includes(s.kind)
+      )
+        continue;
+      const p = all.find((x) => x.fileSha === s.fileSha && x.page === s.page);
+      if (!p) continue;
+      const k = `${s.fileSha}:${s.page}`;
+      const nat = textGroups.get(k) ?? 0;
+      if (p.vision)
+        task(p, "fixtures", "cached", "Completed picture reading reused", [
+          "lighting",
+        ]);
+      else if (pending.has(k))
+        task(
+          p,
+          "fixtures",
+          "ai",
+          s.kind === "removal_plan"
+            ? "Removals plan: dashed fixtures are not tagged in the text"
+            : !p.hasText
+              ? "Scanned lighting plan (no text layer)"
+              : nat
+                ? `${nat} native fixture hit(s) kept; graphic-only drawing areas still need reading (${(p.coverage?.reasons ?? []).slice(0, 2).join("; ") || "region coverage"})`
+                : "No fixture tags in the text layer",
+          ["lighting"],
+        );
+      else if (nat)
+        task(
+          p,
+          "fixtures",
+          "native",
+          `${nat} fixture(s) counted from the text layer; no graphic-only areas found — no AI`,
+          ["lighting"],
+        );
+    }
+    // Plan tags with no definition in the page's building (e.g. a type
+    // defined only by another building's schedule): targeted review.
+    for (const g of prov.groups) {
+      if (!g.reviewCandidates || g.definitionKey) continue;
+      const p = all.find((x) => x.fileSha === g.fileSha && x.page === g.page);
+      if (!p) continue;
+      task(
+        p,
+        "fixtures",
+        "review",
+        `${g.reviewCandidates} "${g.tag}" tag(s) not defined in ${g.building ?? "this building"}'s fixture schedule — not counted, not borrowed from another building`,
+        ["lighting"],
+        g.tag,
+      );
+    }
     for (const p of all) {
       const k = `${p.fileSha}:${p.page}`;
       if (p.vision) tally("plan", "done");
@@ -704,11 +820,39 @@ export async function planReading(
     }
     const triage = await deviceTriageFor(prov, all, run.projectId);
     for (const t of triage) {
+      const reader = t.triage.equipmentOnly ? "equipment" : "devices";
       if (t.triage.disposition === "exclude") {
         excluded++;
+        task(t.p, reader, "skip", t.triage.reason);
+        continue;
+      }
+      if (t.triage.disposition === "review") {
+        review++;
+        task(t.p, reader, "review", t.triage.reason);
         continue;
       }
       if (t.triage.disposition === "uncertain") uncertain++;
+      const bands = t.p.deviceVisionBands ?? 1;
+      const savedParts = (t.p.deviceVisionParts ?? []).filter(Boolean).length;
+      if (deviceVisionDone(t.p))
+        task(
+          t.p,
+          reader,
+          t.p.deviceVisionError ? "review" : "cached",
+          t.p.deviceVisionError
+            ? `Reading failed: ${t.p.deviceVisionError}`
+            : "Completed picture reading reused",
+          t.systems,
+        );
+      else
+        task(
+          t.p,
+          reader,
+          "ai",
+          t.triage.reason,
+          t.systems,
+          bands > 1 ? `${bands} cropped bands (${savedParts} saved)` : null,
+        );
       tally(
         "devices",
         deviceVisionDone(t.p)
@@ -734,8 +878,14 @@ export async function planReading(
       remaining: sum("remaining"),
       excluded,
       uncertain,
+      review,
       byTask,
     },
+    manifest: extracted
+      ? (await import("@/lib/takeoff/lighting/readingPlan")).summarizeManifest(
+          tasks,
+        )
+      : undefined,
   };
 }
 
@@ -1062,12 +1212,31 @@ export async function buildAndStoreResult(
     // Pricing is optional enrichment: persist the normalized quantities
     // unpriced (unknown rates, incomplete) instead of losing the reading.
     console.error(`[takeoff ${takeoffId}] pricing failed; saving unpriced`, e);
+    // The unpriced fallback applies the SAME project system scope as the
+    // priced bid; if the scope itself cannot be loaded the lines are kept
+    // and the reason is visible (never silently out of scope).
+    let systemScope: Awaited<
+      ReturnType<typeof import("@/server/systemScope").loadSystemScope>
+    > = [];
+    let scopeError: string | null = null;
+    try {
+      systemScope = await (
+        await import("@/server/systemScope")
+      ).loadSystemScope(run.projectId);
+    } catch (se) {
+      scopeError = se instanceof Error ? se.message : String(se);
+    }
     result.bid = await buildUnpricedBid(
       files,
       pages,
       result,
       e instanceof Error ? e.message : String(e),
+      systemScope,
     );
+    if (scopeError)
+      result.bid.openItems.unshift(
+        `The project system scope could not be loaded (${scopeError}) — lines are not filtered by excluded systems; check scope before issuing.`,
+      );
   }
   if (opts.draft && run.result && !result.bid.lines.length) {
     // Never replace a valid saved snapshot with an empty draft.
@@ -1233,10 +1402,14 @@ export async function buildUnpricedBid(
   pages: PageRecord[],
   lighting: import("@/lib/takeoff/lighting/types").LightingResult,
   reason: string,
+  /** Same project system scope as the priced bid (excluded systems dropped). */
+  systemScope: Parameters<
+    typeof import("@/lib/takeoff/bid/build").buildBid
+  >[0]["systemScope"] = [],
 ) {
   const { buildBid } = await import("@/lib/takeoff/bid/build");
   const { markUnpriced } = await import("@/lib/takeoff/bid/pricing");
-  const bid = buildBid({ files, pages, lighting });
+  const bid = buildBid({ files, pages, lighting, systemScope });
   bid.lines = markUnpriced(bid.lines);
   bid.openItems.unshift(
     `Pricing could not be applied (${reason}) — quantities are saved unpriced and totals are incomplete. Use Reprice once it is available; drawings are not re-read.`,
@@ -1508,6 +1681,9 @@ async function aiRead<T>(
   if (takeoffId === undefined)
     return runAiTask(page, key, async (lim) => {
       const call = await build();
+      (await import("./readerRuntime")).countAiInput(
+        Math.round((call.pdfBase64?.length ?? 0) * 0.75),
+      );
       const r = await callStage({
         ...call,
         budget: lim.budget,
@@ -1540,6 +1716,9 @@ async function aiRead<T>(
       key,
       async (lim) => {
         const call = await build();
+        (await import("./readerRuntime")).countAiInput(
+          Math.round((call.pdfBase64?.length ?? 0) * 0.75),
+        );
         const r = await callStage({
           ...call,
           budget: Math.min(lim.budget, res.granted),
@@ -1719,16 +1898,39 @@ async function visionStep(
       p.indexSource === "none",
   );
   const ocr = await import("./titleBlockOcr");
+  const ocrReady = await ocr.titleOcrAvailable();
+  // Each page is OCR'd once per OCR version; an "unavailable" stamp is
+  // retried only once the tools exist, a failed/no-sheet result never on
+  // every polling step.
   const toOcr = scanned.filter(
-    (p) => p.titleOcr?.version !== ocr.TITLE_OCR_VERSION && fileOf(p.fileSha),
+    (p) =>
+      fileOf(p.fileSha) &&
+      (p.titleOcr?.version !== ocr.TITLE_OCR_VERSION ||
+        (p.titleOcr.status === "unavailable" && ocrReady)),
   );
-  if (toOcr.length && (await ocr.titleOcrAvailable())) {
+  if (toOcr.length && !ocrReady) {
+    const fresh = toOcr.filter((p) => p.titleOcr?.status !== "unavailable");
+    if (fresh.length) {
+      for (const p of fresh)
+        p.titleOcr = {
+          version: ocr.TITLE_OCR_VERSION,
+          sheet: null,
+          text: null,
+          status: "unavailable",
+          error: "tesseract / pdftoppm are not installed on this server",
+        };
+      await savePages(takeoffId, fresh);
+      return `Local title-block OCR is unavailable on this server — ${fresh.length} scanned page(s) go to bounded identification or review.`;
+    }
+  }
+  if (toOcr.length && ocrReady) {
     const batch = toOcr.slice(0, OCR_PER_STEP);
     let found = 0;
     for (let i = 0; i < batch.length; i += OCR_PARALLEL)
       await Promise.all(
         batch.slice(i, i + OCR_PARALLEL).map(async (p) => {
           const f = fileOf(p.fileSha) as PackageFile;
+          const t0 = Date.now();
           const r = await timed("ocr", () =>
             ocr.ocrTitleBlock({
               sha: f.sha256,
@@ -1737,22 +1939,38 @@ async function visionStep(
               geometry: p.geometry ?? null,
             }),
           );
-          const sheet = r ? ocr.sheetFromOcr(r.text, isSheetNumber) : null;
+          const text = r && "text" in r ? r.text : null;
+          const sheet = text ? ocr.sheetFromOcr(text, isSheetNumber) : null;
           p.titleOcr = {
             version: ocr.TITLE_OCR_VERSION,
             sheet,
-            text: r ? r.text.slice(0, 2000) : null,
+            text: text ? text.slice(0, 2000) : null,
+            status: !r
+              ? "unavailable"
+              : "error" in r
+                ? "failed"
+                : sheet
+                  ? "ok"
+                  : "no_sheet",
+            error: r && "error" in r ? r.error : null,
+            ms: Date.now() - t0,
           };
           if (sheet) {
             found++;
             p.sheet = normalizeSheet(sheet);
             p.kind = sheetKind(p.sheet, p.title, false);
             p.indexSource = "ocr";
+            p.indexDeferred = null;
+            const { normalizeSheetId } = await import(
+              "@/lib/takeoff/lighting/readingPlan"
+            );
             const bldg =
+              normalizeSheetId(p.sheet).building ??
               /\b(AMS|CRES|[A-Z]{2,5}(?=\s+(?:BUILDING|BLDG)))\b/.exec(
-                r?.text ?? "",
-              );
-            if (bldg && !p.building) p.building = bldg[1];
+                text ?? "",
+              )?.[1] ??
+              null;
+            if (bldg && !p.building) p.building = bldg;
           }
         }),
       );
@@ -1767,9 +1985,16 @@ async function visionStep(
       fileOf(p.fileSha),
   );
   if (noTextPages.length) {
-    // Scope gate: an unidentified scan is AI-indexed only when a neighbouring
-    // identified sheet in the same file is electrical (or there is no
-    // identified neighbour at all). Others stay visible for review.
+    // Shared scope decision: neighbouring sheet ids are hints only. A hint
+    // of selected scope (or none) allows a BOUNDED AI identification; the
+    // rest stays visible as unresolved review — never a full-document sweep.
+    const { scanIndexDecision } = await import(
+      "@/lib/takeoff/lighting/readingPlan"
+    );
+    const selected = await selectedSystemsFor(projectId);
+    let queued = pages.filter(
+      (p) => p.indexSource === "vision" || taskState(p, "index"),
+    ).length;
     const deferred: PageRecord[] = [];
     const eligible: PageRecord[] = [];
     for (const p of noTextPages) {
@@ -1779,16 +2004,23 @@ async function visionStep(
       const prev = [...same].reverse().find((x) => x.page < p.page);
       const next = same.find((x) => x.page > p.page);
       const near = [prev, next].filter(Boolean) as PageRecord[];
-      if (!near.length || near.some((x) => /^E/.test(x.sheet ?? "")))
+      const d = scanIndexDecision({
+        ocr: p.titleOcr ?? null,
+        neighbors: near.map((x) => ({ sheet: x.sheet, page: x.page })),
+        selected,
+        queued: taskState(p, "index") ? queued - 1 : queued,
+      });
+      if (d.decision === "ai_index") {
+        if (!taskState(p, "index")) queued++;
         eligible.push(p);
-      else {
-        p.indexDeferred = `it lies between ${near.map((x) => `${x.sheet} (p.${x.page})`).join(" and ")}, outside the selected Electrical/Lighting sheets. Open the page to confirm.`;
+      } else {
+        p.indexDeferred = d.reason;
         deferred.push(p);
       }
     }
     if (deferred.length) {
       await savePages(takeoffId, deferred);
-      return `${deferred.length} unidentified scanned page(s) kept for review (outside the selected scope).`;
+      return `${deferred.length} unidentified scanned page(s) kept for review (no proof of selected scope).`;
     }
     if (!aiKeyPresent()) {
       await markAllVisionUnavailable(takeoffId, pages);
@@ -1805,6 +2037,27 @@ async function visionStep(
       );
   }
   return visionSchedulesAndPlans(takeoffId, files, pages, projectId);
+}
+
+/**
+ * Systems in the selected project scope (default Electrical + Lighting),
+ * shared by scan identification, fixture and device readers.
+ */
+async function selectedSystemsFor(projectId: number | null): Promise<string[]> {
+  const scope = projectId
+    ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
+    : [];
+  const explicit = scope.filter((x) => x.included).map((x) => String(x.system));
+  const excluded = new Set(
+    scope.filter((x) => !x.included).map((x) => String(x.system)),
+  );
+  return [
+    ...new Set([
+      "electrical",
+      "lighting",
+      ...explicit.filter((x) => !excluded.has(x)),
+    ]),
+  ];
 }
 
 const VISION_PARALLEL = 5;
@@ -2278,7 +2531,8 @@ export function deviceVisionTargets(
     triage,
   ).filter(
     (t) =>
-      t.triage.disposition !== "exclude" &&
+      (t.triage.disposition === "include" ||
+        t.triage.disposition === "uncertain") &&
       t.systems.length > 0 &&
       !deviceVisionDone(t.p),
   );
@@ -2380,7 +2634,8 @@ async function deviceVisionStep(
     ].join("|");
   const targets = all.filter(
     (t) =>
-      t.triage.disposition !== "exclude" &&
+      (t.triage.disposition === "include" ||
+        t.triage.disposition === "uncertain") &&
       t.systems.length > 0 &&
       !deviceVisionDone(t.p, contextOf(t)) &&
       taskState(t.p, "devices")?.status !== "failed" &&
@@ -2420,8 +2675,12 @@ async function deviceVisionStep(
           sheet: l.sheet,
           page: l.page,
           file: fileOf(l.fileSha) ?? null,
+          definitions: parsedDefinitions(
+            pages.find((x) => x.fileSha === l.fileSha && x.page === l.page),
+          ),
         })),
         t.triage.equipmentOnly === true,
+        contextOf(t),
       );
       if (t.p.deviceVisionVersion === DEVICE_VISION_VERSION)
         t.p.deviceVisionContext = contextOf(t);
@@ -2432,10 +2691,24 @@ async function deviceVisionStep(
 }
 
 const MAX_LEGEND_PAGES = 3;
+
+/** Definitions already parsed from a legend/schedule page (reused, not re-read). */
+function parsedDefinitions(p: PageRecord | undefined): string[] {
+  if (!p) return [];
+  return [
+    ...(p.legendSymbols ?? []).map((x) => `${x.tag} = ${x.description}`),
+    ...(p.schedule ?? [])
+      .filter((r) => r.description)
+      .map((r) => `${r.tag} = ${r.description}`),
+  ];
+}
 /** Upper bound on deliberate dense-sheet splitting (bands per sheet). */
 const MAX_DEVICE_BANDS = 3;
 
 const DEVICE_REPLY_SHAPE = `Reply with JSON only, in exactly this shape (top-level key "devices", NOT "counts"): {"devices":[{"system":"electrical|fire_alarm|communications|security|av|theatrical|rigging","category":"wiring_device|lighting_control|gear|equipment_connection|raceway_wire|fire_alarm|communications|security|av|theatrical|rigging" or null,"itemType":glossary key or null,"symbol":"as printed","definition":text or null,"definitionSheet":sheet or null,"action":"new|remove|relocate|remain","scope":"BASE" or alternate id,"qty":number or null,"unit":"EA|LF","basis":"counted|stated|measured","region":room/area or null,"size":text or null,"poles":integer or null,"furnishedByOthers":true|false,"confidence":"high|medium|low","context":"plan|legend|schedule|detail|riser|note","ambiguous":true|false,"note":text or null,"box":{"x":0-1,"y":0-1,"w":0-1,"h":0-1} or null}],"equipment":[{"tag":"as printed","kind":"panelboard|switchboard|transformer|ats|generator|disconnect|dimmer_rack|relay_rack","amps":number or null,"kva":number or null,"voltage":text or null,"action":"new|remove|relocate|remain","context":"plan|schedule|riser|detail","scope":"BASE" or alternate id,"note":text or null}],"feeders":[{"from":text or null,"to":text or null,"sets":integer or null,"conductorsPerSet":integer or null,"conductorSize":text or null,"conductorMaterial":"CU|AL" or null,"groundSize":text or null,"groundsPerSet":integer or null,"conduitSize":text or null,"conduitType":text or null,"statedLengthFt":number or null,"note":text or null}],"scopeNotes":[text],"questions":[text],"unreadRegions":[text],"complete":true|false}. Use only the listed values: a theatrical fixture is system "theatrical", category "theatrical", itemType "theatrical_fixture".`;
+
+/** Bump when band cropping / coordinate mapping changes (parts re-read). */
+export const DEVICE_BAND_VERSION = 1;
 
 async function readDevicesByPicture(
   takeoffId: number,
@@ -2443,21 +2716,41 @@ async function readDevicesByPicture(
   page: PageRecord,
   f: PackageFile,
   systems: DeviceSystem[],
-  legendPages: { sheet: string; page: number; file: PackageFile | null }[],
+  legendPages: {
+    sheet: string;
+    page: number;
+    file: PackageFile | null;
+    /** Parsed definitions ("tag = description"); sent as text, not pages. */
+    definitions?: string[];
+  }[],
   equipmentOnly = false,
+  context = "",
 ): Promise<string> {
   const { deviceVisionReplySchema } = await import("@/lib/takeoff/aiSchemas");
   const { ITEM_TYPES } = await import("@/lib/takeoff/itemTypes");
-  const readBand = (band: number, bands: number) =>
+  type Reply = import("@/lib/takeoff/aiSchemas").DeviceVisionResponse;
+  const label = systems.map((x) => x.replace("_", " ")).join(", ");
+  const types = Object.entries(ITEM_TYPES)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+  const only = equipmentOnly
+    ? `This sheet is a panel/equipment SCHEDULE: report ONLY "equipment" (tag, kind, amps/kVA, voltage, action) and "feeders"; return "devices": [] — schedule rows are not installed devices. `
+    : "";
+  const body = (boxWhere: string) =>
+    `Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each group its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id). Report ONE group per symbol + action + region with the count in "qty" (do not list each symbol separately); "box" in ${boxWhere}, or null. Linear items use unit "LF" with a length ONLY when written on the sheet (basis "stated"); never scale or estimate a length. Panels/gear go in "equipment" and feeders (both endpoints) in "feeders", including those on risers, one-lines and schedules. If a group cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false. ${DEVICE_REPLY_SHAPE}`;
+  const refId = `lighting-${takeoffId}-devices-${target.sheet}`;
+  const schema =
+    deviceVisionReplySchema as unknown as import("zod").ZodType<Reply>;
+
+  // Whole sheet: overview + overlapping tiles + the applicable legends.
+  const readWhole = () =>
     aiRead(
       page,
       "devices",
       async () => {
         const { appendPages } = await import("./tiles");
-        // Same detail as the fixture reader: overview + overlapping zoomed tiles.
         const { pdf: base, tiled } = await fileTiles(f, page.page);
         const planPages = tiled ? tiled.tiles + 1 : 1;
-        // The applicable legends are ATTACHED, not just named (cached subsets).
         const attached: { sheet: string; at: number }[] = [];
         const extra: Uint8Array[] = [];
         for (const l of legendPages) {
@@ -2471,56 +2764,125 @@ async function readDevicesByPicture(
         const pdf = extra.length
           ? await timed("subset", () => appendPages(base, extra))
           : base;
-        const label = systems.map((x) => x.replace("_", " ")).join(", ");
         const view = tiled
           ? `PDF page 1 is the whole sheet ${target.sheet}; pages 2-${planPages} are overlapping zoomed tiles of it (${tiled.cols} across, ${tiled.rows} down, reading order). Count from the tiles; a symbol seen on two tiles is ONE device. `
           : `PDF page 1 is sheet ${target.sheet}. `;
         const legendText = attached.length
           ? `Applicable legend/schedule sheets are attached as PDF page(s) ${attached.map((a) => `${a.at} (${a.sheet})`).join(", ")}; use them ONLY to identify symbols — never count symbols on those pages. `
           : "Use any legend printed on this sheet to identify symbols. ";
-        const types = Object.entries(ITEM_TYPES)
-          .map(([k, v]) => `${k}=${v}`)
-          .join("; ");
-        const only = equipmentOnly
-          ? `This sheet is a panel/equipment SCHEDULE: report ONLY "equipment" (tag, kind, amps/kVA, voltage, action) and "feeders"; return "devices": [] — schedule rows are not installed devices. `
-          : "";
-        const bandText =
-          bands > 1
-            ? `DENSE SHEET, PART ${band + 1} OF ${bands}: report ONLY devices whose position is in the horizontal band from ${Math.round((band / bands) * 100)}% to ${Math.round(((band + 1) / bands) * 100)}% of the sheet height on PDF page 1 (top = 0%); give "box" for every group. Other bands are read separately. Report equipment and feeders only in part 1. `
-            : "";
-        const instruction = `${only}${bandText}${view}${legendText}Sheet ${target.sheet}${target.building ? ` (building ${target.building})` : ""}. Count ONLY devices of these selected systems: ${label}. "electrical" means receptacles, switches, dimmers, occupancy/daylight sensors, lighting control stations, disconnects, junction boxes, equipment connections, panels and other power devices — NOT lighting fixtures (counted separately). Give each device "itemType" from this glossary: ${types}. Give "definition" as the legend text and "definitionSheet" where it is defined. Do NOT report symbols drawn inside a legend, schedule or title block as installed devices (context "legend"/"schedule"). Do not infer counts from general notes. Give each group its "system", "category", "action" (new / remove / relocate / remain), "scope" ("BASE" or the alternate id). Report ONE group per symbol + action + region with the count in "qty" (do not list each symbol separately); "box" in PAGE 1 coordinates (0–1 of the whole sheet, top-left origin) around the group, or null. Linear items use unit "LF" with a length ONLY when written on the sheet (basis "stated"); never scale or estimate a length. Panels/gear go in "equipment" and feeders (both endpoints) in "feeders", including those on risers, one-lines and schedules. If a group cannot be identified or counted reliably give qty null and ambiguous true. List any region you could not read in unreadRegions and set complete false. ${DEVICE_REPLY_SHAPE}`;
         return {
           // Its own prompt: takeoff_plan's system prompt asks for "counts" with
           // discipline/condition, contradicting this call's devices/system/action
           // contract (and a customized plan prompt must not change this reply).
           promptKey: "takeoff_devices",
           pdfBase64: Buffer.from(pdf).toString("base64"),
-          instruction,
-          schema: deviceVisionReplySchema as unknown as import("zod").ZodType<
-            import("@/lib/takeoff/aiSchemas").DeviceVisionResponse
-          >,
-          refId: `lighting-${takeoffId}-devices-${target.sheet}`,
+          instruction: `${only}${view}${legendText}${body("PAGE 1 coordinates (0–1 of the whole sheet, top-left origin) around the group")}`,
+          schema,
+          refId,
         };
       },
       takeoffId,
     );
+
+  // Dense sheet: ONE physically cropped band (+ its tiles) per request — the
+  // rest of the sheet is not resent. Parsed legend definitions go as text;
+  // a legend page is attached only when it has no parsed definitions.
+  const readBand = async (band: number, bands: number) => {
+    const { bandSubset } = await import("./readerRuntime");
+    const geo = await bandSubset(f, page.page, band, bands, () =>
+      packageFileBytes(f),
+    );
+    const r = await aiRead(
+      page,
+      "devices",
+      async () => {
+        const { appendPages } = await import("./tiles");
+        const planPages = geo.tiles + 1;
+        const defs = legendPages.flatMap((l) =>
+          (l.definitions ?? []).map((d) => `${d} [${l.sheet}]`),
+        );
+        const needPages = legendPages.filter(
+          (l) => l.file && l.sheet !== target.sheet && !l.definitions?.length,
+        );
+        const extra: Uint8Array[] = [];
+        for (const l of needPages)
+          extra.push(await filePage(l.file as PackageFile, l.page));
+        const pdf = extra.length
+          ? await timed("subset", () => appendPages(geo.pdf, extra))
+          : geo.pdf;
+        const pct = (v: number) => Math.round(v * 100);
+        const view = `DENSE SHEET, PART ${band + 1} OF ${bands}: PDF page 1 is ONLY the horizontal band of sheet ${target.sheet} from about ${pct(geo.crop.y / geo.dispH)}% to ${pct((geo.crop.y + geo.crop.h) / geo.dispH)}% of its height${geo.tiles ? `; pages 2-${planPages} are overlapping zoomed tiles of that band (${geo.cols} across, reading order) — a symbol on two tiles is ONE device` : ""}. Other parts are read separately. `;
+        const legendText = [
+          defs.length
+            ? `Symbol definitions from the applicable legends/schedules: ${defs.slice(0, 120).join("; ")}. `
+            : "",
+          needPages.length
+            ? `Legend/schedule sheets attached as PDF page(s) ${needPages.map((l, i) => `${planPages + i + 1} (${l.sheet})`).join(", ")}; use them ONLY to identify symbols — never count symbols on them. `
+            : "",
+          !defs.length && !needPages.length
+            ? "Use any legend printed in this band to identify symbols. "
+            : "",
+        ].join("");
+        return {
+          promptKey: "takeoff_devices",
+          pdfBase64: Buffer.from(pdf).toString("base64"),
+          instruction: `${only}${view}${legendText}${body("PAGE 1 coordinates (0–1 of THIS BAND image, top-left origin) around the group — give a box for every group")}`,
+          schema,
+          refId: `${refId}-band${band + 1}of${bands}`,
+        };
+      },
+      takeoffId,
+    );
+    if (!r.ok) return r;
+    // Crop coordinates → whole-sheet coordinates; the band owns a symbol
+    // whose centre is in its core (overlap duplicates belong to one band).
+    const { cropBoxToPage, ownsBox } = await import("./tiles");
+    const last = band === bands - 1;
+    type Dev = Reply["devices"][number];
+    const devices = r.data.devices.flatMap((d): Dev[] => {
+      if (!d.box)
+        return [
+          {
+            ...d,
+            ambiguous: true,
+            note: [d.note, "no position in a split read — not counted"]
+              .filter(Boolean)
+              .join(" · "),
+          },
+        ];
+      const box = cropBoxToPage(d.box, geo.crop, geo.dispW, geo.dispH);
+      return ownsBox(geo.core, box, last) ? [{ ...d, box }] : [];
+    });
+    return { ok: true as const, data: { ...r.data, devices } };
+  };
+
   // Dense sheets: a reply cut off even after the corrective retries is split
   // deliberately into non-overlapping horizontal bands (bounded: 3).
   const bands = page.deviceVisionBands ?? 1;
-  // Completed bands are checkpointed on the page and reused; one page task
-  // budget covers every band, split and retry (never reset on a split).
+  const partsCtx = `${context}|bands${bands}|crop-v${DEVICE_BAND_VERSION}`;
+  // Completed bands are checkpointed on the page (already in sheet
+  // coordinates) and reused only for the same reading context and band
+  // geometry; one page task budget covers every band, split and retry.
   const saved =
-    page.deviceVisionParts?.length === bands ? page.deviceVisionParts : null;
-  const parts: import("@/lib/takeoff/aiSchemas").DeviceVisionResponse[] = [];
-  let r: Awaited<ReturnType<typeof readBand>> | null = null;
+    page.deviceVisionParts?.length === bands &&
+    (page.deviceVisionPartsContext ?? partsCtx) === partsCtx
+      ? page.deviceVisionParts
+      : null;
+  const parts: Reply[] = [];
+  let r:
+    | { ok: true; data: Reply }
+    | Awaited<ReturnType<typeof readWhole>>
+    | null = null;
+  const { countAiReused } = await import("./readerRuntime");
   for (let band = 0; band < bands; band++) {
     const done = saved?.[band];
     if (done) {
+      countAiReused();
       parts.push(done);
       r = { ok: true, data: done };
       continue;
     }
-    r = await readBand(band, bands);
+    r = bands === 1 ? await readWhole() : await readBand(band, bands);
     if (!r.ok) break;
     parts.push(r.data);
     if (bands > 1) {
@@ -2528,6 +2890,7 @@ async function readDevicesByPicture(
         { length: bands },
         (_, i) => parts[i] ?? saved?.[i] ?? null,
       );
+      page.deviceVisionPartsContext = partsCtx;
       await savePage(takeoffId, page);
     }
   }
@@ -2540,6 +2903,7 @@ async function readDevicesByPicture(
   ) {
     page.deviceVisionBands = bands + 1;
     page.deviceVisionParts = undefined;
+    page.deviceVisionPartsContext = undefined;
     // The split read continues under the SAME page task budget: the failed
     // task is reopened (status only), its calls/time stay counted.
     const t = page.aiTasks?.devices;
@@ -2548,7 +2912,7 @@ async function readDevicesByPicture(
         ...page.aiTasks,
         devices: { ...t, status: "waiting", retryAt: null },
       };
-    return `Devices on ${target.sheet}: reply too long — splitting the sheet into ${bands + 1} bands.`;
+    return `Devices on ${target.sheet}: reply too long — splitting the sheet into ${bands + 1} cropped bands.`;
   }
   if (!r) return `Devices on ${target.sheet}: nothing read.`;
   if (!r.ok && r.wait)
@@ -2561,31 +2925,28 @@ async function readDevicesByPicture(
     page.deviceVisionAttempts = MAX_AUTO_VISION_ATTEMPTS;
     return `Devices on ${target.sheet} could not be read.`;
   }
-  const inBand = (d: { box: { y: number; h: number } | null }, band: number) =>
-    bands === 1 ||
-    !d.box ||
-    (d.box.y + d.box.h / 2 >= band / bands &&
-      d.box.y + d.box.h / 2 < (band + 1) / bands);
+  const seenEq = new Set<string>();
+  const seenFd = new Set<string>();
   const data = {
-    devices: parts.flatMap((p, band) =>
-      p.devices
-        .filter((d) => inBand(d, band))
-        // In a split read an unplaced group could be reported by two
-        // bands: kept as unresolved evidence, not counted.
-        .map((d) =>
-          bands > 1 && !d.box
-            ? {
-                ...d,
-                ambiguous: true,
-                note: [d.note, "no position in a split read — not counted"]
-                  .filter(Boolean)
-                  .join(" · "),
-              }
-            : d,
-        ),
-    ),
-    equipment: parts[0]?.equipment ?? [],
-    feeders: parts[0]?.feeders ?? [],
+    // Split parts are already owned/mapped per band (see readBand).
+    devices: parts.flatMap((p) => p.devices),
+    // Equipment / feeders can sit in any band: union, one per identity.
+    equipment: parts
+      .flatMap((p) => p.equipment ?? [])
+      .filter((e) => {
+        const k = `${e.tag.trim().toUpperCase()}|${e.action}|${e.context}`;
+        if (seenEq.has(k)) return false;
+        seenEq.add(k);
+        return true;
+      }),
+    feeders: parts
+      .flatMap((p) => p.feeders ?? [])
+      .filter((x) => {
+        const k = JSON.stringify([x.from, x.to, x.conductorSize, x.sets]);
+        if (seenFd.has(k)) return false;
+        seenFd.add(k);
+        return true;
+      }),
     questions: parts.flatMap((p) => p.questions ?? []),
     scopeNotes: parts.flatMap((p) => p.scopeNotes ?? []),
     unreadRegions: parts.flatMap((p) => p.unreadRegions ?? []),
@@ -2631,6 +2992,7 @@ async function readDevicesByPicture(
   page.deviceVisionError = undefined;
   page.deviceVisionAttempts = 0;
   page.deviceVisionParts = undefined;
+  page.deviceVisionPartsContext = undefined;
   return `Picture-read selected devices on ${target.sheet}.`;
 }
 

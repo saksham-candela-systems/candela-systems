@@ -100,7 +100,15 @@ export type PageRecord = {
   /** Where the sheet number/title came from ("ocr" = local title-block OCR). */
   indexSource: "text" | "vision" | "ocr" | "none";
   /** Local title-block OCR attempt (cached; version-stamped). */
-  titleOcr?: { version: number; sheet: string | null; text: string | null };
+  titleOcr?: {
+    version: number;
+    sheet: string | null;
+    text: string | null;
+    /** ok / no_sheet / failed / unavailable (absent on older records). */
+    status?: import("./readingPlan").TitleOcrStatus;
+    error?: string | null;
+    ms?: number;
+  };
   /**
    * Unidentified scanned page not sent to the AI index because its
    * neighbours are outside the selected scope — kept visible for review.
@@ -185,6 +193,12 @@ export type PageRecord = {
    * current band count); completed bands are never re-requested.
    */
   deviceVisionParts?: (import("../aiSchemas").DeviceVisionResponse | null)[];
+  /**
+   * Reading context (scope, legends, prompt/model, crop geometry, band
+   * count) the checkpointed parts were read with; parts from another
+   * context are not reused.
+   */
+  deviceVisionPartsContext?: string;
   /** Failed picture attempts since the last explicit retry (auto-retry is bounded). */
   visionAttempts?: number;
   deviceVisionAttempts?: number;
@@ -218,10 +232,12 @@ export type PageRecord = {
  * Whether a drawing page is sent to the device picture reader and why.
  * include = discipline or page content shows selected device scope;
  * uncertain = cannot be told from text (scan / unclassified plan view), read;
- * exclude = content and view show no selected device scope, not read.
+ * exclude = content and view show no selected device scope, not read;
+ * review = only a weak hint (keyword in notes, "ceiling plan" title) —
+ * not read automatically, kept visible as unresolved review (never zero).
  */
 export type DeviceTriage = {
-  disposition: "include" | "uncertain" | "exclude";
+  disposition: "include" | "uncertain" | "exclude" | "review";
   reason: string;
   systems: string[];
   /** Schedule/riser page read for equipment + feeders only; no device counts. */

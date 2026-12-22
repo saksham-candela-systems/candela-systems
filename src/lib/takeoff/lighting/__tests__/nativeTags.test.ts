@@ -9,6 +9,7 @@ import { buildLightingResult } from "@/lib/takeoff/lighting/build";
 import {
   contextRegions,
   expandText,
+  isUnmatchedHit,
   nativeTagHits,
 } from "@/lib/takeoff/lighting/nativeTags";
 import type {
@@ -348,6 +349,57 @@ describe("text vs picture reconciliation for recovered tags", () => {
     expect(
       lighting.observations?.some(
         (o) => o.tag === "A" && o.kind === "text_picture_disagreement",
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("unmatched tags on an otherwise counted page (Fix 3)", () => {
+  // Building B1 defines C; building B2 does not. B2's plan shows two A (its
+  // own type) and four C symbols — the C must not borrow B1's definition.
+  const schedB1C = page(11, "E611", "fixture_schedule", "B1", [], {
+    title: "LIGHTING FIXTURE SCHEDULE",
+    schedule: [row("A", "2X2 LED TROFFER"), row("C", "EXIT SIGN")],
+  });
+  const planB2C = page(12, "E212", "lighting_plan", "B2", [
+    t("A", 0.3, 0.3),
+    t("A", 0.35, 0.35),
+    t("C", 0.42, 0.22),
+    t("C", 0.52, 0.42),
+    t("C", 0.62, 0.32),
+    t("C", 0.32, 0.62),
+  ]);
+
+  it("keeps the native counts and lists the unmatched tags for targeted review", () => {
+    const hits = nativeTagHits(planB2C, accept(["A", "N"]), (x) => x === "C");
+    expect(hits.filter((h) => !h.excluded).map((h) => h.tag)).toEqual([
+      "A",
+      "A",
+    ]);
+    const c = hits.filter((h) => h.tag === "C");
+    expect(c).toHaveLength(4);
+    expect(c.every((h) => h.review && isUnmatchedHit(h))).toBe(true);
+  });
+
+  it("never borrows the other building's type, never invents a quantity", () => {
+    const { lighting, bid } = build([schedB1C, schedB2, planB2C]);
+    expect(
+      bid.lines.find((l) => l.building === "B2" && l.code === "A")?.qty,
+    ).toBe(2);
+    const c = lighting.groups.find((g) => g.building === "B2" && g.tag === "C");
+    expect(c?.reviewCandidates).toBe(4);
+    expect(c?.definitionKey ?? null).toBeNull();
+    expect(c?.qty ?? 0).toBe(0);
+    expect(
+      bid.lines.some(
+        (l) => l.building === "B2" && l.code === "C" && (l.qty ?? 0) > 0,
+      ),
+    ).toBe(false);
+    expect(
+      lighting.flags.some(
+        (f) =>
+          f.topic === "Unconfirmed fixture tag" &&
+          /C: Unmatched/.test(f.message),
       ),
     ).toBe(true);
   });

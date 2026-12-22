@@ -3,33 +3,19 @@
  *
  * A page is only sent to the (paid, slow) device reader when its discipline,
  * its own text or its view type gives a reason to expect selected device
- * scope. Electrical scope drawn on other disciplines is preserved: any page
- * whose text names a selected system or carries device words is included,
- * ceiling plans are read as "uncertain", and pages without a text layer
- * (scans) are always read. Everything else gets a visible "exclude" with the
- * reason — never a silent skip.
+ * scope. Electrical coordination drawn on other disciplines is preserved
+ * when the DRAWING shows it (a selected-system title or device/equipment
+ * labels in the plan area); a keyword only in notes or a bare "ceiling plan"
+ * title on another discipline is a weak hint and becomes "review" (visible,
+ * unresolved, not auto-read). Unidentified scans are read. Everything else
+ * gets a visible "exclude" with the reason — never a silent skip. Sheet ids
+ * are normalised (building prefix removed) before the discipline check.
  */
-import type { DeviceTriage, PageRecord } from "./types";
+import { contextRegions, expandText } from "./nativeTags";
+import { normalizeSheetId, SERIES_SYSTEMS } from "./readingPlan";
+import type { Box, DeviceTriage, PageRecord } from "./types";
 
 type Sys = string;
-
-/** Drawing series whose sheets carry selected-system devices by definition. */
-const SERIES_SYSTEMS: Record<string, Sys[]> = {
-  E: ["electrical"],
-  ED: ["electrical"],
-  EP: ["electrical"],
-  EL: ["electrical"],
-  ES: ["electrical"],
-  FA: ["fire_alarm"],
-  T: ["communications"],
-  TD: ["communications"],
-  TY: ["communications"],
-  TS: ["security"],
-  SEC: ["security"],
-  AV: ["av"],
-  TL: ["theatrical"],
-  TR: ["rigging"],
-};
 
 const DEVICE_WORDS =
   /\b(RECEPTACLES?|DUPLEX|GFCI|J-?BOX|JUNCTION BOX|DISCONNECT|OCCUPANCY SENSOR|LIGHT(?:ING)? CONTROL|WALL SWITCH|FLOOR BOX|POKE[- ]THRU|DATA (?:OUTLET|DROP)|CARD READER|SMOKE DETECTOR|STROBE)\b/i;
@@ -43,16 +29,55 @@ const NON_DEVICE_VIEW =
   /\b(ELEVATIONS?|SECTIONS?|DETAILS?|SCHEDULES?|DOOR|WINDOW|FINISH|PARTITION|WALL TYPES?|STAIR|ROOF|FOUNDATION|FRAMING|GRADING|SITE|LANDSCAP|COVER|INDEX|GENERAL NOTES|CODE|LIFE SAFETY|DIAGRAM|SPECIFICATIONS?)\b/i;
 
 export function seriesOf(sheet: string | null): string {
-  if (!sheet) return "";
-  const s = sheet
-    .toUpperCase()
-    .replace(/^SHS\d-?/, "")
-    .replace(/^[A-Z]{2,6}-(?=[A-Z]{1,3}-?(?:\d|SEC|SV|TEL))/, "");
-  return /^[A-Z]+/.exec(s)?.[0] ?? "";
+  return normalizeSheetId(sheet).series;
+}
+
+/** A selected-system title on another discipline's sheet (coordination plan). */
+const TITLE_SYSTEM =
+  /\b(ELECTRICAL|POWER|FIRE ALARM|TECHNOLOGY|TELECOM|SECURITY|AUDIO|VIDEO|SIGNAL|SYSTEMS)\b/i;
+/** Device / equipment words that, written in the plan area, are symbol evidence. */
+const SYMBOL_EVIDENCE =
+  /\b(RECEPTACLES?|DUPLEX|GFCI|GFI|J-?BOX|JUNCTION BOX|DISCONNECT|OCCUPANCY SENSOR|WALL SWITCH|FLOOR BOX|POKE[- ]THRU|DATA (?:OUTLET|DROP)|CARD READER|SMOKE DETECTOR|STROBE|PULL STATION|CAMERA|SPEAKER|PROJECTOR|PANEL(?:BOARD)?\s+[A-Z0-9-]+|EQUIPMENT CONNECTION)\b/i;
+
+const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const within = (b: Box, r: Box) => {
+  const c = centre(b);
+  return c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h;
+};
+
+/**
+ * Device / equipment labels written in the DRAWING area (outside notes,
+ * legends, schedules and the title block). A word in a general note is not
+ * symbol evidence; a callout beside a symbol in the plan is.
+ */
+export function drawingAreaEvidence(
+  page: Pick<PageRecord, "textItems"> & {
+    excludedRegions?: PageRecord["excludedRegions"];
+  },
+): { label: string; box: Box }[] {
+  const items = expandText(page as PageRecord);
+  if (!items.length) return [];
+  const regions = [
+    ...(page.excludedRegions ?? []),
+    ...contextRegions(items),
+  ].map((r) => r.box);
+  return items
+    .filter(
+      (i) =>
+        i.str.trim().length <= 60 &&
+        SYMBOL_EVIDENCE.test(i.str) &&
+        // Numbered note paragraphs are notes even outside a NOTES block.
+        !/^\s*\d+[.)]\s/.test(i.str) &&
+        !regions.some((r) => within(i.box, r)),
+    )
+    .map((i) => ({ label: i.str.trim(), box: i.box }));
 }
 
 export function triageDevicePage(input: {
-  page: Pick<PageRecord, "sheet" | "title" | "kind" | "hasText" | "textItems">;
+  page: Pick<
+    PageRecord,
+    "sheet" | "title" | "kind" | "hasText" | "textItems"
+  > & { excludedRegions?: PageRecord["excludedRegions"] };
   /** Device systems allowed by the project scope (counted when evidenced). */
   selected: Sys[];
   /**
@@ -103,6 +128,21 @@ export function triageDevicePage(input: {
       reason: `${series} sheet ${page.sheet}${page.hasText ? "" : " (scan identified by title block)"} — outside the selected device systems; its title names none of them. Open it to include it.`,
       systems: [],
     };
+  // An identified scan of another discipline whose title only says
+  // "ceiling plan": a weak hint, kept for review instead of a full-sheet read.
+  if (
+    page.sheet &&
+    series &&
+    !SERIES_SYSTEMS[series] &&
+    !named.length &&
+    !lightingPlan &&
+    !(page.textItems ?? []).length
+  )
+    return {
+      disposition: "review",
+      reason: `${series} sheet ${page.sheet} (scan) — title shows a ceiling plan but no selected system; not picture-read automatically. Open it to include it.`,
+      systems: [],
+    };
   // A scan cannot be checked without reading: every selected system.
   if (!page.hasText || !(page.textItems ?? []).length)
     return {
@@ -139,6 +179,42 @@ export function triageDevicePage(input: {
         disposition: "include",
         reason: `${series} series sheet`,
         systems: sys,
+      };
+  }
+  // Another discipline's sheet WITH a text layer (architectural,
+  // mechanical, plumbing, civil…): coordination scope is read only on
+  // drawing evidence — a selected-system title or device/equipment labels
+  // in the plan area. A keyword in notes or "ceiling plan" alone is a weak
+  // hint: the page stays visible as unresolved review, not a full read.
+  if (series && !SERIES_SYSTEMS[series] && !lightingPlan) {
+    const ev = drawingAreaEvidence(page);
+    const titleNamesSystem = TITLE_SYSTEM.test(title);
+    if (ev.length || titleNamesSystem) {
+      const sys = sel([...named, ...(ev.length ? ["electrical"] : [])]);
+      const systems = sys.length ? sys : fallback;
+      return {
+        disposition: "include",
+        reason: titleNamesSystem
+          ? `Coordination sheet: title "${title.slice(0, 60)}" names a selected system`
+          : `Coordination evidence in the plan area: "${ev[0].label.slice(0, 40)}"${ev.length > 1 ? ` (+${ev.length - 1} more)` : ""}`,
+        systems,
+      };
+    }
+    const allText = (page.textItems ?? []).map((i) => i[0]).join(" ");
+    const weak =
+      named.length ||
+      DEVICE_WORDS.test(allText) ||
+      CEILING_VIEW.test(title) ||
+      CEILING_VIEW.test(allText.slice(0, 4000));
+    if (weak)
+      return {
+        disposition: "review",
+        reason:
+          `${series} sheet ${page.sheet ?? ""}: ${CEILING_VIEW.test(title) ? "ceiling plan" : "selected-system words appear only in notes/legends"} — no device symbol evidence in the drawing area, so it is not picture-read automatically. Open it to include it.`.replace(
+            /\s+:/,
+            ":",
+          ),
+        systems: [],
       };
   }
   if (named.length || lightingPlan) {

@@ -26,7 +26,11 @@ export type AiBudgetState = {
 };
 
 let mods: Promise<
-  [typeof import("@/lib/db"), typeof import("@/server/db/schema"), typeof import("drizzle-orm")]
+  [
+    typeof import("@/lib/db"),
+    typeof import("@/server/db/schema"),
+    typeof import("drizzle-orm"),
+  ]
 > | null = null;
 async function deps() {
   // Resolved once: parallel reservations share one import.

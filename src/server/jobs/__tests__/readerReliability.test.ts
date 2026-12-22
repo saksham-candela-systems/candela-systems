@@ -23,7 +23,28 @@ const holder = vi.hoisted(() => ({
   bytes: new Uint8Array() as Uint8Array,
   reader: vi.fn(),
   downloads: 0,
+  fp: "h",
+  ocr: null as null | {
+    available: boolean;
+    read: (o: {
+      page: number;
+    }) => Promise<{ text: string } | { error: string } | null>;
+    calls: number;
+  },
 }));
+vi.mock("@/server/takeoff/titleBlockOcr", async (orig) => {
+  const actual = await orig<typeof import("@/server/takeoff/titleBlockOcr")>();
+  return {
+    ...actual,
+    titleOcrAvailable: async () =>
+      holder.ocr ? holder.ocr.available : actual.titleOcrAvailable(),
+    ocrTitleBlock: async (o: Parameters<typeof actual.ocrTitleBlock>[0]) => {
+      if (!holder.ocr) return actual.ocrTitleBlock(o);
+      holder.ocr.calls++;
+      return holder.ocr.read(o);
+    },
+  };
+});
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ getDb: async () => holder.db }));
 vi.mock("/base/src/lib/db.ts", () => ({ getDb: async () => holder.db }));
@@ -38,7 +59,7 @@ vi.mock("@/server/takeoff/ai", () => ({
   callStage: holder.reader,
   checkTakeoffAi: vi.fn(),
   invalidateAiCheck: vi.fn(),
-  promptFingerprint: async () => ({ model: "m", hash: "h" }),
+  promptFingerprint: async () => ({ model: "m", hash: holder.fp }),
 }));
 vi.mock("drizzle-orm", async (importOriginal) => {
   const actual = await importOriginal<typeof import("drizzle-orm")>();
@@ -212,6 +233,8 @@ async function run(clock = { now: Date.now() }) {
 beforeEach(() => {
   holder.reader.mockReset();
   holder.downloads = 0;
+  holder.fp = "h";
+  holder.ocr = null;
   vi.useFakeTimers({ toFake: ["Date"] });
 });
 afterEach(() => vi.useRealTimers());
@@ -332,17 +355,26 @@ describe("relevance triage on a large mixed-discipline folder", () => {
     const read = holder.reader.mock.calls
       .map((c) => (c[0] as { refId: string }).refId)
       .filter((r) => /-devices-/.test(r));
-    // 2 electrical + 3 ceiling plans (uncertain) + 2 architectural sheets
-    // whose text shows receptacles — not 32.
-    expect(read).toHaveLength(7);
+    // 2 electrical + 2 architectural sheets with receptacle callouts in the
+    // plan area (genuine coordination). The 3 bare ceiling plans are a weak
+    // hint: kept as visible review, not full-sheet AI reads — not 32.
+    expect(read).toHaveLength(4);
     const tri = (s: string) => pageOf(s)?.deviceTriage;
     expect(tri("A101")?.disposition).toBe("exclude");
     expect(tri("A101")?.reason).toMatch(/names no selected system/);
-    expect(tri("A126")?.disposition).toBe("uncertain");
+    expect(tri("A126")?.disposition).toBe("review");
+    expect(tri("A126")?.reason).toMatch(/ceiling plan/);
     expect(tri("A129")?.disposition).toBe("include");
     expect(tri("E101")?.disposition).toBe("include");
     const prog = JSON.parse(String(takeoff().progress));
     expect(prog.visual.excluded).toBe(25);
+    expect(prog.visual.review).toBe(3);
+    expect(prog.manifest.byReader.devices.review).toBe(3);
+    const t = takeoff();
+    const bid = JSON.parse(String(t.result)).bid;
+    expect(bid.openItems.join(" ")).toMatch(
+      /Device scope to review on 3 sheet/,
+    );
   });
 });
 
@@ -526,5 +558,227 @@ describe("no-progress detection", () => {
     expect(r.outcome).toBe("failed");
     expect(r.message).toMatch(/No progress after 25 steps.*Resume/);
     spy.mockRestore();
+  });
+});
+
+// ─── Fix 3: targeted, reusable reading ────────────────────────────────────
+
+const dev = (symbol: string, y: number) => ({
+  system: "electrical",
+  category: "wiring_device",
+  itemType: null,
+  symbol,
+  definition: "DUPLEX RECEPTACLE",
+  definitionSheet: null,
+  action: "new",
+  scope: "BASE",
+  qty: 1,
+  unit: "EA",
+  basis: "counted",
+  region: null,
+  size: null,
+  poles: null,
+  furnishedByOthers: false,
+  confidence: "high",
+  context: "plan",
+  ambiguous: false,
+  note: null,
+  box: { x: 0.4, y, w: 0.02, h: 0.02 },
+});
+const reply = (devices: unknown[]) => ({
+  data: {
+    devices,
+    equipment: [],
+    feeders: [],
+    scopeNotes: [],
+    questions: [],
+    unreadRegions: [],
+    complete: true,
+  },
+  attempts: 1,
+});
+const cutOff = () =>
+  Object.assign(new Error("Reply was cut off (max tokens) after repair"), {
+    info: { attempts: 1, retryable: false },
+  });
+const refs = () =>
+  holder.reader.mock.calls.map((c) => (c[0] as { refId: string }).refId);
+
+describe("dense sheets: cropped bands, checkpoints and invalidation", () => {
+  it("splits into cropped bands; a completed band is never re-requested on resume", async () => {
+    await seed([
+      schedulePage("E001", [["F1", "2X4 LED TROFFER", "LITHONIA"]]),
+      devicePlan("E101"),
+    ]);
+    let band2 = 0;
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      if (/-devices-E101$/.test(a.refId)) throw cutOff();
+      // Band boxes are in the BAND's own coordinates.
+      if (/-devices-E101-band1of2$/.test(a.refId))
+        return reply([dev("R1", 0.5), dev("OVERLAP", 0.97)]);
+      if (/-devices-E101-band2of2$/.test(a.refId)) {
+        if (++band2 === 1) throw transient("Request timed out", 1, 30);
+        return reply([dev("R2", 0.5)]);
+      }
+      return other(a.refId);
+    });
+    await run();
+    const r = refs();
+    expect(r.filter((x) => /-devices-E101$/.test(x))).toHaveLength(1);
+    // Zero additional requests for the completed band after the wait.
+    expect(r.filter((x) => /band1of2$/.test(x))).toHaveLength(1);
+    expect(r.filter((x) => /band2of2$/.test(x))).toHaveLength(2);
+    // Each band request is a physical crop: less drawing area (what the
+    // model rasterises) than the whole-sheet request. Vector crops share
+    // the page content stream, so BYTES are not the measure.
+    const { PDFDocument } = await import("pdf-lib");
+    const area = async (re: RegExp) => {
+      const out: number[] = [];
+      for (const c of holder.reader.mock.calls) {
+        const a = c[0] as { refId: string; pdfBase64: string };
+        if (!re.test(a.refId)) continue;
+        const d = await PDFDocument.load(Buffer.from(a.pdfBase64, "base64"));
+        out.push(
+          d.getPages().reduce((s, pg) => s + pg.getWidth() * pg.getHeight(), 0),
+        );
+      }
+      return out;
+    };
+    const whole = (await area(/-devices-E101$/))[0];
+    for (const n of await area(/band\dof2$/)) expect(n).toBeLessThan(whole);
+    const p = pageOf("E101");
+    const syms = (p?.deviceVision ?? []).map((d) => d.symbol).sort();
+    // The overlap symbol (band-1 crop bottom = below the core) is owned by
+    // band 2's core, which did not report it → not double counted.
+    expect(syms).toEqual(["R1", "R2"]);
+    const r1 = p?.deviceVision?.find((d) => d.symbol === "R1");
+    expect(r1?.box?.y ?? 1).toBeLessThan(0.5);
+    const r2 = p?.deviceVision?.find((d) => d.symbol === "R2");
+    expect(r2?.box?.y ?? 0).toBeGreaterThan(0.5);
+    // One task budget across the split, bands and retries.
+    expect(p?.aiTasks?.devices?.calls).toBe(4);
+    expect(p?.deviceVisionParts).toBeUndefined();
+  });
+
+  it("a changed reading context does not reuse checkpointed bands", async () => {
+    await seed([
+      schedulePage("E001", [["F1", "2X4 LED TROFFER", "LITHONIA"]]),
+      devicePlan("E101"),
+    ]);
+    let band2 = 0;
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      if (/-devices-E101$/.test(a.refId)) throw cutOff();
+      if (/band1of2$/.test(a.refId)) return reply([dev("R1", 0.5)]);
+      if (/band2of2$/.test(a.refId)) {
+        if (++band2 === 1) {
+          // Prompt/model changed while the band waits.
+          holder.fp = "h2";
+          throw transient("Request timed out", 1, 30);
+        }
+        return reply([dev("R2", 0.5)]);
+      }
+      return other(a.refId);
+    });
+    await run();
+    expect(refs().filter((x) => /band1of2$/.test(x))).toHaveLength(2);
+  });
+});
+
+describe("scanned pages: local OCR once, then bounded identification", () => {
+  it("a failed OCR is recorded once per page, not repeated on every polling step", async () => {
+    holder.ocr = {
+      available: true,
+      calls: 0,
+      read: async () => ({ error: "tesseract crashed" }),
+    };
+    await seed([{ texts: [] }, { texts: [] }, { texts: [] }]);
+    holder.reader.mockImplementation(async (a: { refId: string }) =>
+      /-devices-/.test(a.refId) ? { data: ok, attempts: 1 } : other(a.refId),
+    );
+    await run();
+    expect(holder.ocr.calls).toBe(3);
+    const ps = pages();
+    expect(ps.every((p) => p.titleOcr?.status === "failed")).toBe(true);
+    expect(ps[0].titleOcr?.error).toMatch(/tesseract crashed/);
+    // Bounded AI identification (no neighbours, under the cap).
+    expect(refs().filter((x) => /-index-/.test(x))).toHaveLength(3);
+    const prog = JSON.parse(String(takeoff().progress ?? "null"));
+    if (prog?.manifest) expect(prog.manifest.byReader.index).toBeTruthy();
+  });
+
+  it("unavailable OCR tools are exposed on the page and never called", async () => {
+    holder.ocr = { available: false, calls: 0, read: async () => null };
+    await seed([{ texts: [] }]);
+    holder.reader.mockImplementation(async (a: { refId: string }) =>
+      /-devices-/.test(a.refId) ? { data: ok, attempts: 1 } : other(a.refId),
+    );
+    await run();
+    expect(holder.ocr.calls).toBe(0);
+    expect(pages()[0].titleOcr?.status).toBe("unavailable");
+  });
+
+  it("an unidentified scan between non-selected sheets is review, not an AI read", async () => {
+    holder.ocr = {
+      available: true,
+      calls: 0,
+      read: async () => ({ text: "" }),
+    };
+    await seed([
+      schedulePage("E001", [["A", "LED TROFFER", "ACME"]]),
+      devicePlan("E101"),
+      { texts: titleBlock("A101", "FLOOR PLAN") },
+      { texts: [] },
+      { texts: titleBlock("A102", "FLOOR PLAN") },
+    ]);
+    holder.reader.mockImplementation(async (a: { refId: string }) =>
+      /-devices-/.test(a.refId) ? { data: ok, attempts: 1 } : other(a.refId),
+    );
+    await run();
+    expect(refs().filter((x) => /-index-/.test(x))).toHaveLength(0);
+    const scan = pages().find((p) => p.page === 4);
+    expect(scan?.titleOcr?.status).toBe("no_sheet");
+    expect(scan?.indexDeferred).toMatch(/A101.*hint only/);
+  });
+});
+
+describe("unpriced fallback honours the project system scope", () => {
+  it("excluded systems are dropped exactly as in the priced bid", async () => {
+    await seed([
+      schedulePage("E001", [["F1", "2X4 LED TROFFER", "LITHONIA"]]),
+      devicePlan("E101"),
+    ]);
+    holder.reader.mockImplementation(async (a: { refId: string }) =>
+      /-devices-/.test(a.refId) ? reply([dev("R1", 0.5)]) : other(a.refId),
+    );
+    await run();
+    const t = takeoff();
+    const files = JSON.parse(String(t.files));
+    const lighting = JSON.parse(String(t.result));
+    const scope = [
+      { system: "electrical" as const, included: false, reason: "by owner" },
+    ];
+    const open = await pkg.buildUnpricedBid(files, pages(), lighting, "x");
+    const scoped = await pkg.buildUnpricedBid(
+      files,
+      pages(),
+      lighting,
+      "x",
+      scope,
+    );
+    const { buildBid } = await import("@/lib/takeoff/bid/build");
+    const priced = buildBid({
+      files,
+      pages: pages(),
+      lighting,
+      systemScope: scope,
+    });
+    const r1 = (b: {
+      lines: { code?: string | null; description?: string }[];
+    }) =>
+      b.lines.filter((l) => /R1|RECEPTACLE/i.test(`${l.code} ${l.description}`))
+        .length;
+    expect(r1(open)).toBeGreaterThan(0);
+    expect(r1(scoped)).toBe(r1(priced));
+    expect(r1(scoped)).toBe(0);
   });
 });

@@ -494,7 +494,19 @@ export function parseSchedule(
 /** Identifiers accepted INSIDE a confirmed schedule tag column only. */
 const SCHEDULE_TAG_RE =
   /^(?:[A-Z]{1,3}\d{0,3}[A-Z]{0,3}(?:-[A-Z0-9]{1,4})?|[A-Z]{2,8}-\d{1,3}[A-Z]?)$/;
-const NOT_A_TAG = new Set(["LED", "THE", "AND", "FOR", "ALL", "SEE", "TYP", "NOTES", "NOTE", "UNV", "EXIT"]);
+const NOT_A_TAG = new Set([
+  "LED",
+  "THE",
+  "AND",
+  "FOR",
+  "ALL",
+  "SEE",
+  "TYP",
+  "NOTES",
+  "NOTE",
+  "UNV",
+  "EXIT",
+]);
 const isScheduleTag = (t: string) =>
   SCHEDULE_TAG_RE.test(t) &&
   !NOT_A_TAG.has(t) &&
@@ -546,9 +558,7 @@ export function scheduleByGeometry(
   if (!tagHead) return { rows: [], header: null };
   // Header lines sit together around the tag header (multi-line headers);
   // the first data row starts below them.
-  const band = near.filter(
-    (i) => Math.abs(i.box.y - tagHead.box.y) < 0.009,
-  );
+  const band = near.filter((i) => Math.abs(i.box.y - tagHead.box.y) < 0.009);
   // Column starts: one per distinct header x (multi-line headers merged).
   const cols: { key: ColKey; x: number; end: number }[] = [];
   for (const h of [...band].sort((a, b) => a.box.x - b.box.x)) {
@@ -605,7 +615,9 @@ export function scheduleByGeometry(
   const seen = new Set<string>();
   tags.forEach((t, k) => {
     const y0 = t.box.y - t.box.h * 0.6;
-    const y1 = tags[k + 1] ? tags[k + 1].box.y - tags[k + 1].box.h * 0.6 : y0 + 0.06;
+    const y1 = tags[k + 1]
+      ? tags[k + 1].box.y - tags[k + 1].box.h * 0.6
+      : y0 + 0.06;
     const tag = t.str.trim().toUpperCase();
     const cells = items
       .filter(

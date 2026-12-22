@@ -120,6 +120,13 @@ export function ReadingProgressPanel({
                   vis.failed ? `${vis.failed} failed` : null,
                   `${vis.excluded} sheet(s) not relevant`,
                   vis.uncertain ? `${vis.uncertain} uncertain (read)` : null,
+                  vis.review ? `${vis.review} to review (not auto-read)` : null,
+                  progress?.manifest
+                    ? `plan: ${progress.manifest.byDecision.ai} AI · ${progress.manifest.byDecision.native} native · ${progress.manifest.byDecision.cached} reused · ${progress.manifest.byDecision.review} review · ${progress.manifest.byDecision.skip} skipped`
+                    : null,
+                  t?.aiInputBytes
+                    ? `${(t.aiInputBytes / 1e6).toFixed(1)} MB sent to AI`
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")

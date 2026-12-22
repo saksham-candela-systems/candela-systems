@@ -714,7 +714,13 @@ export function buildLightingResult(input: {
           t.tag === tag &&
           (!anyBuildingDefs || !p.building || t.building === p.building),
       );
-    const nativeTags = nativeTagHits(p, accept);
+    // Tags defined only for ANOTHER building: kept as unmatched review
+    // candidates (never borrowed, never counted, never dropped).
+    const foreign = (tag: string) =>
+      anyBuildingDefs &&
+      !!p.building &&
+      fixtureTypes.some((t) => t.tag === tag && t.building !== p.building);
+    const nativeTags = nativeTagHits(p, accept, foreign);
     return nativeTags.length ? { ...p, nativeTags } : p;
   });
   const defKeyFor = (building: string | null, tag: string): string | null =>

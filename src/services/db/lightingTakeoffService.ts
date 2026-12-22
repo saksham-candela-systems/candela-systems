@@ -488,10 +488,9 @@ export const getLightingTakeoff = createServerFn({ method: "GET" })
     if (
       !run.result &&
       (run.status === "stopped" || run.status === "failed") &&
-      (await (await import("@/server/takeoff/lightingPackage")).saveDraftSafely(
-        run.id,
-        run.error ?? "reading did not finish",
-      ))
+      (await (
+        await import("@/server/takeoff/lightingPackage")
+      ).saveDraftSafely(run.id, run.error ?? "reading did not finish"))
     )
       run = await loadRun(run.id);
     const [{ n }] = await db
@@ -914,6 +913,28 @@ export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
     // Explicit resume: continue from the stored checkpoints.
     await acceptLightingJob(run.id, run.projectId, true);
     return { ok: true, reread: stale, retried };
+  });
+
+/**
+ * Updates fixture counts after a counting-rule change: rebuilds from the
+ * stored native text (reading only missing PDF text layers). Never calls the
+ * picture reader, never resets the AI budget, never needs a new upload.
+ */
+export const refreshLightingCounts = createServerFn({ method: "POST" })
+  .inputValidator((input: { projectId: number; takeoffId: number }) => input)
+  .handler(async ({ data }) => {
+    await (await import("@/server/viewer")).requireViewer("rebuild a takeoff");
+    const run = await loadRun(data.takeoffId);
+    if (run.projectId !== data.projectId)
+      throw new Error("That takeoff belongs to another project.");
+    if (PROCESSING.has(run.status))
+      throw new Error(
+        "The drawings are still being read; update counts when reading finishes.",
+      );
+    const { refreshNativeCounts } = await import(
+      "@/server/takeoff/lightingPackage"
+    );
+    return refreshNativeCounts(run.id);
   });
 
 /**

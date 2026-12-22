@@ -1142,7 +1142,9 @@ function lightingLines(
       qty,
       dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
       details: [
-        tag ? "Fixture schedule E002" : "Removal plans; legend E001",
+        tag
+          ? `Fixture schedule ${l.definition?.sourceSheet ?? "(sheet not identified)"}`
+          : "Removal plans; legend E001",
         csi.fromSpecs ? `Spec ${csi.number}` : "",
       ]
         .filter(Boolean)
@@ -1171,8 +1173,27 @@ function lightingLines(
       .map((id) => groupById.get(id))
       .filter((g): g is NonNullable<typeof g> => !!g);
     const labels = [...new Set(gs.map((g) => g.viewScope ?? "BASE"))];
+    // Unconfirmed tag text on a sheet: the counted total is a minimum.
+    const reviewed = <T extends BidLine>(l: T, mine: typeof gs): T => {
+      const n = mine.reduce((a, g) => a + (g.reviewCandidates ?? 0), 0);
+      const gaps = mine.filter((g) => g.atLeast);
+      if (!n && !gaps.length) return l;
+      return {
+        ...l,
+        qtyAtLeast: true,
+        notes: [
+          ...l.notes,
+          ...(n
+            ? [
+                `${n} unconfirmed tag text(s) on ${[...new Set(mine.filter((g) => g.reviewCandidates).map((g) => g.sheet))].join(", ")} not counted — at least ${l.qty ?? 0}; see Review.`,
+              ]
+            : []),
+          ...gaps.map((g) => `${g.sheet}: ${g.atLeast} — total is a minimum.`),
+        ],
+      };
+    };
     if (labels.length <= 1 && (labels[0] ?? "BASE") === "BASE") {
-      split.push({ ...line, viewScope: "BASE" });
+      split.push(reviewed({ ...line, viewScope: "BASE" }, gs));
       continue;
     }
     for (const label of labels) {
@@ -1184,28 +1205,33 @@ function lightingLines(
           prev === null || g.qty === null ? null : (prev ?? 0) + g.qty;
       }
       const why = mine[0]?.viewScopeWhy ?? "";
-      split.push({
-        ...line,
-        id: label === "BASE" ? line.id : `${line.id}|${label}`,
-        perSheet,
-        qty: line.qty === null ? null : sumPerSheet(perSheet),
-        dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
-        viewScope: label,
-        details: [
-          line.details,
-          label === "UNRESOLVED"
-            ? `SCOPE UNRESOLVED — ${why}`
-            : label === "BASE"
-              ? ""
-              : `ALT ${label} — ${why}`,
-        ]
-          .filter(Boolean)
-          .join("; "),
-        notes: [
-          ...line.notes.filter((n) => !n.startsWith("Per sheet:")),
-          `Per sheet: ${perSheetText(perSheet)}.`,
-        ],
-      });
+      split.push(
+        reviewed(
+          {
+            ...line,
+            id: label === "BASE" ? line.id : `${line.id}|${label}`,
+            perSheet,
+            qty: line.qty === null ? null : sumPerSheet(perSheet),
+            dwg: Object.keys(perSheet).sort(compareSheets).join(", "),
+            viewScope: label,
+            details: [
+              line.details,
+              label === "UNRESOLVED"
+                ? `SCOPE UNRESOLVED — ${why}`
+                : label === "BASE"
+                  ? ""
+                  : `ALT ${label} — ${why}`,
+            ]
+              .filter(Boolean)
+              .join("; "),
+            notes: [
+              ...line.notes.filter((n) => !n.startsWith("Per sheet:")),
+              `Per sheet: ${perSheetText(perSheet)}.`,
+            ],
+          },
+          mine,
+        ),
+      );
     }
   }
   lines.length = 0;

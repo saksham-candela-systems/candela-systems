@@ -138,7 +138,7 @@ export type TagReconciliation = {
   tag: string;
   text: number;
   picture: number | null;
-  status: "text_only" | "picture_only" | "agree" | "disagree";
+  status: "text_only" | "text_minimum" | "picture_only" | "agree" | "disagree";
   /** Count to use; null = unresolved. */
   use: number | null;
   basis: "text" | "vision" | "unresolved";
@@ -171,14 +171,16 @@ export function reconcileTextPicture(
         why: "text layer only",
       });
     } else if (p === null) {
+      // The text count is positioned evidence of at least that many; the
+      // picture gap keeps the total a minimum (never blank, never final).
       out.push({
         tag,
         text: t,
         picture: null,
-        status: t ? "disagree" : "picture_only",
-        use: null,
-        basis: "unresolved",
-        why: `picture reader could not count ${tag}${t ? ` (text found ${t})` : ""}`,
+        status: t ? "text_minimum" : "picture_only",
+        use: t ? t : null,
+        basis: t ? "text" : "unresolved",
+        why: `picture reader could not count ${tag}${t ? ` (text found ${t}; at least ${t})` : ""}`,
       });
     } else if (t === 0) {
       out.push({

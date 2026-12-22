@@ -61,6 +61,10 @@ export type TagHit = {
   markers: string[];
   /** Why the hit is not counted; null = counted. */
   excluded: string | null;
+  /** How the identifier was read: generic token or schedule-driven native text. */
+  method?: "token" | "standalone" | "joined_runs";
+  /** Excluded but unresolved — the sheet's count is a minimum until reviewed. */
+  review?: boolean;
 };
 
 export type ScheduleRow = {
@@ -121,6 +125,11 @@ export type PageRecord = {
   /** Vision result for pages text could not cover. */
   vision: VisionCount[] | null;
   visionError: string | null;
+  /**
+   * Build-time only (never stored): schedule-driven identifiers recovered
+   * from `textItems` (alphabetic / split-run tags) with exclusion reasons.
+   */
+  nativeTags?: import("./nativeTags").NativeTagHit[];
   /** Full text layer `[str, x, y, w, h]` — trade sheets and addendum pages only. */
   textItems?: CompactItem[];
   /** Addendum narrative page listing drawings — not a drawing sheet itself. */
@@ -331,6 +340,10 @@ export type CountGroup = {
   /** View-level scope: "BASE", an alternate id ("EC-1", "ALT-1") or "UNRESOLVED". */
   viewScope?: string;
   viewScopeWhy?: string;
+  /** Tag text on this sheet that could not be confirmed (count is a minimum). */
+  reviewCandidates?: number;
+  /** Why this text count is only a minimum (e.g. part of the sheet unread). */
+  atLeast?: string;
 };
 
 export type ReviewFlag = {
@@ -542,6 +555,24 @@ export type LightingResult = {
     limit: number;
   } | null;
   header: ProjectHeader;
+  /** `NATIVE_TAG_VERSION` the counts were built with (absent = before it). */
+  nativeTagVersion?: number;
+  /**
+   * Every schedule-driven native identifier considered on the plans: file,
+   * page, position, definition, method and why it was or was not counted.
+   */
+  nativeTagEvidence?: {
+    sheet: string;
+    fileName: string;
+    page: number;
+    tag: string;
+    definitionKey: string | null;
+    box: Box;
+    method: "standalone" | "joined_runs";
+    counted: boolean;
+    reason: string | null;
+    review: boolean;
+  }[];
   sheets: SheetIssue[];
   fixtureTypes: FixtureType[];
   groups: CountGroup[];

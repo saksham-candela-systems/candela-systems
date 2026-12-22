@@ -44,6 +44,7 @@ import {
   viewLinkStaleReason,
 } from "../evidence/observations";
 import { PSEUDO_TAG_LABEL, TRACK_HEAD, UNTAGGED, issueStatus } from "./types";
+import { NATIVE_TAG_VERSION, nativeTagHits } from "./nativeTags";
 
 const DUP_RADIUS = 0.004;
 const MARKER_RADIUS = 0.03;
@@ -370,6 +371,28 @@ export function tagHits(page: PageRecord, scheduleTags: Set<string>): TagHit[] {
     }
     hits.push(hit);
   }
+  // Schedule-driven identifiers from the native text (alphabetic tags,
+  // identifiers split across runs), each with its own reason.
+  for (const n of page.nativeTags ?? []) {
+    const hit: TagHit = {
+      tag: n.tag,
+      box: n.box,
+      markers: [...n.markers],
+      excluded: n.excluded,
+      method: n.method,
+      review: n.review,
+    };
+    if (!hit.excluded) {
+      const dup = hits.find(
+        (h) =>
+          !h.excluded &&
+          h.tag === hit.tag &&
+          distance(h.box, hit.box) < DUP_RADIUS,
+      );
+      if (dup) hit.excluded = "Duplicate text at the same spot";
+    }
+    hits.push(hit);
+  }
   const counted = hits.filter((h) => !h.excluded);
   for (const t of page.tokens) {
     if (scheduleTags.has(t.str)) continue;
@@ -539,7 +562,7 @@ export function buildLightingResult(input: {
   );
   const flags: ReviewFlag[] = [];
   const log: string[] = [];
-  const { pages } = input;
+  let { pages } = input;
   let flagN = 0;
   const flag = (f: Omit<ReviewFlag, "id">) =>
     flags.push({ ...f, id: `f${++flagN}` });
@@ -681,6 +704,19 @@ export function buildLightingResult(input: {
     fixtureTypes.map((t) => [t.definitionKey as string, t]),
   );
   const scheduleTags = scheduleTagSet(fixtureTypes);
+  // Schedule-driven identifiers from each plan's stored native text: only
+  // tags defined for that page's building are considered.
+  const anyBuildingDefs = fixtureTypes.some((t) => t.building);
+  pages = pages.map((p) => {
+    const accept = (tag: string) =>
+      fixtureTypes.some(
+        (t) =>
+          t.tag === tag &&
+          (!anyBuildingDefs || !p.building || t.building === p.building),
+      );
+    const nativeTags = nativeTagHits(p, accept);
+    return nativeTags.length ? { ...p, nativeTags } : p;
+  });
   const defKeyFor = (building: string | null, tag: string): string | null =>
     tag === UNTAGGED || tag === TRACK_HEAD
       ? `pseudo|${building ?? "?"}|${tag}`
@@ -884,6 +920,60 @@ export function buildLightingResult(input: {
     g.boxes.push(r.hit.box);
   }
   groups.push(...gmap.values());
+
+  // Schedule tags in the native text whose association could not be
+  // confirmed: kept as review evidence and the count marked a minimum —
+  // never added as fixtures, never silently dropped.
+  for (const s of plans) {
+    if (issueStatus(s) !== "current") continue;
+    const review = (hitsBySheet.get(s.sheet) ?? []).filter((h) => h.review);
+    if (!review.length) continue;
+    const byTag = new Map<string, TagHit[]>();
+    for (const h of review) byTag.set(h.tag, [...(byTag.get(h.tag) ?? []), h]);
+    const building = s.building ?? null;
+    for (const [tag, hs] of byTag) {
+      const g = groups.find(
+        (x) => x.sheet === s.sheet && x.tag === tag && x.basis === "text",
+      );
+      if (g) g.reviewCandidates = (g.reviewCandidates ?? 0) + hs.length;
+      else {
+        const vs = scopeAt(s.fileSha, s.page, hs[0].box);
+        groups.push({
+          id: `${s.sheet}|${regionOf(s.title)}|${tag}|review`,
+          viewScope: vs.label,
+          viewScopeWhy: vs.why,
+          sheet: s.sheet,
+          sheetRevision: s.issue,
+          fileName: s.fileName,
+          fileSha: s.fileSha,
+          page: s.page,
+          region: regionOf(s.title),
+          tag,
+          condition: s.kind === "removal_plan" ? "remove" : "new",
+          qty: 0,
+          basis: "text",
+          boxes: [],
+          note: "unconfirmed tag text only",
+          building,
+          definitionKey: defKeyFor(building, tag),
+          reviewCandidates: hs.length,
+        });
+      }
+    }
+    flag({
+      severity: "review",
+      topic: "Unconfirmed fixture tag",
+      message: `${review.length} schedule tag(s) in the text could not be confirmed as installed fixtures (${review
+        .slice(0, 6)
+        .map((h) => `${h.tag}: ${h.excluded}`)
+        .join(
+          "; ",
+        )}). They are not counted; the affected totals are minimums until checked.`,
+      sheet: s.sheet,
+      fileName: s.fileName,
+      page: s.page,
+    });
+  }
 
   // Enlarged plan sheets: linked to the main plan of the same building and
   // area. Devices the main plan already shows are a duplicate view;
@@ -1238,17 +1328,38 @@ export function buildLightingResult(input: {
           rec.filter((r) => r.basis === "vision").map((r) => r.tag),
         );
         take = usable.filter((v) => pictureTags.has(v.tag));
+        for (const r of rec.filter((x) => x.status === "text_minimum")) {
+          for (const g of groups)
+            if (g.sheet === s.sheet && g.tag === r.tag && g.basis === "text")
+              g.atLeast = r.why;
+          observations.push({
+            sheet: s.sheet,
+            tag: r.tag,
+            qty: null,
+            kind: "text_picture_disagreement",
+            why: r.why,
+          });
+        }
         for (const r of rec.filter((x) => x.basis === "unresolved")) {
           // Replace the text count for this tag on this sheet with one
-          // unresolved group carrying both observations.
+          // unresolved group carrying both observations (in the view scope
+          // of the replaced text hits when they agree on one).
+          const scopes = new Set<string>();
+          let why = "";
           for (let gi = groups.length - 1; gi >= 0; gi--)
             if (
               groups[gi].sheet === s.sheet &&
               groups[gi].tag === r.tag &&
               groups[gi].basis === "text"
-            )
+            ) {
+              scopes.add(groups[gi].viewScope ?? "BASE");
+              why = groups[gi].viewScopeWhy ?? why;
               groups.splice(gi, 1);
+            }
           groups.push({
+            ...(scopes.size === 1
+              ? { viewScope: [...scopes][0], viewScopeWhy: why }
+              : {}),
             id: `${s.sheet}|${regionOf(s.title)}|${r.tag}|new|disagree`,
             sheet: s.sheet,
             sheetRevision: s.issue,
@@ -1509,6 +1620,33 @@ export function buildLightingResult(input: {
 
   return {
     builtAt: new Date().toISOString(),
+    nativeTagVersion: NATIVE_TAG_VERSION,
+    nativeTagEvidence: plans
+      .filter((s) => issueStatus(s) === "current")
+      .flatMap((s) =>
+        (pageOf(pages, s)?.nativeTags ?? []).map((n) => ({
+          sheet: s.sheet,
+          fileName: s.fileName,
+          page: s.page,
+          tag: n.tag,
+          definitionKey:
+            n.excluded === null ? defKeyFor(s.building ?? null, n.tag) : null,
+          box: n.box,
+          method: n.method,
+          counted:
+            n.excluded === null &&
+            !(hitsBySheet.get(s.sheet) ?? []).some(
+              (h) => h.box === n.box && h.excluded,
+            ),
+          reason:
+            n.excluded ??
+            (hitsBySheet.get(s.sheet) ?? []).find(
+              (h) => h.box === n.box && h.excluded,
+            )?.excluded ??
+            null,
+          review: n.review,
+        })),
+      ),
     header: projectHeader(pages, input.projectName),
     sheets,
     fixtureTypes,

@@ -129,6 +129,19 @@ export function scopeForBox(
       };
     if (v.base)
       return { kind: "base", why: `view "${v.title}" is marked BASE BID` };
+    // Every alternate on the page is written in another view's own title
+    // ("… LIGHTING PLAN - ALT EC-1"): the unmarked view is not that view.
+    const titled = page.views.filter((o) => o !== v && o.alts.length);
+    const inTitles = new Set(
+      (page as { markers: { id: string; inTitle?: boolean }[] }).markers
+        .filter((m) => m.inTitle)
+        .map((m) => m.id),
+    );
+    if (titled.length && pageAlts.every((a) => inTitles.has(a)))
+      return {
+        kind: "base",
+        why: `view "${v.title}" is not marked; ${pageAlts.join(", ")} is the title of ${titled.map((o) => `"${o.title}"`).join(", ")}`,
+      };
   }
   if (pageAlts.length === 1)
     return {

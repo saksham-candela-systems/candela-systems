@@ -392,7 +392,11 @@ describe("server: saved data independent of pricing / calculation", () => {
         .select()
         .from(schema.lightingTakeoffs)
     )[0];
-    await expect(wbSvc.workbookForRun(run)).rejects.toThrow(/Price Book/);
+    await expect(
+      wbSvc.workbookForRun(
+        run as unknown as Parameters<typeof wbSvc.workbookForRun>[0],
+      ),
+    ).rejects.toThrow(/Price Book/);
   });
 
   it("4. stopped run, saved pages, no result, pricing fails: unpriced draft opens", async () => {

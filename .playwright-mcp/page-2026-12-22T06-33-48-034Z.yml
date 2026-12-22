@@ -1,0 +1,90 @@
+- generic [active] [ref=f14e1]:
+  - generic [ref=f14e2]:
+    - generic [ref=f14e6]:
+      - list [ref=f14e8]:
+        - listitem [ref=f14e9]:
+          - button [ref=f14e10]
+      - generic [ref=f14e15]:
+        - generic [ref=f14e16]:
+          - generic: Navigation
+          - list [ref=f14e18]:
+            - listitem [ref=f14e19]:
+              - link "Projects" [ref=f14e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f14e124]:
+              - link "Manager View" [ref=f14e125] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f14e31]:
+              - link "Drafts" [ref=f14e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f14e36]:
+              - link "Audits & Files" [ref=f14e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f14e42]:
+              - link "Equipment & Material Prices" [ref=f14e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f14e46]:
+              - link "Installation Time" [ref=f14e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f14e51]:
+              - link "Vendors & Packages" [ref=f14e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f14e57]:
+              - link "Approvals" [ref=f14e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f14e63]:
+              - link "Settings" [ref=f14e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f14e68]:
+              - link "Profile" [ref=f14e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f14e74]:
+          - generic: Tools
+          - list [ref=f14e76]:
+            - listitem [ref=f14e77]:
+              - link "Lumen AI" [ref=f14e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f14e86]:
+              - link "Background jobs" [ref=f14e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f14e92]:
+              - link "Price Book" [ref=f14e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=f14e99]
+    - main [ref=f14e102]:
+      - generic [ref=f14e103]:
+        - generic [ref=f14e104]:
+          - generic [ref=f14e105]:
+            - button "Toggle Sidebar" [ref=f14e106]
+            - separator [ref=f14e108]
+            - navigation "breadcrumb" [ref=f14e109]:
+              - list [ref=f14e110]:
+                - listitem [ref=f14e111]:
+                  - generic [ref=f14e112]: Candela Systems
+                - listitem [ref=f14e113]
+                - listitem [ref=f14e116]:
+                  - link "Drawing Takeoff" [disabled] [ref=f14e117]
+          - textbox "Search projects…" [ref=f14e119]
+        - main [ref=f14e120]:
+          - generic [ref=f14e130]:
+            - generic [ref=f14e131]:
+              - link "Back" [ref=f14e132] [cursor=pointer]:
+                - /url: /quote/176
+              - generic [ref=f14e133]:
+                - 'heading "Bid takeoff #108" [level=1] [ref=f14e134]'
+                - generic [ref=f14e135]: Ready
+              - generic [ref=f14e136]:
+                - link "Export Excel" [ref=f14e137] [cursor=pointer]:
+                  - /url: /api/lighting-export/108
+                - button "Review …" [ref=f14e138]:
+                  - text: Review
+                  - generic [ref=f14e139]: …
+                - button "Settings" [ref=f14e140]
+                - button "More" [ref=f14e141]
+            - generic [ref=f14e142]:
+              - generic [ref=f14e143]: "AI time limit reached (5 min). Not yet read: 1 fixture plan(s) (AMS-E103), 48 device sheet(s) (A701, AMS-E-SEC-1, AMS-E-SEC-2, AMS-E101, AMS-E102, AMS-E103, AMS-E104, AMS-E201), 0 scanned page(s). Those quantities are unresolved, not zero."
+              - button "Continue reading" [ref=f14e144]
+            - generic [ref=f14e145]:
+              - generic [ref=f14e146]: "Fixture counting improved: letter tags such as A, B or CW on the plans are now counted from the schedule. Update the counts from the saved drawing text — nothing is uploaded or re-read by AI, and your edits are kept."
+              - button "Update counts" [ref=f14e147]
+  - region "Notifications alt+T"

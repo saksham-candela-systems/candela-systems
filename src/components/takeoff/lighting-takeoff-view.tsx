@@ -7,6 +7,7 @@
 import { EstimatingPanel } from "@/components/takeoff/estimating-panel";
 import { VendorPackagesPanel } from "@/components/vendor/vendor-packages-panel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { NativeRefreshBanner } from "@/components/takeoff/native-refresh-banner";
 import {
   useTakeoffWorkbook,
   WorkbookBody,
@@ -15,6 +16,7 @@ import {
 import {
   EstimateWorkbook,
   PriceBookPicker,
+  workbookKey,
 } from "@/components/takeoff/estimate-workbook";
 import {
   DropdownMenu,
@@ -180,6 +182,7 @@ export function LightingTakeoffView({
       qc.invalidateQueries({
         queryKey: lightingTakeoffKey(projectId, takeoffId),
       });
+      qc.invalidateQueries({ queryKey: workbookKey(projectId, takeoffId) });
     },
     onError: (e) =>
       toast.error(e instanceof Error ? e.message : "Could not reprice"),
@@ -1694,6 +1697,13 @@ function BidWorkbookScreen({
           {v.estimateError.message}
         </div>
       )}
+      <NativeRefreshBanner
+        projectId={projectId}
+        takeoffId={v.id}
+        status={v.status}
+        builtWith={v.result?.nativeTagVersion}
+        hasResult={!!v.result}
+      />
       <WorkbookStageBanner
         data={wbq.data}
         refreshError={wbq.error}

@@ -1165,6 +1165,57 @@ async function remainingAiWork(
   };
 }
 
+/**
+ * Native count refresh after a counting-rule change: plan pages whose
+ * native text was not stored get ONLY their PDF text layer read again (no
+ * page re-analysis, no picture reader, no AI budget change), then the
+ * result is rebuilt from the stored pages. Picture-reader observations and
+ * estimator edits/decisions are kept as they are.
+ */
+export async function refreshNativeCounts(takeoffId: number): Promise<{
+  textPagesRead: number;
+  rebuilt: boolean;
+}> {
+  const { db, S, eq } = await deps();
+  const [run] = await db
+    .select()
+    .from(S.lightingTakeoffs)
+    .where(eq(S.lightingTakeoffs.id, takeoffId));
+  if (!run) throw new Error("That lighting takeoff no longer exists.");
+  const files = JSON.parse(run.files) as PackageFile[];
+  const { compactItems } = await import("@/lib/takeoff/bid/trades");
+  const missing = (await loadPages(takeoffId)).filter(
+    (p) => PLAN_KINDS.has(p.kind) && p.hasText && !p.textItems?.length,
+  );
+  let textPagesRead = 0;
+  for (const f of files) {
+    const mine = missing.filter((p) => p.fileSha === f.sha256);
+    if (!mine.length) continue;
+    const doc = await cachedPdf(f);
+    const recs: PageRecord[] = [];
+    for (const p of mine)
+      recs.push({
+        ...p,
+        textItems: compactItems(await pageItems(doc, p.page)),
+      });
+    await savePages(takeoffId, recs);
+    textPagesRead += recs.length;
+  }
+  if (run.status === "ready") {
+    await buildAndStoreResult(takeoffId);
+    return { textPagesRead, rebuilt: true };
+  }
+  if (run.status === "stopped" || run.status === "failed")
+    return {
+      textPagesRead,
+      rebuilt: await saveDraftSafely(
+        takeoffId,
+        run.error ?? "reading did not finish",
+      ),
+    };
+  return { textPagesRead, rebuilt: false };
+}
+
 /** Draft snapshot that never throws (stop / fail / budget paths). */
 export async function saveDraftSafely(takeoffId: number, reason: string) {
   try {

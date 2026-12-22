@@ -183,12 +183,22 @@ export function LightingTakeoffView({
   });
 
   if (q.isLoading) return <Skeleton className="h-64 w-full" />;
-  if (q.isError || !q.data)
+  // A failed background refresh keeps the already loaded takeoff on screen.
+  if (!q.data)
     return (
       <Alert variant="destructive">
-        <AlertTitle>Could not open this takeoff</AlertTitle>
-        <AlertDescription>
-          {q.error instanceof Error ? q.error.message : "Unknown error"}
+        <AlertTitle>Could not read this saved takeoff</AlertTitle>
+        <AlertDescription className="flex flex-col items-start gap-2">
+          <span>
+            {q.error instanceof Error ? q.error.message : "Unknown error"}
+          </span>
+          <span className="text-xs">
+            The saved drawings and quantities are not lost. Try again; no
+            drawings are re-read.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => q.refetch()}>
+            Try again
+          </Button>
         </AlertDescription>
       </Alert>
     );
@@ -1640,12 +1650,60 @@ function BidWorkbookScreen({
           {v.error ?? driver.error}
         </div>
       )}
+      {v.result?.aiRemaining && !processing && (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
+          <span>
+            {v.result.aiRemaining.reason}. Not yet read:{" "}
+            {v.result.aiRemaining.plans.length} fixture plan(s)
+            {v.result.aiRemaining.plans.length
+              ? ` (${v.result.aiRemaining.plans
+                  .slice(0, 8)
+                  .map((p) => p.sheet)
+                  .join(", ")})`
+              : ""}
+            , {v.result.aiRemaining.devices.length} device sheet(s)
+            {v.result.aiRemaining.devices.length
+              ? ` (${v.result.aiRemaining.devices
+                  .slice(0, 8)
+                  .map((p) => p.sheet)
+                  .join(", ")})`
+              : ""}
+            , {v.result.aiRemaining.index.length} scanned page(s). Those
+            quantities are unresolved, not zero.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-6"
+            disabled={busy}
+            onClick={onRebuild}
+          >
+            Continue reading
+          </Button>
+        </div>
+      )}
+      {v.estimateError && (
+        <div className="border-b bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
+          {v.estimateError.kind === "workbook"
+            ? "Workbook calculation problem: "
+            : "Pricing problem: "}
+          {v.estimateError.message}
+        </div>
+      )}
+      {!!wbq.data?.enrichmentErrors.length && !v.estimateError && (
+        <div className="border-b bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
+          Pricing problem — left out of totals:{" "}
+          {wbq.data.enrichmentErrors.join("; ")}
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col p-2">
         {wbq.isLoading ? (
           <Skeleton className="h-full w-full" />
-        ) : wbq.isError || !wb ? (
+        ) : !wb ? (
           <Alert variant="destructive">
-            <AlertTitle>Could not build the workbook</AlertTitle>
+            <AlertTitle>
+              Could not build the estimate workbook (saved quantities are kept)
+            </AlertTitle>
             <AlertDescription>
               {wbq.error instanceof Error
                 ? wbq.error.message

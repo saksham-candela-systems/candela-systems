@@ -27,7 +27,7 @@ const SHEET_RE_DOTTED = /^[A-Z]{1,2}-?\d\.\d{1,2}[A-Z]?$/;
 const SHEET_LABEL = /^(SHEET|DRAWING|DWG\.?)\s*(NO\.?|NUMBER|#)\s*:?$/i;
 const TITLE_LABEL = /^(SHEET|DRAWING)\s*TITLE\s*:?$/i;
 /** Bump when page reading changes; stored pages from older versions are re-read. */
-export const PAGE_ANALYSIS_VERSION = 4;
+export const PAGE_ANALYSIS_VERSION = 5;
 /** Candidate fixture tag: F1, F1A, F12B, X1, EM1, T2-EM … */
 export const TAG_RE =
   /^(?:[A-Z]{1,3}\d{1,3}[A-Z]{0,3}(?:-[A-Z0-9]{1,4})?|[A-Z]{2,8}-\d{1,3}[A-Z]?)$/;
@@ -283,15 +283,29 @@ export function sheetKind(
     /(LIGHTING|LUMINAIRE)\s+FIXTURES?\b.*\bSCHEDULES?/.test(t)
   )
     return "fixture_schedule";
-  // A legend sheet may quote "lighting fixture schedule" in its notes.
-  if (/LEGEND|SYMBOL|ABBREVIATION/.test(t)) return "legend";
+  // A legend sheet may quote "lighting fixture schedule" in its notes. A
+  // title that ALSO names a plan / one-line / riser / routing view is a
+  // mixed sheet: the small legend never suppresses the primary view (the
+  // legend block itself is an excluded region, so only installed instances
+  // are counted).
+  const primaryView =
+    /\bPLANS?\b|ONE[- ]?LINE|RISER|DIAGRAM|ROUTING|ELEVATIONS?\b/.test(
+      t.replace(/\b(KEY|KEYED)\s+PLAN\b/g, ""),
+    );
+  if (/LEGEND|SYMBOL|ABBREVIATION/.test(t) && !primaryView) return "legend";
   if (hasScheduleTable) return "fixture_schedule";
   if (/ENLARGED/.test(t) && /LIGHTING|REMOVAL|DEMO/.test(t))
     return "enlarged_plan";
-  if (/REMOVAL|DEMOLITION|\bDEMO\b/.test(t)) return "removal_plan";
+  // A demolition ONE-LINE / riser is a diagram, not a fixture removals plan.
+  if (
+    /REMOVAL|DEMOLITION|\bDEMO\b/.test(t) &&
+    !(/ONE[- ]?LINE|RISER|DIAGRAM/.test(t) && !/\bPLANS?\b/.test(t))
+  )
+    return "removal_plan";
   if (/LIGHTING/.test(t) && /PLAN/.test(t)) return "lighting_plan";
   if (/PANEL/.test(t) && /SCHEDULE/.test(t)) return "panel_schedule";
-  if (/LEGEND|SYMBOL|GENERAL NOTES|ABBREVIATION/.test(t)) return "legend";
+  if (/LEGEND|SYMBOL|GENERAL NOTES|ABBREVIATION/.test(t) && !primaryView)
+    return "legend";
   if (t) return "other_electrical";
   if (/^ED/.test(sheet)) return "removal_plan";
   if (/^E3/.test(sheet)) return "lighting_plan";
@@ -381,7 +395,7 @@ const COLS: [ColKey, RegExp][] = [
   ["model", /CATALOG|MODEL|CAT\.? ?NO/],
   ["mounting", /MOUNTING|MTG/],
   ["voltage", /VOLT/],
-  ["wattage", /WATT|INPUT|\bVA\b|LOAD/],
+  ["wattage", /WATT|INPUT|\bVA\b|LOAD|^LAMPS?$|^LUMENS?$/],
   ["notes", /REMARKS|NOTES|COMMENTS/],
 ];
 
@@ -454,6 +468,14 @@ export function parseSchedule(
     appendCells(row, cells, header);
     rows.push(row);
   }
+  if (rows.length < 3) {
+    const geo = scheduleByGeometry(items, lines[titleIdx]);
+    if (geo.rows.length > rows.length) {
+      rows.length = 0;
+      rows.push(...geo.rows);
+      if (geo.header) header = geo.header;
+    }
+  }
   if (rows.length === 0 || !header) {
     const col = scheduleByTagColumn(items);
     if (col.length > rows.length) {
@@ -467,6 +489,184 @@ export function parseSchedule(
     r.statedQty = m ? Number(m[1] ?? m[2]) : null;
   }
   return { rows, columnsFound: header !== null };
+}
+
+/** Identifiers accepted INSIDE a confirmed schedule tag column only. */
+const SCHEDULE_TAG_RE =
+  /^(?:[A-Z]{1,3}\d{0,3}[A-Z]{0,3}(?:-[A-Z0-9]{1,4})?|[A-Z]{2,8}-\d{1,3}[A-Z]?)$/;
+const NOT_A_TAG = new Set(["LED", "THE", "AND", "FOR", "ALL", "SEE", "TYP", "NOTES", "NOTE", "UNV", "EXIT"]);
+const isScheduleTag = (t: string) =>
+  SCHEDULE_TAG_RE.test(t) &&
+  !NOT_A_TAG.has(t) &&
+  // Letters-only ids are short (A, H, CW, EM1 has a digit).
+  (/\d/.test(t) || t.replace(/-.*$/, "").length <= 3);
+const HEADER_WORD = /^[A-Z][A-Z .#/&()-]{2,30}$/;
+
+/**
+ * Geometric schedule reader: a multi-line column header ("FIXTURE" over
+ * "DESIGNATION") under the schedule title fixes the tag column and the
+ * other columns by x; a row starts at each identifier in the tag column
+ * (single letters such as A, B, H, H1 and exit ids accepted there only) and
+ * runs to the next one. Text outside the table's x-extent (neighbouring
+ * panel schedules, notes) is ignored.
+ */
+export function scheduleByGeometry(
+  items: TextItem[],
+  titleLine: TextItem[],
+): { rows: ScheduleRow[]; header: { key: ColKey; x: number }[] | null } {
+  const title = titleLine.find((i) =>
+    /(FIXTURE|LUMINAIRE)\s+SCHEDULE/i.test(i.str),
+  );
+  if (!title) return { rows: [], header: null };
+  const top = title.box.y + title.box.h * 0.5;
+  // A neighbouring block's title printed on the same baseline bounds the
+  // table on the right (notes, panel schedules beside it).
+  const neighbour = items
+    .filter(
+      (i) =>
+        i !== title &&
+        i.box.x > title.box.x + title.box.w &&
+        Math.abs(i.box.y - title.box.y) < title.box.h * 0.6 &&
+        i.str.trim().length > 6,
+    )
+    .reduce((m, i) => Math.min(m, i.box.x), 1);
+  const near = items.filter(
+    (i) =>
+      i.box.y > top &&
+      i.box.y < top + 0.035 &&
+      i.box.x > title.box.x - 0.2 &&
+      i.box.x < Math.min(title.box.x + 0.3, neighbour - 0.003) &&
+      HEADER_WORD.test(i.str.trim().toUpperCase()),
+  );
+  const tagHead = near.find((i) =>
+    /^(FIXTURE\s*)?(TYPE|MARK|TAG|SYMBOL|DESIGNATION)$/.test(
+      i.str.trim().toUpperCase(),
+    ),
+  );
+  if (!tagHead) return { rows: [], header: null };
+  // Header lines sit together around the tag header (multi-line headers);
+  // the first data row starts below them.
+  const band = near.filter(
+    (i) => Math.abs(i.box.y - tagHead.box.y) < 0.009,
+  );
+  // Column starts: one per distinct header x (multi-line headers merged).
+  const cols: { key: ColKey; x: number; end: number }[] = [];
+  for (const h of [...band].sort((a, b) => a.box.x - b.box.x)) {
+    if (Math.abs(h.box.x - tagHead.box.x) < 0.012 && h !== tagHead) continue;
+    if (cols.some((c) => Math.abs(c.x - h.box.x) < 0.006)) continue;
+    const t = h.str.trim().toUpperCase();
+    const key =
+      h === tagHead
+        ? "tag"
+        : (COLS.find(([, re]) => re.test(t))?.[0] ?? "notes");
+    cols.push({ key, x: h.box.x, end: h.box.x + h.box.w });
+  }
+  cols.sort((a, b) => a.x - b.x);
+  const ti = cols.findIndex((c) => c.key === "tag");
+  if (ti < 0 || cols.length < 3) return { rows: [], header: null };
+  const headerBottom = Math.max(...band.map((b) => b.box.y + b.box.h));
+  const tagLeft = Math.min(tagHead.box.x, cols[ti].x) - 0.012;
+  const tagRight = cols[ti + 1]?.x ?? tagHead.box.x + tagHead.box.w;
+  const tagItems = items
+    .filter((i) => {
+      const t = i.str.trim().toUpperCase();
+      return (
+        i.box.y > headerBottom &&
+        i.box.x >= tagLeft &&
+        i.box.x + i.box.w <= tagRight + 0.002 &&
+        isScheduleTag(t) &&
+        !isSheetNumber(t)
+      );
+    })
+    .sort((a, b) => a.box.y - b.box.y);
+  // The table ends at the first large vertical gap between tag rows.
+  const tags: TextItem[] = [];
+  for (const t of tagItems) {
+    const prev = tags[tags.length - 1];
+    if (prev && t.box.y - prev.box.y > 0.12) break;
+    tags.push(t);
+  }
+  if (tags.length < 2) return { rows: [], header: null };
+  const last = cols[cols.length - 1];
+  const firstBand = items.filter(
+    (i) =>
+      i.box.y >= tags[0].box.y - 0.002 &&
+      i.box.y < (tags[1]?.box.y ?? tags[0].box.y + 0.03) &&
+      i.box.x >= last.x - 0.06 &&
+      i.box.x <= last.x + 0.01,
+  );
+  const right = Math.min(
+    Math.max(last.end, ...firstBand.map((i) => i.box.x + i.box.w)) + 0.004,
+    neighbour - 0.003,
+  );
+  const header = cols.map(({ key, x }) => ({ key, x }));
+  const hasDescription = cols.some((c) => c.key === "description");
+  const rows: ScheduleRow[] = [];
+  const seen = new Set<string>();
+  tags.forEach((t, k) => {
+    const y0 = t.box.y - t.box.h * 0.6;
+    const y1 = tags[k + 1] ? tags[k + 1].box.y - tags[k + 1].box.h * 0.6 : y0 + 0.06;
+    const tag = t.str.trim().toUpperCase();
+    const cells = items
+      .filter(
+        (i) =>
+          i !== t &&
+          i.box.y >= y0 &&
+          i.box.y < y1 &&
+          i.box.x >= tagRight - 0.006 &&
+          i.box.x <= right,
+      )
+      .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
+    // A row whose type id is drawn as a graphic (e.g. exit signs) follows
+    // after a vertical gap: it is NOT merged into this row.
+    let lastY = t.box.y + t.box.h;
+    const cut = cells.findIndex((c) => {
+      if (c.box.y - lastY > 0.0055) return true;
+      lastY = Math.max(lastY, c.box.y + c.box.h);
+      return false;
+    });
+    if (cut >= 0) cells.length = cut;
+    const row: ScheduleRow = {
+      tag,
+      description: "",
+      manufacturer: null,
+      model: null,
+      mounting: null,
+      voltage: null,
+      wattage: null,
+      notes: null,
+      statedQty: null,
+      box: union([t.box, ...cells.map((c) => c.box)]),
+    };
+    // Each cell goes to the column whose header centre is nearest to the
+    // cell's centre (headers are centred, cells left-aligned).
+    for (const c of cells) {
+      const cx = c.box.x + c.box.w / 2;
+      const others = cols.filter((col) => col.key !== "tag");
+      const col = others.reduce((a, b) =>
+        Math.abs((a.x + a.end) / 2 - cx) <= Math.abs((b.x + b.end) / 2 - cx)
+          ? a
+          : b,
+      );
+      const v = c.str.trim();
+      if (!v) continue;
+      if (col.key === "description")
+        row.description = `${row.description} ${v}`.trim();
+      else if (col.key !== "tag")
+        row[col.key] = row[col.key] ? `${row[col.key]} ${v}` : v;
+    }
+    // Schedules without a DESCRIPTION column describe the type in REMARKS.
+    if (!hasDescription && !row.description && row.notes) {
+      row.description = row.notes;
+      row.notes = null;
+    }
+    // Model numbers wrap over several lines without spaces.
+    if (row.model) row.model = row.model.replace(/-\s+/g, "-");
+    if (seen.has(tag)) return;
+    seen.add(tag);
+    rows.push(row);
+  });
+  return { rows, header };
 }
 
 /**

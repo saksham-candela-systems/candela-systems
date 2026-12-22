@@ -12,6 +12,7 @@ import { classifyFile } from "@/lib/takeoff/lighting/intake";
 import {
   analyzePage,
   findSheetNumber,
+  isSheetNumber,
   sheetKind,
   normalizeSheet,
 } from "@/lib/takeoff/lighting/pageAnalysis";
@@ -27,6 +28,7 @@ import {
 import {
   type AiTaskKey,
   earliestWait,
+  TASK_BUDGET,
   pageSubset,
   runAiTask,
   type StepTimings,
@@ -536,7 +538,10 @@ async function advanceInner(
       if (msg) return { done: false, message: msg };
       // Tasks waiting for a provider Retry-After keep this stage open; the
       // job is resumed at that time instead of failing or skipping them.
-      const wait = earliestWait(await loadPages(takeoffId), VISION_KEYS);
+      // At the AI budget the pass ends instead (remaining work is listed).
+      const wait = (await aiBudgetLeft(takeoffId)).exhausted
+        ? null
+        : earliestWait(await loadPages(takeoffId), VISION_KEYS);
       if (wait)
         return {
           done: false,
@@ -547,7 +552,7 @@ async function advanceInner(
       return { done: false, message: "Picture reading finished." };
     }
     if (run.status === "trades") {
-      const msg = await tradesStep(takeoffId, files);
+      const msg = await tradesStep(takeoffId, files, run.projectId);
       await commit({ files: JSON.stringify(files) });
       if (msg) return { done: false, message: msg };
       // Selected non-lighting systems drawn as graphic symbols (needs the
@@ -555,7 +560,9 @@ async function advanceInner(
       if (run.useVision) {
         const dm = await deviceVisionPass(takeoffId, files, run.projectId);
         if (dm) return { done: false, message: dm };
-        const wait = earliestWait(await loadPages(takeoffId), TRADE_AI_KEYS);
+        const wait = (await aiBudgetLeft(takeoffId)).exhausted
+          ? null
+          : earliestWait(await loadPages(takeoffId), TRADE_AI_KEYS);
         if (wait)
           return {
             done: false,
@@ -993,7 +1000,17 @@ const PLAN_KINDS = new Set<string | null>([
  * estimator decisions and the saved settings. No PDF is re-read, so a
  * decision or repricing never needs re-extraction.
  */
-export async function buildAndStoreResult(takeoffId: number) {
+export async function buildAndStoreResult(
+  takeoffId: number,
+  opts: {
+    /**
+     * Last-good draft from the committed page observations while reading is
+     * unfinished (budget reached, stopped, failed, cancelled). Status is not
+     * changed and the project record is not autofilled.
+     */
+    draft?: string;
+  } = {},
+) {
   const { db, S, eq } = await deps();
   const [run] = await db
     .select()
@@ -1023,6 +1040,16 @@ export async function buildAndStoreResult(takeoffId: number) {
     decisions: JSON.parse(run.decisions || "[]"),
   });
   result.log.unshift(...(JSON.parse(run.intakeLog) as string[]));
+  if (opts.draft) result.log.unshift(`DRAFT — ${opts.draft}`);
+  result.aiRemaining = await remainingAiWork(
+    takeoffId,
+    files,
+    pages,
+    result,
+    run.projectId,
+    run.useVision,
+    opts.draft ?? null,
+  );
   result.bid = await buildPricedBid(
     files,
     pages,
@@ -1030,16 +1057,37 @@ export async function buildAndStoreResult(takeoffId: number) {
     JSON.parse(run.settings),
     run.projectId,
   );
+  if (result.aiRemaining) {
+    const a = result.aiRemaining;
+    result.bid.openItems.unshift(
+      `${a.reason}: ${a.plans.length} fixture plan read(s), ${a.devices.length} device read(s) and ${a.index.length} scanned page index(es) were not done (${a.used} of ${a.limit} AI attempts used). Their quantities are unresolved, not zero — use "Continue reading".`,
+    );
+  }
+  if (opts.draft) {
+    result.bid.openItems.unshift(
+      `Draft from the pages read so far — ${opts.draft}`,
+    );
+    await update(takeoffId, { result: JSON.stringify(result) });
+    return result;
+  }
+  // Store the takeoff before the optional project autofill, so a failure
+  // there can never lose the finished reading.
+  await update(takeoffId, { result: JSON.stringify(result) });
   if (project) {
-    const patch = projectAutofill(project, result.header);
-    if (Object.keys(patch).length) {
-      await db
-        .update(S.projects)
-        .set(patch)
-        .where(eq(S.projects.id, run.projectId));
-      result.log.push(
-        `Project details filled from the drawings: ${Object.keys(patch).join(", ")}.`,
-      );
+    try {
+      const patch = projectAutofill(project, result.header);
+      if (Object.keys(patch).length) {
+        await db
+          .update(S.projects)
+          .set(patch)
+          .where(eq(S.projects.id, run.projectId));
+        result.log.push(
+          `Project details filled from the drawings: ${Object.keys(patch).join(", ")}.`,
+        );
+      }
+    } catch (e) {
+      console.error(`[takeoff ${takeoffId}] project autofill failed`, e);
+      result.log.push("Project details could not be filled from the drawings.");
     }
   }
   await update(takeoffId, {
@@ -1048,6 +1096,66 @@ export async function buildAndStoreResult(takeoffId: number) {
     error: null,
   });
   return result;
+}
+
+/** Selected-scope AI work still to do (null when nothing remains). */
+async function remainingAiWork(
+  takeoffId: number,
+  files: PackageFile[],
+  pages: PageRecord[],
+  result: import("@/lib/takeoff/lighting/types").LightingResult,
+  projectId: number,
+  useVision: boolean,
+  draft: string | null,
+): Promise<import("@/lib/takeoff/lighting/types").LightingResult["aiRemaining"]> {
+  if (!useVision) return null;
+  const b = await aiBudgetLeft(takeoffId);
+  if (!b.exhausted && !draft) return null;
+  const index = pages
+    .filter(
+      (p) =>
+        (p.fileKind === "drawings" || p.fileKind === "addendum") &&
+        !p.hasText &&
+        p.indexSource === "none" &&
+        !p.visionError &&
+        !p.indexDeferred,
+    )
+    .map((p) => ({ fileName: p.fileName, page: p.page }));
+  const plans = planVisionTargets(result, pages).map((s) => ({
+    sheet: s.sheet,
+    page: s.page,
+  }));
+  const { systemsOnPage } = await import("@/lib/takeoff/evidence/scope");
+  const scope = await (await import("@/server/systemScope")).loadSystemScope(
+    projectId,
+  );
+  const devices = deviceVisionTargets(
+    result,
+    pages,
+    scope,
+    systemsOnPage,
+  ).map((t) => ({ sheet: t.s.sheet, page: t.p.page }));
+  if (!index.length && !plans.length && !devices.length) return null;
+  void files;
+  return {
+    reason: b.reason ?? draft ?? "Reading not finished",
+    index,
+    plans,
+    devices,
+    used: b.used,
+    limit: b.limit,
+  };
+}
+
+/** Draft snapshot that never throws (stop / fail / budget paths). */
+export async function saveDraftSafely(takeoffId: number, reason: string) {
+  try {
+    await buildAndStoreResult(takeoffId, { draft: reason });
+    return true;
+  } catch (e) {
+    console.error(`[takeoff ${takeoffId}] draft snapshot failed`, e);
+    return false;
+  }
 }
 
 /** Items, counts, Price Book pricing and the step-7 checks. */
@@ -1071,8 +1179,17 @@ export async function buildPricedBid(
     ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
     : [];
   const bid = buildBid({ files, pages, lighting, systemScope });
+  // Pricing is enrichment: a Price Book load failure leaves the lines
+  // unpriced with a visible reason instead of failing the takeoff.
+  let bookError: string | null = null;
   const book = projectId
-    ? await (await import("@/server/costBook/store")).projectCostBook(projectId)
+    ? await (await import("@/server/costBook/store"))
+        .projectCostBook(projectId)
+        .catch((e: unknown) => {
+          bookError = e instanceof Error ? e.message : String(e);
+          console.error(`[project ${projectId}] Price Book load failed`, e);
+          return null;
+        })
     : null;
   if (book) {
     const { applyCostBookRates } = await import("@/lib/takeoff/bid/pricing");
@@ -1105,7 +1222,9 @@ export async function buildPricedBid(
   } else {
     bid.lines = markUnpriced(bid.lines);
     bid.openItems.unshift(
-      "No Price Book is selected for this project — every line is unpriced. Select a Price Book to price it.",
+      bookError
+        ? `The Price Book could not be loaded (${bookError}) — every line is unpriced. Use Reprice once it is available; drawings are not re-read.`
+        : "No Price Book is selected for this project — every line is unpriced. Select a Price Book to price it.",
     );
   }
   if (lighting.coverage && !lighting.coverage.complete)
@@ -1146,6 +1265,7 @@ const SPEC_SCAN_PER_STEP = 200;
 async function tradesStep(
   takeoffId: number,
   files: PackageFile[],
+  projectId: number | null = null,
 ): Promise<string | null> {
   const { ENRICH_PREFIXES, compactItems, isDrawingList, sheetPrefix } =
     await import("@/lib/takeoff/bid/trades");
@@ -1190,7 +1310,7 @@ async function tradesStep(
     await savePages(takeoffId, recs);
     return `Read trade sheets in ${f.name} (${todo.length - batch.length} page(s) left).`;
   }
-  const legendMsg = await tradeLegendStep(takeoffId, files, pages);
+  const legendMsg = await tradeLegendStep(takeoffId, files, pages, projectId);
   if (legendMsg) return legendMsg;
   const spec = files.find(
     (f) =>
@@ -1299,23 +1419,66 @@ async function aiRead<T>(
   takeoffId?: number,
 ) {
   const { callStage } = await aiModule();
-  return runAiTask(
-    page,
-    key,
-    async (lim) => {
+  if (takeoffId === undefined)
+    return runAiTask(page, key, async (lim) => {
       const call = await build();
       const r = await callStage({
         ...call,
         budget: lim.budget,
         timeoutMs: lim.timeoutMs,
         deadlineAt: lim.deadlineAt,
-        signal: takeoffId === undefined ? undefined : takeoffSignal(takeoffId),
       });
       return { data: r.data, attempts: r.attempts };
-    },
-    // Attempt starts are saved (lease-guarded) so a crash is accounted.
-    takeoffId === undefined ? {} : { persist: () => savePage(takeoffId, page) },
+    });
+  // Run-level budget: attempts are reserved before the request and the
+  // unused ones refunded; at the limit the task is NOT attempted (and not
+  // marked failed) — it stays as remaining work for "Continue reading".
+  const budget = await import("./aiBudget");
+  const left = TASK_BUDGET.maxCalls - (taskState(page, key)?.calls ?? 0);
+  const res = await budget.reserveAiCalls(
+    takeoffId,
+    Math.max(1, Math.min(budget.MAX_RESERVE, left)),
   );
+  if (!res.granted)
+    // Not attempted, not failed: stage pre-checks stop selecting work, so
+    // this "wait" never loops; the task stays for "Continue reading".
+    return {
+      ok: false as const,
+      wait: new Date(Date.now() + 60_000),
+      message: "AI budget for this pass is used up — not attempted.",
+    };
+  let used = 0;
+  try {
+    return await runAiTask(
+      page,
+      key,
+      async (lim) => {
+        const call = await build();
+        const r = await callStage({
+          ...call,
+          budget: Math.min(lim.budget, res.granted),
+          timeoutMs: Math.max(
+            1000,
+            Math.min(lim.timeoutMs, res.deadlineAt - Date.now()),
+          ),
+          deadlineAt: Math.min(lim.deadlineAt, res.deadlineAt),
+          signal: takeoffSignal(takeoffId),
+        }).catch((e: unknown) => {
+          used = Math.max(
+            1,
+            Number((e as { info?: { attempts?: number } }).info?.attempts) || 1,
+          );
+          throw e;
+        });
+        used = Math.max(1, Number(r.attempts) || 1);
+        return { data: r.data, attempts: r.attempts };
+      },
+      // Attempt starts are saved (lease-guarded) so a crash is accounted.
+      { persist: () => savePage(takeoffId, page) },
+    );
+  } finally {
+    await budget.refundAiCalls(takeoffId, res.granted - Math.min(used, res.granted));
+  }
 }
 
 /**
@@ -1339,7 +1502,17 @@ async function tradeLegendStep(
   takeoffId: number,
   files: PackageFile[],
   pages: PageRecord[],
+  projectId: number | null,
 ): Promise<string | null> {
+  if ((await aiBudgetLeft(takeoffId)).exhausted) return null;
+  // Only trades in the selected scope (default: electrical) get a legend read.
+  const scope = projectId
+    ? await (await import("@/server/systemScope")).loadSystemScope(projectId)
+    : [];
+  const explicit = scope.filter((x) => x.included).map((x) => String(x.system));
+  const tradeSelected = (k: string) =>
+    !scope.some((x) => !x.included && x.system === k) &&
+    (explicit.length ? explicit.includes(k) : k === "electrical");
   const { indexSheets } = await import("@/lib/takeoff/lighting/build");
   const { tradeOfSheet, isLegendSheet } = await import(
     "@/lib/takeoff/bid/trades"
@@ -1355,7 +1528,7 @@ async function tradeLegendStep(
     .find(
       ({ s, p }) =>
         p &&
-        tradeOfSheet(s.sheet) &&
+        tradeSelected(tradeOfSheet(s.sheet)?.key ?? "") &&
         isLegendSheet(s.title) &&
         p.legendSymbols === undefined &&
         !taskWaiting(p, "legend") &&
@@ -1447,23 +1620,93 @@ async function visionStep(
   const { aiKeyPresent } = await aiModule();
   const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
 
-  // 1) Pages with no text layer: read the title block by picture.
-  const noTextPages = pages.filter(
+  // 1) Pages with no text layer: identify them LOCALLY first (title-block
+  //    OCR, cached per page), then only unidentified pages adjacent to the
+  //    selected (electrical) sequence go to the AI index.
+  const scanned = pages.filter(
     (p) =>
       (p.fileKind === "drawings" || p.fileKind === "addendum") &&
       !p.hasText &&
-      p.indexSource === "none" &&
+      p.indexSource === "none",
+  );
+  const ocr = await import("./titleBlockOcr");
+  const toOcr = scanned.filter(
+    (p) => p.titleOcr?.version !== ocr.TITLE_OCR_VERSION && fileOf(p.fileSha),
+  );
+  if (toOcr.length && (await ocr.titleOcrAvailable())) {
+    const batch = toOcr.slice(0, OCR_PER_STEP);
+    let found = 0;
+    for (let i = 0; i < batch.length; i += OCR_PARALLEL)
+      await Promise.all(
+        batch.slice(i, i + OCR_PARALLEL).map(async (p) => {
+          const f = fileOf(p.fileSha) as PackageFile;
+          const r = await timed("ocr", () =>
+            ocr.ocrTitleBlock({
+              sha: f.sha256,
+              page: p.page,
+              bytes: () => packageFileBytes(f),
+              geometry: p.geometry ?? null,
+            }),
+          );
+          const sheet = r ? ocr.sheetFromOcr(r.text, isSheetNumber) : null;
+          p.titleOcr = {
+            version: ocr.TITLE_OCR_VERSION,
+            sheet,
+            text: r ? r.text.slice(0, 2000) : null,
+          };
+          if (sheet) {
+            found++;
+            p.sheet = normalizeSheet(sheet);
+            p.kind = sheetKind(p.sheet, p.title, false);
+            p.indexSource = "ocr";
+            const bldg = /\b(AMS|CRES|[A-Z]{2,5}(?=\s+(?:BUILDING|BLDG)))\b/.exec(
+              r?.text ?? "",
+            );
+            if (bldg && !p.building) p.building = bldg[1];
+          }
+        }),
+      );
+    await savePages(takeoffId, batch);
+    return `Identified ${found} of ${batch.length} scanned page(s) from the title block (local OCR, no AI).`;
+  }
+  const noTextPages = scanned.filter(
+    (p) =>
       !p.visionError &&
-      !taskWaiting(p, "index"),
+      !p.indexDeferred &&
+      !taskWaiting(p, "index") &&
+      fileOf(p.fileSha),
   );
   if (noTextPages.length) {
+    // Scope gate: an unidentified scan is AI-indexed only when a neighbouring
+    // identified sheet in the same file is electrical (or there is no
+    // identified neighbour at all). Others stay visible for review.
+    const deferred: PageRecord[] = [];
+    const eligible: PageRecord[] = [];
+    for (const p of noTextPages) {
+      const same = pages
+        .filter((x) => x.fileSha === p.fileSha && x.sheet)
+        .sort((a, b) => a.page - b.page);
+      const prev = [...same].reverse().find((x) => x.page < p.page);
+      const next = same.find((x) => x.page > p.page);
+      const near = [prev, next].filter(Boolean) as PageRecord[];
+      if (!near.length || near.some((x) => /^E/.test(x.sheet ?? "")))
+        eligible.push(p);
+      else {
+        p.indexDeferred = `it lies between ${near.map((x) => `${x.sheet} (p.${x.page})`).join(" and ")}, outside the selected Electrical/Lighting sheets. Open the page to confirm.`;
+        deferred.push(p);
+      }
+    }
+    if (deferred.length) {
+      await savePages(takeoffId, deferred);
+      return `${deferred.length} unidentified scanned page(s) kept for review (outside the selected scope).`;
+    }
     if (!aiKeyPresent()) {
       await markAllVisionUnavailable(takeoffId, pages);
       return "Picture reader is not configured; unreadable pages are flagged.";
     }
-    const batch = noTextPages
-      .filter((p) => fileOf(p.fileSha))
-      .slice(0, VISION_PARALLEL);
+    const budget = await aiBudgetLeft(takeoffId);
+    if (budget.exhausted) return null;
+    const batch = eligible.slice(0, Math.min(VISION_PARALLEL, budget.calls));
     if (batch.length)
       return settleAll(
         batch.map((p) =>
@@ -1475,6 +1718,11 @@ async function visionStep(
 }
 
 const VISION_PARALLEL = 5;
+async function aiBudgetLeft(takeoffId: number) {
+  return (await import("./aiBudget")).aiBudgetLeft(takeoffId);
+}
+const OCR_PER_STEP = 24;
+const OCR_PARALLEL = 4;
 
 async function readNoTextPage(
   takeoffId: number,
@@ -1518,6 +1766,7 @@ async function visionSchedulesAndPlans(
   _projectId: number | null = null,
 ): Promise<string | null> {
   const { aiKeyPresent } = await aiModule();
+  if (aiKeyPresent() && (await aiBudgetLeft(takeoffId)).exhausted) return null;
   const fileOf = (sha: string) => files.find((f) => f.sha256 === sha);
   const provisional = buildLightingResult({ files, pages, projectName: null });
   const pageOf = (s: { fileSha: string; page: number }) =>
@@ -1665,9 +1914,10 @@ async function visionSchedulesAndPlans(
     return "Picture reader is not configured; untagged fixtures are flagged.";
   }
   // Each plan is read independently, so a few are read at the same time.
+  const left = await aiBudgetLeft(takeoffId);
   const batch = targets
     .filter((t) => fileOf(t.fileSha))
-    .slice(0, VISION_PARALLEL);
+    .slice(0, Math.min(VISION_PARALLEL, left.calls));
   if (!batch.length) return null;
   return settleAll(
     batch.map((t) =>
@@ -1857,10 +2107,13 @@ export function deviceTriageAll(
     scope.filter((x) => !x.included).map((x) => x.system),
   );
   const explicit = scope.filter((x) => x.included).map((x) => x.system);
+  // No confirmed scope = the default Electrical + Lighting workflow: other
+  // systems (AV, theatrical, rigging, security, fire alarm, communications)
+  // are read only when the estimator selects them.
   const selected = (k: string) =>
     (DEVICE_SYSTEMS as readonly string[]).includes(k) &&
     !excluded.has(k) &&
-    (!explicit.length || explicit.includes(k));
+    (explicit.length ? explicit.includes(k) : k === "electrical");
   const allowed = DEVICE_SYSTEMS.filter(selected);
   const defaults = (
     explicit.length
@@ -2061,7 +2314,9 @@ async function deviceVisionStep(
     );
     return "Picture reader is not configured; selected device systems stay unresolved.";
   }
-  const batch = targets.slice(0, VISION_PARALLEL);
+  const left = await aiBudgetLeft(takeoffId);
+  if (left.exhausted) return null;
+  const batch = targets.slice(0, Math.min(VISION_PARALLEL, left.calls));
   // Reads run in parallel; each page is saved the moment its read settles.
   return settleAll(
     batch.map(async (t) => {
@@ -2162,12 +2417,29 @@ async function readDevicesByPicture(
   // Dense sheets: a reply cut off even after the corrective retries is split
   // deliberately into non-overlapping horizontal bands (bounded: 3).
   const bands = page.deviceVisionBands ?? 1;
+  // Completed bands are checkpointed on the page and reused; one page task
+  // budget covers every band, split and retry (never reset on a split).
+  const saved =
+    page.deviceVisionParts?.length === bands ? page.deviceVisionParts : null;
   const parts: import("@/lib/takeoff/aiSchemas").DeviceVisionResponse[] = [];
   let r: Awaited<ReturnType<typeof readBand>> | null = null;
   for (let band = 0; band < bands; band++) {
+    const done = saved?.[band];
+    if (done) {
+      parts.push(done);
+      r = { ok: true, data: done };
+      continue;
+    }
     r = await readBand(band, bands);
     if (!r.ok) break;
     parts.push(r.data);
+    if (bands > 1) {
+      page.deviceVisionParts = Array.from(
+        { length: bands },
+        (_, i) => parts[i] ?? saved?.[i] ?? null,
+      );
+      await savePage(takeoffId, page);
+    }
   }
   if (
     r &&
@@ -2177,10 +2449,12 @@ async function readDevicesByPicture(
     bands < MAX_DEVICE_BANDS
   ) {
     page.deviceVisionBands = bands + 1;
-    // A fresh budget for the split read; the cut-off attempts stay counted
-    // in the run's call accounting.
-    const { resetTaskBudgets } = await import("./readerRuntime");
-    resetTaskBudgets(page);
+    page.deviceVisionParts = undefined;
+    // The split read continues under the SAME page task budget: the failed
+    // task is reopened (status only), its calls/time stay counted.
+    const t = page.aiTasks?.devices;
+    if (t && t.status === "failed" && t.calls < TASK_BUDGET.maxCalls)
+      page.aiTasks = { ...page.aiTasks, devices: { ...t, status: "waiting", retryAt: null } };
     return `Devices on ${target.sheet}: reply too long — splitting the sheet into ${bands + 1} bands.`;
   }
   if (!r) return `Devices on ${target.sheet}: nothing read.`;
@@ -2263,6 +2537,7 @@ async function readDevicesByPicture(
   page.deviceVisionComplete = data.complete && !data.unreadRegions.length;
   page.deviceVisionError = undefined;
   page.deviceVisionAttempts = 0;
+  page.deviceVisionParts = undefined;
   return `Picture-read selected devices on ${target.sheet}.`;
 }
 

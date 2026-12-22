@@ -84,6 +84,25 @@ export function triageDevicePage(input: {
       systems: [],
     };
 
+  // An IDENTIFIED sheet of a discipline outside the selected device series
+  // (architectural, mechanical, civil… — identified by its text layer or by
+  // title-block OCR) is not device-read unless its title names a selected
+  // system or shows a ceiling plan; it stays listed with this reason.
+  // Unidentified scans are never excluded this way.
+  if (
+    page.sheet &&
+    series &&
+    !SERIES_SYSTEMS[series] &&
+    !named.length &&
+    !lightingPlan &&
+    !(page.textItems ?? []).length &&
+    !CEILING_VIEW.test(title)
+  )
+    return {
+      disposition: "exclude",
+      reason: `${series} sheet ${page.sheet}${page.hasText ? "" : " (scan identified by title block)"} — outside the selected device systems; its title names none of them. Open it to include it.`,
+      systems: [],
+    };
   // A scan cannot be checked without reading: every selected system.
   if (!page.hasText || !(page.textItems ?? []).length)
     return {

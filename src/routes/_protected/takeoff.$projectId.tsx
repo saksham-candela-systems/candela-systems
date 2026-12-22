@@ -326,10 +326,11 @@ function RunView({
   const [showSheets, setShowSheets] = useState(false);
 
   if (ws.isLoading) return <Skeleton className="h-64 w-full" />;
-  if (ws.isError || !ws.data)
+  // A failed background refresh keeps already loaded data on screen.
+  if (!ws.data)
     return (
       <Alert variant="destructive">
-        <AlertTitle>Could not open this takeoff</AlertTitle>
+        <AlertTitle>Could not read this saved takeoff</AlertTitle>
         <AlertDescription>
           {ws.error instanceof Error ? ws.error.message : "Unknown error"}
         </AlertDescription>

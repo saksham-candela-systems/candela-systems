@@ -316,8 +316,33 @@ beforeEach(() => {
 });
 
 describe("selected-system picture reading through the package worker", () => {
-  it("graphic camera / data / AV (E-SEC) and FA device (FA sheet) reach system, category, pricing and export", async () => {
+  it("with no confirmed scope only Electrical + Lighting is picture-read (no AV / security / FA device reads)", async () => {
     await seed();
+    installReader();
+    await run();
+    expect(takeoff().status).toBe("ready");
+    const systems = deviceCalls().map(
+      (c) => (c[0] as { instruction: string }).instruction,
+    );
+    for (const ins of systems)
+      expect(ins).toMatch(/selected systems: electrical\./);
+    const bid = result().bid;
+    expect(
+      bid.lines.some(
+        (l: { id: string; category: string }) =>
+          l.id.startsWith("vision:") &&
+          ["security", "av", "fire_alarm"].includes(l.category),
+      ),
+    ).toBe(false);
+  });
+
+  it("graphic camera / data / AV (E-SEC) and FA device (FA sheet) reach system, category, pricing and export", async () => {
+    // These systems are read because the estimator selected them.
+    await seed(
+      ["electrical", "lighting", "security", "fire_alarm", "av", "communications"].map(
+        (system) => ({ system, included: true, reason: null }),
+      ),
+    );
     installReader();
     await run();
     expect(takeoff().status).toBe("ready");

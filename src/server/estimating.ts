@@ -69,28 +69,60 @@ export async function loadLineEdits(
   }));
 }
 
-export async function preparedForRun(run: {
-  id?: number;
-  projectId: number;
-  result: string | null;
-  settings: string;
-}) {
+export async function preparedForRun(
+  run: {
+    id?: number;
+    projectId: number;
+    result: string | null;
+    settings: string;
+  },
+  opts: {
+    /**
+     * Screen reads: a failing enrichment source (Price Book, vendor quotes,
+     * line edits) is reported in `enrichmentErrors` and left out instead of
+     * failing the whole read. Export / issue stay strict (default).
+     */
+    tolerant?: boolean;
+  } = {},
+) {
   const result = run.result ? JSON.parse(run.result) : null;
   if (!result?.bid) return null;
   const saved = JSON.parse(run.settings || "{}");
-  const { lookup, ref } = await rateLookupFor(run.projectId);
+  const enrichmentErrors: string[] = [];
+  const soft = async <T>(label: string, fn: () => Promise<T>, empty: T) => {
+    if (!opts.tolerant) return fn();
+    try {
+      return await fn();
+    } catch (e) {
+      console.error(`[takeoff ${run.id ?? "?"}] ${label} failed`, e);
+      enrichmentErrors.push(
+        `${label}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return empty;
+    }
+  };
+  const { lookup, ref } = await soft(
+    "Price Book",
+    () => rateLookupFor(run.projectId),
+    { lookup: (() => null) as RateLookup, ref: null as string | null },
+  );
   const { prepareEstimateLines } = await import("@/lib/estimating/prepare");
   const { estimateLinesFromBid, estimateSettingsFromBid } = await import(
     "@/lib/takeoff/est/fromBid"
   );
   const { applyLineEdits } = await import("@/lib/takeoff/est/lineEdits");
-  const vendor = await (await import("@/server/vendor/store")).loadVendorInput(
-    run.projectId,
+  const vendor = await soft(
+    "Vendor quotes",
+    async () =>
+      (await import("@/server/vendor/store")).loadVendorInput(run.projectId),
+    null,
   );
   // Workbook edits apply to the base lines BEFORE assemblies, vendor
   // allocation and policy, so every output (screen, export, snapshot,
   // RFQ) sees the same edited quantities — applied once.
-  const edits = run.id ? await loadLineEdits(run.id) : [];
+  const edits = run.id
+    ? await soft("Workbook edits", () => loadLineEdits(run.id as number), [])
+    : [];
   return {
     ...prepareEstimateLines(
       applyLineEdits(estimateLinesFromBid(result.bid), edits),
@@ -101,5 +133,39 @@ export async function preparedForRun(run: {
     ),
     costBookRef: ref,
     edits,
+    enrichmentErrors,
   };
+}
+
+const SUMMARY_CACHE = new Map<
+  string,
+  import("@/lib/takeoff/est/workbook").EstimateSummary
+>();
+
+/**
+ * The estimate summary for prepared lines/settings, cached by the content
+ * that determines it (result, settings, Price Book, quotes and edits all
+ * flow into `lines`/`st`), so the view and workbook getters do not repeat
+ * the workbook calculation. No .xlsx is produced here.
+ */
+export async function summaryFor(prep: {
+  lines: import("@/lib/takeoff/est/workbook").EstimateLine[];
+  st: import("@/lib/takeoff/est/workbook").EstimateSettings;
+}) {
+  const { createHash } = await import("node:crypto");
+  const key = createHash("sha256")
+    .update(JSON.stringify([prep.lines, prep.st]))
+    .digest("hex");
+  const hit = SUMMARY_CACHE.get(key);
+  if (hit) return hit;
+  const { summarizeEstimate } = await import("@/lib/takeoff/est/workbook");
+  const s = summarizeEstimate(prep.lines, prep.st);
+  SUMMARY_CACHE.set(key, s);
+  if (SUMMARY_CACHE.size > 20)
+    SUMMARY_CACHE.delete(SUMMARY_CACHE.keys().next().value as string);
+  return s;
+}
+
+export function __clearSummaryCacheForTests() {
+  SUMMARY_CACHE.clear();
 }

@@ -519,6 +519,13 @@
       "when": 1797869997008,
       "tag": "0073_great_raider",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797906047854,
+      "tag": "0074_sour_sister_grimm",
+      "breakpoints": true
     }
   ]
 }

@@ -2294,6 +2294,13 @@ export const lightingTakeoffs = pgTable("lighting_takeoffs", {
   resumeStatus: text("resume_status").$type<LightingTakeoffStatus>(),
   /** JSON `ReadingProgress` — stage, planned/done tasks, timings. */
   progress: text("progress"),
+  /** Run-level AI budget: provider attempts reserved/used so far. */
+  aiCalls: integer("ai_calls").notNull().default(0),
+  /** Automatic-pass attempt limit; "Continue reading" raises it. */
+  aiCallLimit: integer("ai_call_limit").notNull().default(30),
+  /** AI-processing deadline per pass (ms from the pass's first AI call). */
+  aiDeadlineMs: integer("ai_deadline_ms").notNull().default(300000),
+  aiStartedAt: timestamp("ai_started_at"),
   createdBy: text("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

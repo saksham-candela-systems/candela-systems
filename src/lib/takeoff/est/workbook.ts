@@ -1126,8 +1126,8 @@ export function buildEstimateSheets(
   return sheets;
 }
 
-/** Fills cached values, verifies them independently, writes the .xlsx. */
-export function writeEstimateWorkbook(
+/** Builds the sheets and fills/verifies cached formula values (no file). */
+export function computeEstimateSheets(
   lines: EstimateLine[],
   st: EstimateSettings,
 ) {
@@ -1144,13 +1144,22 @@ export function writeEstimateWorkbook(
     throw new Error(
       `Workbook recalculation failed: ${check.problems.slice(0, 5).join("; ")}`,
     );
+  return { sheets, formulas: check.formulas };
+}
+
+/** Computed sheets serialized to .xlsx — Export only. */
+export function writeEstimateWorkbook(
+  lines: EstimateLine[],
+  st: EstimateSettings,
+) {
+  const { sheets, formulas } = computeEstimateSheets(lines, st);
   return {
     bytes: writeXlsx(sheets, {
       title: st.projectName,
       creator: "Candela Systems takeoff",
     }),
     sheets,
-    formulas: check.formulas,
+    formulas,
   };
 }
 
@@ -1177,7 +1186,7 @@ export function summarizeEstimate(
   lines: EstimateLine[],
   st: EstimateSettings,
 ): EstimateSummary {
-  const { sheets } = writeEstimateWorkbook(lines, st);
+  const { sheets } = computeEstimateSheets(lines, st);
   const recapSheet = sheets[0];
   const rows: { label: string; value: number | null }[] = [];
   let started = false;

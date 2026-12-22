@@ -1,0 +1,77 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Vendors & Packages" [ref=e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=e57]:
+              - link "Approvals" [ref=e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e63]:
+              - link "Settings" [ref=e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e68]:
+              - link "Profile" [ref=e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e74]:
+          - generic: Tools
+          - list [ref=e76]:
+            - listitem [ref=e77]:
+              - link "Lumen AI" [ref=e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e86]:
+              - link "Background jobs" [ref=e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=e92]:
+              - link "Price Book" [ref=e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=e99]
+    - main [ref=e102]:
+      - generic [ref=e103]:
+        - generic [ref=e104]:
+          - generic [ref=e105]:
+            - button "Toggle Sidebar" [ref=e106]
+            - separator [ref=e108]
+            - navigation "breadcrumb" [ref=e109]:
+              - list [ref=e110]:
+                - listitem [ref=e111]:
+                  - generic [ref=e112]: Candela Systems
+                - listitem [ref=e113]
+                - listitem [ref=e116]:
+                  - link "Projects" [disabled] [ref=e117]
+          - textbox "Search projects…" [ref=e119]
+        - main [ref=e120]:
+          - generic [ref=e122]:
+            - generic [ref=e123]:
+              - heading "Good morning" [level=1] [ref=e125]
+              - button "New Project" [ref=e127]
+            - generic [ref=e134]:
+              - button "All" [ref=e135]
+              - button "Mine" [ref=e136]
+              - button "Turnkey" [ref=e137]
+              - button "Labor-only" [ref=e138]
+              - button "Needs action" [ref=e139]
+              - textbox "Search by name, customer, reference…" [ref=e141]
+  - region "Notifications alt+T"

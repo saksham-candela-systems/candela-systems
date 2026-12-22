@@ -11,6 +11,8 @@ export type WorkbookView = {
   status: string;
   workbook: import("@/lib/takeoff/est/bidWorkbook").Workbook;
   costBook: { ref: string | null; title: string | null; label: string | null };
+  /** Pricing sources that failed and were left out (quantities retained). */
+  enrichmentErrors: string[];
 };
 
 async function loadRun(projectId: number, takeoffId: number) {
@@ -35,17 +37,19 @@ export const workbookForRun = createServerOnlyFn(
     status: string;
     result: string | null;
     settings: string;
-  }) => {
+  },
+  opts: { tolerant?: boolean } = {}) => {
     const prep = await (await import("@/server/estimating")).preparedForRun(
       run,
+      { tolerant: opts.tolerant === true },
     );
     if (!prep) return null;
-    const { summarizeEstimate, readinessOf } = await import(
+    const { readinessOf } = await import(
       "@/lib/takeoff/est/workbook"
     );
     const { buildBidWorkbook } = await import("@/lib/takeoff/est/bidWorkbook");
     const bid = JSON.parse(run.result as string).bid;
-    const summary = summarizeEstimate(prep.lines, prep.st);
+    const summary = await (await import("@/server/estimating")).summaryFor(prep);
     const blockers = readinessOf(prep.lines, prep.st);
     const status =
       run.status !== "ready"
@@ -75,7 +79,7 @@ export const getTakeoffWorkbook = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<WorkbookView | null> => {
     await (await import("@/server/viewer")).requireViewer("view takeoffs");
     const run = await loadRun(data.projectId, data.takeoffId);
-    const built = await workbookForRun(run);
+    const built = await workbookForRun(run, { tolerant: true });
     if (!built) return null;
     return {
       takeoffId: run.id,
@@ -88,6 +92,7 @@ export const getTakeoffWorkbook = createServerFn({ method: "GET" })
         title: built.bid.costBook?.title ?? null,
         label: built.bid.costBook?.label ?? null,
       },
+      enrichmentErrors: built.prep.enrichmentErrors,
     };
   });
 

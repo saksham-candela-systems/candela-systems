@@ -458,6 +458,11 @@ export type LightingTakeoffView = {
   result: LightingResult | null;
   /** Same numbers the export writes (null when there is no bid result). */
   estimate: EstimateSummary | null;
+  /**
+   * Pricing enrichment failed (Price Book, vendor quotes, line edits or the
+   * workbook calculation). The saved quantities above are still returned.
+   */
+  estimateError: { kind: "pricing" | "workbook"; message: string } | null;
   decisions: TakeoffDecision[];
   pagesRead: number;
   /** Read by an older version of the reader — "Re-read drawings" fixes it. */
@@ -466,16 +471,29 @@ export type LightingTakeoffView = {
   /** Stage a stopped takeoff resumes from. */
   resumeStatus: string | null;
   progress: import("@/server/takeoff/lightingPackage").ReadingProgress | null;
+  /** Run-level AI budget of the current pass. */
+  aiBudget: import("@/server/takeoff/aiBudget").AiBudgetState;
 };
 
 export const getLightingTakeoff = createServerFn({ method: "GET" })
   .inputValidator((input: { projectId: number; takeoffId: number }) => input)
   .handler(async ({ data }): Promise<LightingTakeoffView> => {
     await (await import("@/server/viewer")).requireViewer("view takeoffs");
-    const run = await loadRun(data.takeoffId);
+    let run = await loadRun(data.takeoffId);
     if (run.projectId !== data.projectId)
       throw new Error("That takeoff belongs to another project.");
     const { db, S, eq, count } = await deps();
+    // A stopped / failed reading without a saved result opens as a draft
+    // built from the pages already read (no AI, no re-upload).
+    if (
+      !run.result &&
+      (run.status === "stopped" || run.status === "failed") &&
+      (await (await import("@/server/takeoff/lightingPackage")).saveDraftSafely(
+        run.id,
+        run.error ?? "reading did not finish",
+      ))
+    )
+      run = await loadRun(run.id);
     const [{ n }] = await db
       .select({ n: count() })
       .from(S.lightingTakeoffPages)
@@ -505,26 +523,66 @@ export const getLightingTakeoff = createServerFn({ method: "GET" })
       files: JSON.parse(run.files),
       settings: adaptSettings(JSON.parse(run.settings || "{}")),
       result: run.result ? JSON.parse(run.result) : null,
-      estimate: run.result ? await estimateFor(run) : null,
+      ...(await estimateFor(run)),
       decisions: JSON.parse(run.decisions || "[]"),
       pagesRead: Number(n),
       createdAt: run.createdAt.toISOString(),
       resumeStatus: run.resumeStatus ?? null,
       progress: run.progress ? JSON.parse(run.progress) : null,
+      aiBudget: (await import("@/server/takeoff/aiBudget")).budgetState(run),
     };
   });
 
+/**
+ * Pricing is enrichment: a failure here never hides the saved takeoff. The
+ * error is classified (pricing inputs vs. workbook calculation) and logged.
+ */
 async function estimateFor(run: {
+  id?: number;
   projectId: number;
   result: string | null;
   settings: string;
-}) {
-  // The one estimate pipeline (policy, adjustments, assemblies) — the same
-  // the export and issued snapshots use.
-  const prep = await (await import("@/server/estimating")).preparedForRun(run);
-  if (!prep) return null;
-  const { summarizeEstimate } = await import("@/lib/takeoff/est/workbook");
-  return summarizeEstimate(prep.lines, prep.st);
+}): Promise<{
+  estimate: EstimateSummary | null;
+  estimateError: LightingTakeoffView["estimateError"];
+}> {
+  if (!run.result) return { estimate: null, estimateError: null };
+  const est = await import("@/server/estimating");
+  let prep: Awaited<ReturnType<typeof est.preparedForRun>>;
+  try {
+    prep = await est.preparedForRun(run, { tolerant: true });
+  } catch (e) {
+    console.error(`[takeoff ${run.id}] pricing enrichment failed`, e);
+    return {
+      estimate: null,
+      estimateError: {
+        kind: "pricing",
+        message: `Pricing could not be loaded (Price Book, vendor quotes or workbook edits): ${e instanceof Error ? e.message : String(e)}. Quantities are shown unpriced.`,
+      },
+    };
+  }
+  if (!prep) return { estimate: null, estimateError: null };
+  try {
+    const estimate = await est.summaryFor(prep);
+    return {
+      estimate,
+      estimateError: prep.enrichmentErrors.length
+        ? {
+            kind: "pricing",
+            message: `Some pricing inputs could not be loaded and are left out — ${prep.enrichmentErrors.join("; ")}. Saved quantities are unaffected; totals are incomplete until this is fixed.`,
+          }
+        : null,
+    };
+  } catch (e) {
+    console.error(`[takeoff ${run.id}] workbook calculation failed`, e);
+    return {
+      estimate: null,
+      estimateError: {
+        kind: "workbook",
+        message: `The estimate workbook could not be calculated: ${e instanceof Error ? e.message : String(e)}. Quantities are shown unpriced.`,
+      },
+    };
+  }
 }
 
 export const updateLightingSettings = createServerFn({ method: "POST" })
@@ -842,6 +900,8 @@ export const rebuildLightingTakeoff = createServerFn({ method: "POST" })
       "@/server/takeoff/lightingPackage"
     );
     const retried = stale ? 0 : await resetFailedVision(run.id);
+    // Explicit Resume / Continue: a new bounded AI pass (attempts + time).
+    await (await import("@/server/takeoff/aiBudget")).continueAiBudget(run.id);
     await db
       .update(S.lightingTakeoffs)
       .set({

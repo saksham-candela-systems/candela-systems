@@ -27,6 +27,7 @@ export type TimingKey =
   | "graphics"
   | "subset"
   | "ai"
+  | "ocr"
   | "db";
 export type StepTimings = Record<TimingKey, number> & { aiCalls: number };
 
@@ -37,6 +38,7 @@ export const emptyTimings = (): StepTimings => ({
   graphics: 0,
   subset: 0,
   ai: 0,
+  ocr: 0,
   db: 0,
   aiCalls: 0,
 });

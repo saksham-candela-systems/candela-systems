@@ -576,8 +576,9 @@ export function buildLightingResult(input: {
       flag({
         severity: "review",
         topic: "Unreadable page",
-        message:
-          "Page has no text layer and no sheet number could be read. It was not indexed.",
+        message: p.indexDeferred
+          ? `Page has no text layer and no sheet number could be read locally. Not sent to the AI reader: ${p.indexDeferred}`
+          : "Page has no text layer and no sheet number could be read. It was not indexed.",
         sheet: null,
         fileName: p.fileName,
         page: p.page,

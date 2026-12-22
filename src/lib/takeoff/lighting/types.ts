@@ -93,8 +93,15 @@ export type PageRecord = {
   titleBlock?: string | null;
   title: string | null;
   kind: SheetKind;
-  /** "text" or "vision" — where sheet number/title came from. */
-  indexSource: "text" | "vision" | "none";
+  /** Where the sheet number/title came from ("ocr" = local title-block OCR). */
+  indexSource: "text" | "vision" | "ocr" | "none";
+  /** Local title-block OCR attempt (cached; version-stamped). */
+  titleOcr?: { version: number; sheet: string | null; text: string | null };
+  /**
+   * Unidentified scanned page not sent to the AI index because its
+   * neighbours are outside the selected scope — kept visible for review.
+   */
+  indexDeferred?: string | null;
   /** All short, tag-like tokens with their boxes (candidate fixture tags). */
   tokens: { str: string; box: Box }[];
   /** Regions excluded from counting (legend, notes, schedule, title block). */
@@ -164,6 +171,11 @@ export type PageRecord = {
   deviceVisionContext?: string;
   /** Dense sheet read in this many horizontal bands (reply was cut off). */
   deviceVisionBands?: number;
+  /**
+   * Checkpointed band replies of a split read (index = band, for the
+   * current band count); completed bands are never re-requested.
+   */
+  deviceVisionParts?: (import("../aiSchemas").DeviceVisionResponse | null)[];
   /** Failed picture attempts since the last explicit retry (auto-retry is bounded). */
   visionAttempts?: number;
   deviceVisionAttempts?: number;
@@ -516,6 +528,19 @@ export type ProjectHeader = {
 
 export type LightingResult = {
   builtAt: string;
+  /**
+   * Selected-scope AI work NOT done because the automatic pass reached its
+   * attempt/time budget (or a draft was saved mid-reading). Those regions
+   * are unresolved — never zero. "Continue reading" processes them.
+   */
+  aiRemaining?: {
+    reason: string;
+    index: { fileName: string; page: number }[];
+    plans: { sheet: string; page: number }[];
+    devices: { sheet: string; page: number }[];
+    used: number;
+    limit: number;
+  } | null;
   header: ProjectHeader;
   sheets: SheetIssue[];
   fixtureTypes: FixtureType[];

@@ -3,7 +3,6 @@
  * rate resolution, company-rate versions and project selection.
  */
 import "@tanstack/react-start/server-only";
-import { createHash } from "node:crypto";
 import type { CostBookEntryInput, SizeInfo } from "@/lib/costBook/parse";
 import type { CompanyRate, CostBookEntry } from "@/lib/costBook/resolve";
 
@@ -15,6 +14,9 @@ async function deps() {
 }
 
 export function sha256Hex(text: string | Uint8Array): string {
+  const { createHash } = process.getBuiltinModule(
+    "node:crypto",
+  ) as typeof import("node:crypto");
   return createHash("sha256").update(text).digest("hex");
 }
 

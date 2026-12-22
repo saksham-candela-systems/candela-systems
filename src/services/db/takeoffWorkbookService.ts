@@ -2,7 +2,7 @@
  * The estimate workbook for one takeoff: the same structured cell model the
  * Excel export writes, plus validated cell edits with history.
  */
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 
 export type WorkbookView = {
   takeoffId: number;
@@ -28,43 +28,47 @@ async function loadRun(projectId: number, takeoffId: number) {
 }
 
 /** Server-only builder shared by the screen and the export route. */
-export async function workbookForRun(run: {
-  id: number;
-  projectId: number;
-  status: string;
-  result: string | null;
-  settings: string;
-}) {
-  const prep = await (await import("@/server/estimating")).preparedForRun(run);
-  if (!prep) return null;
-  const { summarizeEstimate, readinessOf } = await import(
-    "@/lib/takeoff/est/workbook"
-  );
-  const { buildBidWorkbook } = await import("@/lib/takeoff/est/bidWorkbook");
-  const bid = JSON.parse(run.result as string).bid;
-  const summary = summarizeEstimate(prep.lines, prep.st);
-  const blockers = readinessOf(prep.lines, prep.st);
-  const status =
-    run.status !== "ready"
-      ? `Reading in progress (${run.status}) — partial results`
-      : summary.complete
-        ? "Complete"
-        : "Draft — incomplete";
-  return {
-    workbook: buildBidWorkbook({
-      bid,
-      lines: prep.lines,
-      st: prep.st,
-      summary,
-      blockers,
-      costBookRef: prep.costBookRef,
+export const workbookForRun = createServerOnlyFn(
+  async (run: {
+    id: number;
+    projectId: number;
+    status: string;
+    result: string | null;
+    settings: string;
+  }) => {
+    const prep = await (await import("@/server/estimating")).preparedForRun(
+      run,
+    );
+    if (!prep) return null;
+    const { summarizeEstimate, readinessOf } = await import(
+      "@/lib/takeoff/est/workbook"
+    );
+    const { buildBidWorkbook } = await import("@/lib/takeoff/est/bidWorkbook");
+    const bid = JSON.parse(run.result as string).bid;
+    const summary = summarizeEstimate(prep.lines, prep.st);
+    const blockers = readinessOf(prep.lines, prep.st);
+    const status =
+      run.status !== "ready"
+        ? `Reading in progress (${run.status}) — partial results`
+        : summary.complete
+          ? "Complete"
+          : "Draft — incomplete";
+    return {
+      workbook: buildBidWorkbook({
+        bid,
+        lines: prep.lines,
+        st: prep.st,
+        summary,
+        blockers,
+        costBookRef: prep.costBookRef,
+        status,
+      }),
       status,
-    }),
-    status,
-    bid,
-    prep,
-  };
-}
+      bid,
+      prep,
+    };
+  },
+);
 
 export const getTakeoffWorkbook = createServerFn({ method: "GET" })
   .inputValidator((input: { projectId: number; takeoffId: number }) => input)

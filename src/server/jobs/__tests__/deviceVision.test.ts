@@ -339,9 +339,14 @@ describe("selected-system picture reading through the package worker", () => {
   it("graphic camera / data / AV (E-SEC) and FA device (FA sheet) reach system, category, pricing and export", async () => {
     // These systems are read because the estimator selected them.
     await seed(
-      ["electrical", "lighting", "security", "fire_alarm", "av", "communications"].map(
-        (system) => ({ system, included: true, reason: null }),
-      ),
+      [
+        "electrical",
+        "lighting",
+        "security",
+        "fire_alarm",
+        "av",
+        "communications",
+      ].map((system) => ({ system, included: true, reason: null })),
     );
     installReader();
     await run();

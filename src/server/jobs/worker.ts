@@ -34,10 +34,15 @@ export async function jobHandlers(): Promise<Record<JobKind, StepHandler>> {
     lighting: async (job, { fence, signal }) => {
       const { advanceLightingTakeoff, lightingOutcome, MAX_IDLE_STEPS } =
         await import("@/server/takeoff/lightingPackage");
-      const { bindTakeoffSignal } = await import(
+      const { bindTakeoffFence, bindTakeoffSignal } = await import(
         "@/server/takeoff/readerRuntime"
       );
-      const unbind = bindTakeoffSignal(job.targetId, signal);
+      const unbindSignal = bindTakeoffSignal(job.targetId, signal);
+      const unbindFence = bindTakeoffFence(job.targetId, fence);
+      const unbind = () => {
+        unbindSignal();
+        unbindFence();
+      };
       let r: Awaited<ReturnType<typeof advanceLightingTakeoff>>;
       try {
         r = await advanceLightingTakeoff(job.targetId, {

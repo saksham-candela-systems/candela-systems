@@ -36,6 +36,8 @@ beforeEach(() => {
   create.mockReset().mockResolvedValue(reply());
   retrieve.mockReset().mockResolvedValue({ id: "test-model" });
   sleep.mockClear();
+  // Provider throttle cooldown is process state; each test starts clean.
+  ai.__resetProviderStateForTests();
   vi.mocked(loader.loadPrompt)
     .mockReset()
     .mockImplementation(async () => prompt);

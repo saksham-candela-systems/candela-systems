@@ -24,6 +24,8 @@ const holder = vi.hoisted(() => ({
   reader: vi.fn(),
   downloads: 0,
   fp: "h",
+  beforeClaim: null as null | (() => void),
+  store: null as null | { rows: { leaseOwner: string | null }[] },
   ocr: null as null | {
     available: boolean;
     read: (o: {
@@ -99,6 +101,7 @@ function store(clock: { now: number }): JobStore & { rows: Row[] } {
       // Time jumps to the next scheduled run (Retry-After / backoff), so the
       // test exercises waiting tasks without sleeping.
       if (r.nextRunAt > clock.now) clock.now = r.nextRunAt;
+      holder.beforeClaim?.();
       vi.setSystemTime(clock.now);
       Object.assign(r, { status: "running", leaseOwner: owner });
       return { ...r };
@@ -220,6 +223,7 @@ function transient(message: string, attempts: number, retryAfterSec = 0) {
 
 async function run(clock = { now: Date.now() }) {
   const s = store(clock);
+  holder.store = s;
   await drain({
     store: s,
     owner: "w",
@@ -235,6 +239,7 @@ beforeEach(() => {
   holder.downloads = 0;
   holder.fp = "h";
   holder.ocr = null;
+  holder.beforeClaim = null;
   vi.useFakeTimers({ toFake: ["Date"] });
 });
 afterEach(() => vi.useRealTimers());
@@ -780,5 +785,266 @@ describe("unpriced fallback honours the project system scope", () => {
     expect(r1(open)).toBeGreaterThan(0);
     expect(r1(scoped)).toBe(r1(priced));
     expect(r1(scoped)).toBe(0);
+  });
+});
+
+// ─── Fix 4: continuous bounded scheduling through the real worker ─────────
+
+const { __setAiConcurrencyForTests } = await import(
+  "@/server/takeoff/aiConcurrency"
+);
+const sched = await import("@/server/takeoff/schedulerStats");
+const setPage = (sheet: string, f: (p: Record<string, unknown>) => void) => {
+  for (const row of db.all(schema.lightingTakeoffPages) as {
+    record: string;
+  }[]) {
+    const rec = JSON.parse(row.record);
+    if (rec.sheet !== sheet) continue;
+    f(rec);
+    row.record = JSON.stringify(rec);
+  }
+};
+const sevenPlans = () => [
+  schedulePage("E001", [["F1", "2X4 LED TROFFER", "LITHONIA"]]),
+  ...Array.from({ length: 7 }, (_, i) => devicePlan(`E10${i + 1}`)),
+];
+
+describe("bounded work queue in the reader", () => {
+  afterEach(() => __setAiConcurrencyForTests(null));
+
+  it("a later page starts as soon as capacity frees while a slow first page is still running; the cap is never exceeded", async () => {
+    __setAiConcurrencyForTests(4);
+    sched.__resetSchedulerStatsForTests();
+    await seed(sevenPlans());
+    let active = 0;
+    let peak = 0;
+    let e101Done = false;
+    let e107StartedBeforeE101Done = false;
+    const started: string[] = [];
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      const m = /-devices-(E\d+)$/.exec(a.refId);
+      if (!m) return other(a.refId);
+      started.push(m[1]);
+      if (m[1] === "E107" && !e101Done) e107StartedBeforeE101Done = true;
+      active++;
+      peak = Math.max(peak, active);
+      try {
+        if (m[1] === "E101") {
+          // Old batching would deadlock here: E105-E107 only start after
+          // the whole first batch (incl. E101) finishes. The queue starts
+          // them as soon as E102-E104 free their slots.
+          for (let k = 0; k < 5000 && !started.includes("E107"); k++)
+            await new Promise((r) => setImmediate(r));
+          e101Done = true;
+        }
+        return reply([dev(`R-${m[1]}`, 0.5)]);
+      } finally {
+        active--;
+      }
+    });
+    await run();
+    expect(e107StartedBeforeE101Done).toBe(true);
+    expect(started.slice(0, 7).sort()).toEqual([
+      "E101",
+      "E102",
+      "E103",
+      "E104",
+      "E105",
+      "E106",
+      "E107",
+    ]);
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(takeoff().status).toBe("ready");
+    // Queue-level: the configured 4 slots were filled, never exceeded.
+    expect(sched.schedulerSnapshot(1)?.peakActive).toBe(4);
+    expect(sched.schedulerSnapshot(1)?.concurrency).toBe(4);
+  });
+
+  it("a page waiting for Retry-After does not block ready pages", async () => {
+    __setAiConcurrencyForTests(2);
+    await seed(sevenPlans());
+    let e101 = 0;
+    const order: string[] = [];
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      const m = /-devices-(E\d+)$/.exec(a.refId);
+      if (!m) return other(a.refId);
+      order.push(m[1]);
+      if (m[1] === "E101" && ++e101 === 1)
+        throw transient("rate limit", 1, 120);
+      return reply([dev(`R-${m[1]}`, 0.5)]);
+    });
+    await run();
+    // All six other pages were read before E101's single retry.
+    const retryAt = order.lastIndexOf("E101");
+    expect(retryAt).toBe(order.length - 1);
+    expect(new Set(order.slice(1, -1)).size).toBe(6);
+    expect(pageOf("E101")?.aiTasks?.devices?.status).toBe("done");
+  });
+
+  it("concurrent reservations cannot overspend the run budget", async () => {
+    __setAiConcurrencyForTests(8);
+    await seed(sevenPlans());
+    const row = db.all(schema.lightingTakeoffs)[0] as Record<string, unknown>;
+    row.aiCallLimit = 3;
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      await new Promise((r) => setImmediate(r));
+      return /-devices-/.test(a.refId)
+        ? reply([dev("R", 0.5)])
+        : other(a.refId);
+    });
+    await run();
+    const deviceCalls = refs().filter((x) => /-devices-/.test(x)).length;
+    expect(Number(takeoff().aiCalls)).toBeLessThanOrEqual(3);
+    expect(deviceCalls).toBeLessThanOrEqual(3);
+    // Unread pages stay listed as remaining work, not zero.
+    const res = JSON.parse(String(takeoff().result));
+    expect(res.aiRemaining?.devices?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it("different completion orders give identical merged counts", async () => {
+    const counts: string[] = [];
+    for (const order of [
+      [1, 2, 3, 4, 5, 6, 7],
+      [7, 6, 5, 4, 3, 2, 1],
+    ]) {
+      __setAiConcurrencyForTests(7);
+      await seed(sevenPlans());
+      holder.reader.mockReset();
+      holder.reader.mockImplementation(async (a: { refId: string }) => {
+        const m = /-devices-E10(\d)$/.exec(a.refId);
+        if (!m) return other(a.refId);
+        const rank = order.indexOf(Number(m[1]));
+        for (let k = 0; k < rank * 3; k++)
+          await new Promise((r) => setImmediate(r));
+        return reply([dev("R", 0.3), dev("R", 0.6)]);
+      });
+      await run();
+      const bid = JSON.parse(String(takeoff().result)).bid;
+      counts.push(
+        JSON.stringify(
+          bid.lines
+            .map((l: { code: string; building: string; qty: number }) => [
+              l.code,
+              l.building,
+              l.qty,
+            ])
+            .sort(),
+        ),
+      );
+    }
+    expect(counts[0]).toBe(counts[1]);
+  });
+
+  it("estimator decisions survive a queued run", async () => {
+    await seed(sevenPlans());
+    const row = db.all(schema.lightingTakeoffs)[0] as Record<string, unknown>;
+    const decisions = JSON.stringify([
+      { key: "x", action: "keep", note: "estimator edit" },
+    ]);
+    row.decisions = decisions;
+    holder.reader.mockImplementation(async (a: { refId: string }) =>
+      /-devices-/.test(a.refId) ? reply([dev("R", 0.5)]) : other(a.refId),
+    );
+    await run();
+    expect(takeoff().decisions).toBe(decisions);
+  });
+});
+
+describe("band checkpoints need an explicit matching fingerprint", () => {
+  it("an old checkpoint without a fingerprint is not reused", async () => {
+    await seed([
+      schedulePage("E001", [["F1", "2X4 LED TROFFER", "LITHONIA"]]),
+      devicePlan("E101"),
+    ]);
+    let band2 = 0;
+    let stripped = false;
+    holder.beforeClaim = () => {
+      // Between steps: turn the saved band-1 checkpoint into a legacy one.
+      if (stripped || !db) return;
+      setPage("E101", (p) => {
+        const parts = p.deviceVisionParts as unknown[] | undefined;
+        if (parts?.[0] && !parts[1]) {
+          delete p.deviceVisionPartsContext;
+          stripped = true;
+        }
+      });
+    };
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      if (/-devices-E101$/.test(a.refId)) throw cutOff();
+      if (/band1of2$/.test(a.refId)) return reply([dev("R1", 0.5)]);
+      if (/band2of2$/.test(a.refId)) {
+        if (++band2 === 1) throw transient("Request timed out", 1, 30);
+        return reply([dev("R2", 0.5)]);
+      }
+      return other(a.refId);
+    });
+    await run();
+    expect(stripped).toBe(true);
+    expect(refs().filter((x) => /band1of2$/.test(x))).toHaveLength(2);
+    expect(
+      (pageOf("E101")?.deviceVision ?? []).map((d) => d.symbol).sort(),
+    ).toEqual(["R1", "R2"]);
+  });
+});
+
+describe("prerequisites, lease loss and stale writes", () => {
+  afterEach(() => __setAiConcurrencyForTests(null));
+
+  it("scan identification finishes before any dependent device read starts", async () => {
+    __setAiConcurrencyForTests(6);
+    await seed([
+      schedulePage("E001", [["F1", "2X4 LED TROFFER", "LITHONIA"]]),
+      devicePlan("E101"),
+      { texts: [] },
+      devicePlan("E102"),
+    ]);
+    holder.ocr = { available: false, calls: 0, read: async () => null };
+    const order: string[] = [];
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      order.push(a.refId);
+      if (/-index-/.test(a.refId)) {
+        await new Promise((r) => setImmediate(r));
+        return {
+          data: {
+            pages: [{ page: 1, sheetLabel: "E103", title: "POWER PLAN" }],
+          },
+          attempts: 1,
+        };
+      }
+      return /-devices-/.test(a.refId)
+        ? reply([dev("R", 0.5)])
+        : other(a.refId);
+    });
+    await run();
+    const lastIndex = Math.max(
+      ...order.map((r, i) => (/-index-/.test(r) ? i : -1)),
+    );
+    const firstDevice = order.findIndex((r) => /-devices-/.test(r));
+    expect(lastIndex).toBeGreaterThanOrEqual(0);
+    expect(firstDevice).toBeGreaterThan(lastIndex);
+  });
+
+  it("after lease loss no new read is dispatched and the stale result is not written", async () => {
+    __setAiConcurrencyForTests(2);
+    await seed(sevenPlans());
+    let lost = false;
+    holder.reader.mockImplementation(async (a: { refId: string }) => {
+      const m = /-devices-(E\d+)$/.exec(a.refId);
+      if (!m) return other(a.refId);
+      if (m[1] === "E102" && !lost) {
+        // Another owner takes the job while this read is in flight.
+        lost = true;
+        const row = holder.store?.rows[0];
+        if (row) row.leaseOwner = "someone-else";
+      }
+      await new Promise((r) => setImmediate(r));
+      return reply([dev(`R-${m[1]}`, 0.5)]);
+    });
+    await run();
+    const calls = refs().filter((x) => /-devices-/.test(x));
+    // Only the two reads already in flight were dispatched.
+    expect(calls.length).toBeLessThanOrEqual(2);
+    // The in-flight result after lease loss was fenced, not saved.
+    expect(pageOf("E102")?.deviceVision).toBeUndefined();
   });
 });

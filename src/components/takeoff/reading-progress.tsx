@@ -116,6 +116,9 @@ export function ReadingProgressPanel({
           hint={
             vis?.planned
               ? [
+                  progress?.scheduler && processing
+                    ? `${progress.scheduler.active} running · ${progress.scheduler.queued} queued (max ${progress.scheduler.concurrency} at once)`
+                    : null,
                   vis.waiting ? `${vis.waiting} waiting to retry` : null,
                   vis.failed ? `${vis.failed} failed` : null,
                   `${vis.excluded} sheet(s) not relevant`,
@@ -153,7 +156,7 @@ export function ReadingProgressPanel({
             progress?.nextRetryAt
               ? `Next retry ${new Date(progress.nextRetryAt).toLocaleTimeString()}`
               : progress
-                ? `${progress.aiCalls} AI call(s) so far`
+                ? `${progress.aiCalls} AI attempt(s) sent${progress.aiReserved !== undefined ? ` · ${progress.aiReserved} of ${progress.aiLimit ?? "?"} reserved` : ""}`
                 : undefined
           }
         />

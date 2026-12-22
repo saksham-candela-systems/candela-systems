@@ -137,6 +137,12 @@ export type StageCall<T> = {
   deadlineAt?: number;
   /** Cancels the in-flight request and any pending backoff. */
   signal?: AbortSignal;
+  /**
+   * Longest transport backoff slept INSIDE this call. A longer one (or any,
+   * with 0) ends the call with the retryable error instead, so a scheduled
+   * task returns to a timed waiting state and frees its queue slot.
+   */
+  inlineBackoffMaxMs?: number;
 };
 
 /** Below this remaining time no new provider request is started. */
@@ -151,10 +157,24 @@ export function __setNowForTests(fn: () => number) {
 /**
  * Process-wide bound on concurrent provider requests, shared by every reader
  * path (package reader and stage pipeline), so parallel page tasks can't
- * multiply into provider overload / connection resets.
+ * multiply into provider overload / connection resets. Configured once by
+ * TAKEOFF_AI_CONCURRENCY (see aiConcurrency.ts; default 4, max 10). This is
+ * per PROCESS — replicas do not share it.
  */
-export const PROVIDER_CONCURRENCY = 4;
+export { DEFAULT_AI_CONCURRENCY as PROVIDER_CONCURRENCY } from "./aiConcurrency";
+import { aiConcurrency } from "./aiConcurrency";
 let active = 0;
+/**
+ * After a provider throttle (429 / overloaded with Retry-After) no request
+ * of this process starts before this time, so waiting tasks don't burst.
+ */
+let cooldownUntil = 0;
+export function providerCooldownUntil() {
+  return cooldownUntil;
+}
+export function __resetProviderStateForTests() {
+  cooldownUntil = 0;
+}
 const queue: (() => void)[] = [];
 class SlotWaitError extends Error {}
 /**
@@ -167,7 +187,7 @@ async function acquireProviderSlot(opts: {
 }): Promise<void> {
   if (opts.signal?.aborted)
     throw new SlotWaitError("Cancelled while waiting for a provider slot.");
-  if (active < PROVIDER_CONCURRENCY) {
+  if (active < aiConcurrency()) {
     active++;
     return;
   }
@@ -214,7 +234,7 @@ async function withProviderSlot<T>(
   }
 }
 export function providerSlotsInUse() {
-  return { active, queued: queue.length };
+  return { active, queued: queue.length, limit: aiConcurrency() };
 }
 
 type Sleep = (ms: number) => Promise<void>;
@@ -294,6 +314,8 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
   let feedback: string | null = null;
   let corrective = 0;
   let calls = 0;
+  /** Cooldown this call has already waited out. */
+  let coveredUntil = 0;
   let lastError: TakeoffErrorInfo | null = null;
 
   const deadlineError = (why: string) =>
@@ -307,6 +329,23 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
 
   while (calls < maxCalls) {
     if (call.signal?.aborted) throw deadlineError("Cancelled.");
+    // Process-wide throttle cooldown: no burst right after a 429.
+    const cool = cooldownUntil > coveredUntil ? cooldownUntil - nowImpl() : 0;
+    if (cool > 0) {
+      if (
+        (call.inlineBackoffMaxMs !== undefined &&
+          cool > call.inlineBackoffMaxMs) ||
+        remaining() - cool < MIN_REQUEST_MS
+      )
+        throw new TakeoffAiError({
+          ...makeErrorInfo("rate_limited", { ...ctx, attempts: calls }),
+          attempts: calls,
+          retryAfterSec: Math.ceil(cool / 1000),
+          message: `Provider is throttling; waiting ${Math.ceil(cool / 1000)}s before new requests.`,
+        });
+      await sleepImpl(cool);
+      coveredUntil = cooldownUntil;
+    }
     const left = remaining();
     if (left < MIN_REQUEST_MS)
       throw deadlineError(
@@ -371,6 +410,14 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
       }
       if (call.signal?.aborted) throw deadlineError("Cancelled.");
       lastError = classifyProviderError(err, { ...ctx, attempts: calls });
+      if (
+        lastError.category === "rate_limited" ||
+        /overload/i.test(lastError.message)
+      )
+        cooldownUntil = Math.max(
+          cooldownUntil,
+          nowImpl() + Math.max(1, lastError.retryAfterSec ?? 5) * 1000,
+        );
       if (!lastError.retryable) throw new TakeoffAiError(lastError);
       // Do not retry earlier than a long Retry-After, or hold this server
       // request open indefinitely. Leave the run resumable instead.
@@ -378,12 +425,20 @@ export async function callStage<T>(call: StageCall<T>): Promise<{
         throw new TakeoffAiError(lastError);
       if (calls < maxCalls) {
         const delay = retryDelayMs(calls, lastError.retryAfterSec);
+        // Scheduled tasks wait outside the queue (timed waiting state).
+        if (
+          call.inlineBackoffMaxMs !== undefined &&
+          delay > call.inlineBackoffMaxMs
+        )
+          throw new TakeoffAiError(lastError);
         // A backoff that would leave no time for a useful request ends here.
         if (remaining() - delay < MIN_REQUEST_MS)
           throw deadlineError(
             `Task time budget would be exceeded by retrying after ${Math.round(delay / 1000)}s.`,
           );
         await sleepImpl(delay);
+        // This call's own backoff already honoured the throttle it saw.
+        coveredUntil = cooldownUntil;
       }
       continue;
     }

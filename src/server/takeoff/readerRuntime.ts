@@ -433,7 +433,10 @@ export async function runAiTask<T>(
     const info = (err as { info?: ErrInfo }).info;
     const kind = classifyError(err);
     if (kind === "configuration") throw err;
-    const used = Math.max(1, Number(info?.attempts) || 1);
+    // Attempts the call reports as dispatched (0 = never sent, e.g. a
+    // throttle cooldown); unknown → 1.
+    const n = Number(info?.attempts);
+    const used = Number.isFinite(n) && n >= 0 ? n : 1;
     countAiCalls(used);
     s.calls += used;
     s.elapsedMs += now() - t0;
@@ -507,6 +510,29 @@ export function bindTakeoffSignal(
     stepSignal?.removeEventListener("abort", relay);
     if (aborts.get(takeoffId) === ac) aborts.delete(takeoffId);
   };
+}
+
+const fences = new Map<number, () => Promise<boolean>>();
+
+/**
+ * Lease check of the step that owns this takeoff (the job fence). The work
+ * queue asks it before every dispatch, so a lost lease stops new requests
+ * immediately instead of at the next heartbeat. Returns an unbind function.
+ */
+export function bindTakeoffFence(
+  takeoffId: number,
+  fence: () => Promise<boolean>,
+): () => void {
+  fences.set(takeoffId, fence);
+  return () => {
+    if (fences.get(takeoffId) === fence) fences.delete(takeoffId);
+  };
+}
+
+/** True while the owning step still holds the lease (or no fence is bound). */
+export async function takeoffLeaseHeld(takeoffId: number): Promise<boolean> {
+  const f = fences.get(takeoffId);
+  return f ? f() : true;
 }
 
 export function takeoffSignal(takeoffId: number): AbortSignal | undefined {

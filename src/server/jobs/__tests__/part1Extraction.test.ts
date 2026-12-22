@@ -607,6 +607,97 @@ describe("provider slot queue honours deadline and cancellation", () => {
   });
 });
 
+describe("Fix 4: configured provider cap and throttle cooldown", () => {
+  it("the provider semaphore uses the one configured cap (6 here)", async () => {
+    vi.stubEnv("AIS_ANTHROPIC_API_KEY", "test-only-placeholder");
+    const cfg = await import("@/server/takeoff/aiConcurrency");
+    cfg.__setAiConcurrencyForTests(6);
+    ai.__setNowForTests(() => Date.now());
+    let dispatched = 0;
+    const release: (() => void)[] = [];
+    ai.__setClientFactoryForTests(async () => ({
+      messages: {
+        create: () => {
+          dispatched++;
+          return new Promise((res) =>
+            release.push(() =>
+              res({
+                content: [{ type: "text", text: "{}" }],
+                stop_reason: "end_turn",
+              }),
+            ),
+          );
+        },
+      },
+    }));
+    const calls = Array.from({ length: 9 }, () =>
+      ai.callStage({
+        promptKey: "takeoff_devices",
+        pdfBase64: "X",
+        instruction: "read",
+        schema: z.object({}),
+        refId: "cap6",
+      }),
+    );
+    for (let i = 0; i < 100 && dispatched < 6; i++)
+      await new Promise((r) => setTimeout(r, 2));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(dispatched).toBe(6);
+    expect(ai.providerSlotsInUse()).toMatchObject({
+      active: 6,
+      queued: 3,
+      limit: 6,
+    });
+    while (release.length || dispatched < 9) {
+      release.shift()?.();
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    await Promise.all(calls);
+    expect(ai.providerSlotsInUse().active).toBe(0);
+    cfg.__setAiConcurrencyForTests(null);
+  });
+
+  it("a 429 puts scheduled tasks into a timed wait and blocks an immediate burst", async () => {
+    vi.stubEnv("AIS_ANTHROPIC_API_KEY", "test-only-placeholder");
+    ai.__resetProviderStateForTests();
+    ai.__setNowForTests(() => Date.now());
+    let dispatched = 0;
+    ai.__setClientFactoryForTests(async () => ({
+      messages: {
+        create: () => {
+          dispatched++;
+          return Promise.reject({
+            status: 429,
+            headers: { "retry-after": "30" },
+          });
+        },
+      },
+    }));
+    const call = () =>
+      ai.callStage({
+        promptKey: "takeoff_devices",
+        pdfBase64: "X",
+        instruction: "read",
+        schema: z.object({}),
+        refId: "throttle",
+        inlineBackoffMaxMs: 0,
+      });
+    // The throttled call ends at once (no inline sleep) as retryable.
+    await expect(call()).rejects.toMatchObject({
+      info: { category: "rate_limited", retryable: true, attempts: 1 },
+    });
+    expect(dispatched).toBe(1);
+    // Another task right after: not dispatched (0 attempts, nothing to
+    // charge), told to wait out the cooldown.
+    await expect(call()).rejects.toMatchObject({
+      info: { category: "rate_limited", attempts: 0 },
+    });
+    expect(dispatched).toBe(1);
+    expect(ai.providerCooldownUntil()).toBeGreaterThan(Date.now() + 25_000);
+    ai.__resetProviderStateForTests();
+  });
+});
+
 describe("cancellation reaches in-flight reads through the job path", () => {
   it("a lost lease / cancelled job aborts the bound takeoff signal; explicit cancel too", () => {
     const step = new AbortController();

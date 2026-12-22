@@ -619,6 +619,17 @@ export type ReadingProgress = {
    * task with its reader, systems and reason.
    */
   manifest?: import("@/lib/takeoff/lighting/readingPlan").ReadingManifestSummary;
+  /**
+   * Work-queue scheduling: configured concurrency, tasks running / queued
+   * now, started / settled so far, peak parallel tasks and queue wait.
+   */
+  scheduler?: import("./schedulerStats").SchedulerSnapshot;
+  /**
+   * Attempts currently RESERVED against the run budget (reservations minus
+   * refunds). `aiCalls` is attempts actually dispatched (retries included).
+   */
+  aiReserved?: number;
+  aiLimit?: number;
   steps: number;
   idleSteps: number;
   fingerprint: string;
@@ -961,6 +972,17 @@ async function recordProgress(
       idle === 0 || !prev ? new Date().toISOString() : prev.lastCommitAt,
     nextRetryAt: r.retryAt ? r.retryAt.toISOString() : null,
   };
+  const snap = (await import("./schedulerStats")).schedulerSnapshot(takeoffId);
+  if (snap) progress.scheduler = snap;
+  else if (prev?.scheduler)
+    progress.scheduler = { ...prev.scheduler, active: 0, queued: 0 };
+  try {
+    const b = await aiBudgetLeft(takeoffId);
+    progress.aiReserved = b.used;
+    progress.aiLimit = b.limit;
+  } catch {
+    // Budget figures are informational.
+  }
   await update(takeoffId, { progress: JSON.stringify(progress) });
   return idle >= MAX_IDLE_STEPS;
 }
@@ -1728,11 +1750,17 @@ async function aiRead<T>(
           ),
           deadlineAt: Math.min(lim.deadlineAt, res.deadlineAt),
           signal: takeoffSignal(takeoffId),
+          // Retryable transport failures end the call: the task goes to a
+          // timed waiting state and frees its queue slot (no inline sleep).
+          inlineBackoffMaxMs: 0,
         }).catch((e: unknown) => {
-          used = Math.max(
-            1,
-            Number((e as { info?: { attempts?: number } }).info?.attempts) || 1,
+          // Dispatched attempts as reported (a cancelled request that may
+          // have reached the provider counts as used, never refunded).
+          // Unknown → 1 (conservative); a request never dispatched → 0.
+          const n = Number(
+            (e as { info?: { attempts?: number } }).info?.attempts,
           );
+          used = Number.isFinite(n) && n >= 0 ? n : 1;
           throw e;
         });
         used = Math.max(1, Number(r.attempts) || 1);
@@ -1747,19 +1775,6 @@ async function aiRead<T>(
       res.granted - Math.min(used, res.granted),
     );
   }
-}
-
-/**
- * Runs independent page tasks together. Each task saves its own page as soon
- * as it finishes (lease-guarded), so one failure never loses a sibling's
- * result. Configuration errors / lease loss are rethrown AFTER every sibling
- * has settled and saved.
- */
-async function settleAll(tasks: Promise<string>[]): Promise<string> {
-  const out = await Promise.allSettled(tasks);
-  const bad = out.find((r) => r.status === "rejected");
-  if (bad) throw (bad as PromiseRejectedResult).reason;
-  return out.map((r) => (r as PromiseFulfilledResult<string>).value).join(" ");
 }
 
 /**
@@ -2028,12 +2043,14 @@ async function visionStep(
     }
     const budget = await aiBudgetLeft(takeoffId);
     if (budget.exhausted) return null;
-    const batch = eligible.slice(0, Math.min(VISION_PARALLEL, budget.calls));
-    if (batch.length)
-      return settleAll(
-        batch.map((p) =>
-          readNoTextPage(takeoffId, p, fileOf(p.fileSha) as PackageFile),
-        ),
+    if (eligible.length)
+      return runQueued(
+        takeoffId,
+        eligible.map((p) => ({
+          key: `index:${p.fileSha}:${p.page}`,
+          run: () =>
+            readNoTextPage(takeoffId, p, fileOf(p.fileSha) as PackageFile),
+        })),
       );
   }
   return visionSchedulesAndPlans(takeoffId, files, pages, projectId);
@@ -2060,7 +2077,79 @@ async function selectedSystemsFor(projectId: number | null): Promise<string[]> {
   ];
 }
 
-const VISION_PARALLEL = 5;
+function emptyScheduler(): import("./schedulerStats").SchedulerSnapshot {
+  return {
+    concurrency: 0,
+    active: 0,
+    queued: 0,
+    started: 0,
+    settled: 0,
+    peakActive: 0,
+    queueWaitMs: 0,
+    stopped: null,
+    at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Runs independent page tasks through the bounded work queue: capacity
+ * (TAKEOFF_AI_CONCURRENCY, shared with the provider semaphore) is refilled
+ * the moment a task settles. Nothing new is dispatched after cancellation /
+ * lease loss or once the run budget is exhausted; running siblings settle
+ * and save before any configuration error / lease loss is rethrown.
+ */
+async function runQueued(
+  takeoffId: number,
+  tasks: import("./workQueue").QueueTask[],
+): Promise<string | null> {
+  if (!tasks.length) return null;
+  const { runWorkQueue } = await import("./workQueue");
+  const { aiConcurrency } = await import("./aiConcurrency");
+  const sched = await import("./schedulerStats");
+  // Live active / queued counts in the progress snapshot (throttled).
+  const live = sched.liveWriter(takeoffId, async (l) => {
+    const { db, S, eq } = await deps();
+    const [row] = await db
+      .select({ progress: S.lightingTakeoffs.progress })
+      .from(S.lightingTakeoffs)
+      .where(eq(S.lightingTakeoffs.id, takeoffId));
+    if (!row?.progress) return;
+    const prog = JSON.parse(row.progress) as ReadingProgress;
+    prog.scheduler = {
+      ...(prog.scheduler ?? emptyScheduler()),
+      active: l.active,
+      queued: l.queued,
+      at: new Date().toISOString(),
+    };
+    await update(takeoffId, { progress: JSON.stringify(prog) });
+  });
+  try {
+    const r = await runWorkQueue(tasks, {
+      concurrency: aiConcurrency(),
+      canDispatch: async () => {
+        if (takeoffSignal(takeoffId)?.aborted) return "cancelled";
+        const { takeoffLeaseHeld } = await import("./readerRuntime");
+        if (!(await takeoffLeaseHeld(takeoffId)))
+          return "cancelled (job lease lost)";
+        const b = await aiBudgetLeft(takeoffId);
+        return b.exhausted ? (b.reason ?? "AI budget used up") : null;
+      },
+      onChange: (l) => live.note(l),
+    });
+    sched.recordStats(takeoffId, r.stats);
+    if (r.messages.length) return r.messages.join(" ");
+    // Nothing ran: at the budget the pass ends (remaining work listed);
+    // after cancellation the step reports it.
+    return r.stats.stopped && !r.stats.stopped.startsWith("cancelled")
+      ? null
+      : r.stats.stopped
+        ? "Reading cancelled; no new AI requests were started."
+        : null;
+  } finally {
+    await live.flush();
+  }
+}
+
 async function aiBudgetLeft(takeoffId: number) {
   return (await import("./aiBudget")).aiBudgetLeft(takeoffId);
 }
@@ -2257,21 +2346,23 @@ async function visionSchedulesAndPlans(
     return "Picture reader is not configured; untagged fixtures are flagged.";
   }
   // Each plan is read independently, so a few are read at the same time.
-  const left = await aiBudgetLeft(takeoffId);
-  const batch = targets
-    .filter((t) => fileOf(t.fileSha))
-    .slice(0, Math.min(VISION_PARALLEL, left.calls));
-  if (!batch.length) return null;
-  return settleAll(
-    batch.map((t) =>
-      readPlanByPicture(
-        takeoffId,
-        t,
-        pageOf(t) as PageRecord,
-        fileOf(t.fileSha) as PackageFile,
-        tags,
-      ),
-    ),
+  // Prerequisites (identification, schedule definitions) are complete by
+  // now; every ready plan is queued and refilled as reads settle.
+  const ready = targets.filter((t) => fileOf(t.fileSha));
+  if (!ready.length) return null;
+  return runQueued(
+    takeoffId,
+    ready.map((t) => ({
+      key: `plan:${t.fileSha}:${t.page}`,
+      run: () =>
+        readPlanByPicture(
+          takeoffId,
+          t,
+          pageOf(t) as PageRecord,
+          fileOf(t.fileSha) as PackageFile,
+          tags,
+        ),
+    })),
   );
 }
 
@@ -2661,32 +2752,37 @@ async function deviceVisionStep(
   }
   const left = await aiBudgetLeft(takeoffId);
   if (left.exhausted) return null;
-  const batch = targets.slice(0, Math.min(VISION_PARALLEL, left.calls));
-  // Reads run in parallel; each page is saved the moment its read settles.
-  return settleAll(
-    batch.map(async (t) => {
-      const msg = await readDevicesByPicture(
-        takeoffId,
-        t.s,
-        t.p,
-        fileOf(t.p.fileSha) as PackageFile,
-        t.systems,
-        legendsFor(t).map((l) => ({
-          sheet: l.sheet,
-          page: l.page,
-          file: fileOf(l.fileSha) ?? null,
-          definitions: parsedDefinitions(
-            pages.find((x) => x.fileSha === l.fileSha && x.page === l.page),
-          ),
-        })),
-        t.triage.equipmentOnly === true,
-        contextOf(t),
-      );
-      if (t.p.deviceVisionVersion === DEVICE_VISION_VERSION)
-        t.p.deviceVisionContext = contextOf(t);
-      await savePage(takeoffId, t.p);
-      return msg;
-    }),
+  // Pages are read in parallel through the bounded queue (refilled as each
+  // settles); each page is saved the moment its read settles. The bands of
+  // one page stay serial (they share one task budget and checkpoint array).
+  return runQueued(
+    takeoffId,
+    targets.map((t) => ({
+      key: `devices:${t.p.fileSha}:${t.p.page}`,
+      run: async () => {
+        const msg = await readDevicesByPicture(
+          takeoffId,
+          t.s,
+          t.p,
+          fileOf(t.p.fileSha) as PackageFile,
+          t.systems,
+          legendsFor(t).map((l) => ({
+            sheet: l.sheet,
+            page: l.page,
+            file: fileOf(l.fileSha) ?? null,
+            definitions: parsedDefinitions(
+              pages.find((x) => x.fileSha === l.fileSha && x.page === l.page),
+            ),
+          })),
+          t.triage.equipmentOnly === true,
+          contextOf(t),
+        );
+        if (t.p.deviceVisionVersion === DEVICE_VISION_VERSION)
+          t.p.deviceVisionContext = contextOf(t);
+        await savePage(takeoffId, t.p);
+        return msg;
+      },
+    })),
   );
 }
 
@@ -2865,7 +2961,9 @@ async function readDevicesByPicture(
   // geometry; one page task budget covers every band, split and retry.
   const saved =
     page.deviceVisionParts?.length === bands &&
-    (page.deviceVisionPartsContext ?? partsCtx) === partsCtx
+    // An explicit matching fingerprint is required: an old checkpoint
+    // without one (or another context) is not reused.
+    page.deviceVisionPartsContext === partsCtx
       ? page.deviceVisionParts
       : null;
   const parts: Reply[] = [];

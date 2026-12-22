@@ -1,0 +1,305 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - generic [ref=f1e6]:
+      - list [ref=f1e8]:
+        - listitem [ref=f1e9]:
+          - button [ref=f1e10]
+      - generic [ref=f1e15]:
+        - generic [ref=f1e16]:
+          - generic: Navigation
+          - list [ref=f1e18]:
+            - listitem [ref=f1e19]:
+              - link "Projects" [ref=f1e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=f1e124]:
+              - link "Manager View" [ref=f1e125] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=f1e31]:
+              - link "Drafts" [ref=f1e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=f1e36]:
+              - link "Audits & Files" [ref=f1e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=f1e42]:
+              - link "Equipment & Material Prices" [ref=f1e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=f1e46]:
+              - link "Installation Time" [ref=f1e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=f1e51]:
+              - link "Vendors & Packages" [ref=f1e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=f1e57]:
+              - link "Approvals" [ref=f1e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=f1e63]:
+              - link "Settings" [ref=f1e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=f1e68]:
+              - link "Profile" [ref=f1e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=f1e74]:
+          - generic: Tools
+          - list [ref=f1e76]:
+            - listitem [ref=f1e77]:
+              - link "Lumen AI" [ref=f1e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=f1e86]:
+              - link "Background jobs" [ref=f1e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=f1e92]:
+              - link "Price Book" [ref=f1e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=f1e99]
+    - main [ref=f1e102]:
+      - generic [ref=f1e103]:
+        - generic [ref=f1e104]:
+          - generic [ref=f1e105]:
+            - button "Toggle Sidebar" [ref=f1e106]
+            - separator [ref=f1e108]
+            - navigation "breadcrumb" [ref=f1e109]:
+              - list [ref=f1e110]:
+                - listitem [ref=f1e111]:
+                  - generic [ref=f1e112]: Candela Systems
+                - listitem [ref=f1e113]
+                - listitem [ref=f1e116]:
+                  - link "Drawing Takeoff" [disabled] [ref=f1e117]
+          - textbox "Search projects…" [ref=f1e119]
+        - main [ref=f1e120]:
+          - generic [ref=f1e130]:
+            - generic [ref=f1e131]:
+              - link "Back" [ref=f1e132] [cursor=pointer]:
+                - /url: /quote/176
+              - generic [ref=f1e133]:
+                - heading "ARDSLEY BOND 2024" [level=1] [ref=f1e134]
+                - generic [ref=f1e135]: Draft — incomplete
+              - generic [ref=f1e136]:
+                - link "Export Excel" [ref=f1e137] [cursor=pointer]:
+                  - /url: /api/lighting-export/108
+                - button "Review 191" [ref=f1e1605]:
+                  - text: Review
+                  - generic [ref=f1e139]: "191"
+                - button "Settings" [ref=f1e140]
+                - button "More" [ref=f1e141]
+            - generic [ref=f1e142]:
+              - generic [ref=f1e143]: "AI time limit reached (5 min). Not yet read: 1 fixture plan(s) (AMS-E103), 48 device sheet(s) (A701, AMS-E-SEC-1, AMS-E-SEC-2, AMS-E101, AMS-E102, AMS-E103, AMS-E104, AMS-E201), 0 scanned page(s). Those quantities are unresolved, not zero."
+              - button "Continue reading" [ref=f1e144]
+            - generic [ref=f1e1606]:
+              - application "Summary worksheet" [ref=f1e1608]:
+                - table [ref=f1e1609]:
+                  - rowgroup [ref=f1e1618]:
+                    - row [ref=f1e1619]:
+                      - columnheader [ref=f1e1620]
+                      - columnheader "A" [ref=f1e1621]
+                      - columnheader "B" [ref=f1e1622]
+                      - columnheader "C" [ref=f1e1623]
+                      - columnheader "D" [ref=f1e1624]
+                      - columnheader "E" [ref=f1e1625]
+                      - columnheader "F" [ref=f1e1626]
+                  - rowgroup [ref=f1e1627]:
+                    - row [ref=f1e1628]:
+                      - cell "1" [ref=f1e1629]
+                      - cell "BID SUMMARY" [ref=f1e1630]
+                      - cell [ref=f1e1631]
+                      - cell [ref=f1e1632]
+                      - cell [ref=f1e1633]
+                      - cell [ref=f1e1634]
+                      - cell [ref=f1e1635]
+                    - row [ref=f1e1636]:
+                      - cell "2" [ref=f1e1637]
+                      - cell "Project:" [ref=f1e1638]
+                      - cell "ARDSLEY BOND 2024" [ref=f1e1639]
+                      - cell [ref=f1e1640]
+                      - cell [ref=f1e1641]
+                      - cell [ref=f1e1642]
+                      - cell [ref=f1e1643]
+                    - row [ref=f1e1644]:
+                      - cell "3" [ref=f1e1645]
+                      - cell "Status:" [ref=f1e1646]
+                      - cell "Draft — incomplete" [ref=f1e1647]
+                      - cell [ref=f1e1648]
+                      - cell [ref=f1e1649]
+                      - cell [ref=f1e1650]
+                      - cell [ref=f1e1651]
+                    - row [ref=f1e1652]:
+                      - cell "4" [ref=f1e1653]
+                      - cell "Labor rate ($/hr):" [ref=f1e1654]
+                      - cell [ref=f1e1655]
+                      - cell [ref=f1e1656]
+                      - cell "proposed app default — not confirmed (proposed 111.63); not used until confirmed" [ref=f1e1657]
+                      - cell [ref=f1e1658]
+                      - cell [ref=f1e1659]
+                    - row [ref=f1e1660]:
+                      - cell "5" [ref=f1e1661]
+                      - cell [ref=f1e1662]
+                      - cell [ref=f1e1663]
+                      - cell [ref=f1e1664]
+                      - cell [ref=f1e1665]
+                      - cell [ref=f1e1666]
+                      - cell [ref=f1e1667]
+                    - row [ref=f1e1668]:
+                      - cell "6" [ref=f1e1669]
+                      - cell "Trade" [ref=f1e1670]
+                      - cell "Labor hours" [ref=f1e1671]
+                      - cell "Labor $" [ref=f1e1672]
+                      - cell "Material + quotes $" [ref=f1e1673]
+                      - cell "Grand Total $" [ref=f1e1674]
+                      - cell "Status" [ref=f1e1675]
+                    - row [ref=f1e1676]:
+                      - cell "7" [ref=f1e1677]
+                      - cell "Electrical" [ref=f1e1678] [cursor=pointer]
+                      - cell [ref=f1e1679]
+                      - cell [ref=f1e1680]
+                      - cell [ref=f1e1681]
+                      - cell [ref=f1e1682]
+                      - cell "known portion — 159 line(s) outstanding" [ref=f1e1683]
+                    - row [ref=f1e1684]:
+                      - cell "8" [ref=f1e1685]
+                      - cell "Theatrical Lighting" [ref=f1e1686] [cursor=pointer]
+                      - cell [ref=f1e1687]
+                      - cell [ref=f1e1688]
+                      - cell [ref=f1e1689]
+                      - cell [ref=f1e1690]
+                      - cell "known portion — 1 line(s) outstanding" [ref=f1e1691]
+                    - row [ref=f1e1692]:
+                      - cell "9" [ref=f1e1693]
+                      - cell "Direct cost — known portion" [ref=f1e1694]
+                      - cell [ref=f1e1695]
+                      - cell [ref=f1e1696]
+                      - cell [ref=f1e1697]
+                      - cell [ref=f1e1698]
+                      - cell "Includes only lines with a quantity and rate." [ref=f1e1699]
+                    - row [ref=f1e1700]:
+                      - cell "10" [ref=f1e1701]
+                      - cell [ref=f1e1702]
+                      - cell [ref=f1e1703]
+                      - cell [ref=f1e1704]
+                      - cell [ref=f1e1705]
+                      - cell [ref=f1e1706]
+                      - cell [ref=f1e1707]
+                    - row [ref=f1e1708]:
+                      - cell "11" [ref=f1e1709]
+                      - cell "PRICING (approved policy — applied once)" [ref=f1e1710]
+                      - cell [ref=f1e1711]
+                      - cell [ref=f1e1712]
+                      - cell [ref=f1e1713]
+                      - cell "Amount $" [ref=f1e1714]
+                      - cell "Source" [ref=f1e1715]
+                    - row [ref=f1e1716]:
+                      - cell "12" [ref=f1e1717]
+                      - cell "TOTAL MATERIAL COST" [ref=f1e1718]
+                      - cell [ref=f1e1719]
+                      - cell [ref=f1e1720]
+                      - cell [ref=f1e1721]
+                      - cell [ref=f1e1722]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1723]
+                    - row [ref=f1e1724]:
+                      - cell "13" [ref=f1e1725]
+                      - cell "MATERIAL SALES TAX" [ref=f1e1726]
+                      - cell [ref=f1e1727]
+                      - cell [ref=f1e1728]
+                      - cell [ref=f1e1729]
+                      - cell [ref=f1e1730]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1731]
+                    - row [ref=f1e1732]:
+                      - cell "14" [ref=f1e1733]
+                      - cell "TOTAL LABOR COST" [ref=f1e1734]
+                      - cell [ref=f1e1735]
+                      - cell [ref=f1e1736]
+                      - cell [ref=f1e1737]
+                      - cell [ref=f1e1738]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1739]
+                    - row [ref=f1e1740]:
+                      - cell "15" [ref=f1e1741]
+                      - cell "LABOR TAX" [ref=f1e1742]
+                      - cell [ref=f1e1743]
+                      - cell [ref=f1e1744]
+                      - cell [ref=f1e1745]
+                      - cell [ref=f1e1746]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1747]
+                    - row [ref=f1e1748]:
+                      - cell "16" [ref=f1e1749]
+                      - cell "TOTAL COST (DIRECT)" [ref=f1e1750]
+                      - cell [ref=f1e1751]
+                      - cell [ref=f1e1752]
+                      - cell [ref=f1e1753]
+                      - cell [ref=f1e1754]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1755]
+                    - row [ref=f1e1756]:
+                      - cell "17" [ref=f1e1757]
+                      - cell "OVERHEADS" [ref=f1e1758]
+                      - cell [ref=f1e1759]
+                      - cell [ref=f1e1760]
+                      - cell [ref=f1e1761]
+                      - cell [ref=f1e1762]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1763]
+                    - row [ref=f1e1764]:
+                      - cell "18" [ref=f1e1765]
+                      - cell "PROFIT" [ref=f1e1766]
+                      - cell [ref=f1e1767]
+                      - cell [ref=f1e1768]
+                      - cell [ref=f1e1769]
+                      - cell [ref=f1e1770]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1771]
+                    - row [ref=f1e1772]:
+                      - cell "19" [ref=f1e1773]
+                      - cell "TOTAL COST WITH OVERHEADS + PROFIT" [ref=f1e1774]
+                      - cell [ref=f1e1775]
+                      - cell [ref=f1e1776]
+                      - cell [ref=f1e1777]
+                      - cell [ref=f1e1778]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1779]
+                    - row [ref=f1e1780]:
+                      - cell "20" [ref=f1e1781]
+                      - cell "BID SECURITY" [ref=f1e1782]
+                      - cell [ref=f1e1783]
+                      - cell [ref=f1e1784]
+                      - cell [ref=f1e1785]
+                      - cell "0.00" [ref=f1e1786]
+                      - cell "Bid Recap & Summary (pricing policy)" [ref=f1e1787]
+                    - row [ref=f1e1788]:
+                      - cell "21" [ref=f1e1789]
+                      - cell "ALLOWANCES" [ref=f1e1790]
+                      - cell [ref=f1e1791]
+                      - cell [ref=f1e1792]
+                      - cell [ref=f1e1793]
+                      - cell "0.00" [ref=f1e1794]
+                      - cell "Bid Recap & Summary (pricing policy)" [ref=f1e1795]
+                    - row [ref=f1e1796]:
+                      - cell "22" [ref=f1e1797]
+                      - cell "MOBILIZATION / DEMOBILIZATION" [ref=f1e1798]
+                      - cell [ref=f1e1799]
+                      - cell [ref=f1e1800]
+                      - cell [ref=f1e1801]
+                      - cell "0.00" [ref=f1e1802]
+                      - cell "Bid Recap & Summary (pricing policy)" [ref=f1e1803]
+                    - row [ref=f1e1804]:
+                      - cell "23" [ref=f1e1805]
+                      - cell "SUB-CONTRACTS / QUOTATIONS" [ref=f1e1806]
+                      - cell [ref=f1e1807]
+                      - cell [ref=f1e1808]
+                      - cell [ref=f1e1809]
+                      - cell "0.00" [ref=f1e1810]
+                      - cell "Bid Recap & Summary (pricing policy)" [ref=f1e1811]
+                    - row [ref=f1e1812]:
+                      - cell "24" [ref=f1e1813]
+                      - cell "BOND PREMIUM (rate × total with OH & P)" [ref=f1e1814]
+                      - cell [ref=f1e1815]
+                      - cell [ref=f1e1816]
+                      - cell [ref=f1e1817]
+                      - cell [ref=f1e1818]
+                      - cell "Blank — input missing or lines outstanding" [ref=f1e1819]
+                    - row [ref=f1e1820]:
+                      - cell "25" [ref=f1e1821]
+                      - cell "BID TOTAL" [ref=f1e1822]
+                      - cell [ref=f1e1823]
+                      - cell [ref=f1e1824]
+                      - cell [ref=f1e1825]
+                      - cell [ref=f1e1826]
+                      - 'cell "INCOMPLETE — 31 open review item(s). Known priced portion: none (provisional where marked budget)." [ref=f1e1827]'
+              - generic [ref=f1e1828]:
+                - button "Summary" [ref=f1e1829]
+                - button "Electrical" [ref=f1e1830]
+                - button "Theatrical Lighting" [ref=f1e1831]
+                - button "More sheets" [ref=f1e1832]
+  - region "Notifications alt+T"

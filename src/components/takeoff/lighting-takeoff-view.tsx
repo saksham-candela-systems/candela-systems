@@ -6,11 +6,15 @@
  */
 import { EstimatingPanel } from "@/components/takeoff/estimating-panel";
 import { VendorPackagesPanel } from "@/components/vendor/vendor-packages-panel";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useTakeoffWorkbook,
+  WorkbookBody,
+  WorkbookStageBanner,
+} from "@/components/takeoff/workbook-area";
 import {
   EstimateWorkbook,
   PriceBookPicker,
-  workbookKey,
 } from "@/components/takeoff/estimate-workbook";
 import {
   DropdownMenu,
@@ -26,7 +30,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { getTakeoffWorkbook } from "@/services/db/takeoffWorkbookService";
 import { Link } from "@tanstack/react-router";
 import {
   IconAdjustments,
@@ -1500,10 +1503,11 @@ function BidWorkbookScreen({
   // Any change elsewhere (reprice, settings, quotes) changes the stamp and
   // rebuilds the workbook; edits invalidate the shared prefix.
   const stamp = JSON.stringify([v.status, v.estimate, v.settings]);
-  const wbq = useQuery({
-    queryKey: [...workbookKey(projectId, v.id), stamp],
-    queryFn: () => getTakeoffWorkbook({ data: { projectId, takeoffId: v.id } }),
-  });
+  const {
+    q: wbq,
+    retry: retryCalculation,
+    retrying,
+  } = useTakeoffWorkbook(projectId, v.id, stamp);
   const [active, setActive] = useState("Summary");
   const [panel, setPanel] = useState<
     | null
@@ -1553,7 +1557,7 @@ function BidWorkbookScreen({
             variant={
               v.status === "failed" || v.status === "stopped"
                 ? "destructive"
-                : wb?.complete
+                : wb?.complete && wbq.data?.state === "complete"
                   ? "default"
                   : "secondary"
             }
@@ -1682,7 +1686,7 @@ function BidWorkbookScreen({
           </Button>
         </div>
       )}
-      {v.estimateError && (
+      {v.estimateError && !wbq.data?.stageErrors.length && (
         <div className="border-b bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
           {v.estimateError.kind === "workbook"
             ? "Workbook calculation problem: "
@@ -1690,38 +1694,33 @@ function BidWorkbookScreen({
           {v.estimateError.message}
         </div>
       )}
-      {!!wbq.data?.enrichmentErrors.length && !v.estimateError && (
-        <div className="border-b bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
-          Pricing problem — left out of totals:{" "}
-          {wbq.data.enrichmentErrors.join("; ")}
-        </div>
-      )}
+      <WorkbookStageBanner
+        data={wbq.data}
+        refreshError={wbq.error}
+        busy={retrying || wbq.isFetching}
+        onRetry={retryCalculation}
+      />
       <div className="flex min-h-0 flex-1 flex-col p-2">
-        {wbq.isLoading ? (
-          <Skeleton className="h-full w-full" />
-        ) : !wb ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              Could not build the estimate workbook (saved quantities are kept)
-            </AlertTitle>
-            <AlertDescription>
-              {wbq.error instanceof Error
-                ? wbq.error.message
-                : "No estimate yet."}
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <EstimateWorkbook
-            projectId={projectId}
-            takeoffId={v.id}
-            workbook={wb}
-            files={files}
-            sheetPages={sheetPages}
-            active={active}
-            onActive={setActive}
-            focusLine={focus}
-          />
-        )}
+        <WorkbookBody
+          loading={wbq.isLoading}
+          data={wbq.data}
+          error={wbq.error}
+          busy={retrying || wbq.isFetching}
+          onRetry={retryCalculation}
+        >
+          {(wb) => (
+            <EstimateWorkbook
+              projectId={projectId}
+              takeoffId={v.id}
+              workbook={wb}
+              files={files}
+              sheetPages={sheetPages}
+              active={active}
+              onActive={setActive}
+              focusLine={focus}
+            />
+          )}
+        </WorkbookBody>
       </div>
 
       <Sheet

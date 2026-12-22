@@ -1050,13 +1050,32 @@ export async function buildAndStoreResult(
     run.useVision,
     opts.draft ?? null,
   );
-  result.bid = await buildPricedBid(
-    files,
-    pages,
-    result,
-    JSON.parse(run.settings),
-    run.projectId,
-  );
+  try {
+    result.bid = await buildPricedBid(
+      files,
+      pages,
+      result,
+      JSON.parse(run.settings),
+      run.projectId,
+    );
+  } catch (e) {
+    // Pricing is optional enrichment: persist the normalized quantities
+    // unpriced (unknown rates, incomplete) instead of losing the reading.
+    console.error(`[takeoff ${takeoffId}] pricing failed; saving unpriced`, e);
+    result.bid = await buildUnpricedBid(
+      files,
+      pages,
+      result,
+      e instanceof Error ? e.message : String(e),
+    );
+  }
+  if (opts.draft && run.result && !result.bid.lines.length) {
+    // Never replace a valid saved snapshot with an empty draft.
+    const prev = JSON.parse(run.result) as {
+      bid?: { lines?: unknown[] };
+    };
+    if (prev.bid?.lines?.length) return prev as typeof result;
+  }
   if (result.aiRemaining) {
     const a = result.aiRemaining;
     result.bid.openItems.unshift(
@@ -1107,7 +1126,9 @@ async function remainingAiWork(
   projectId: number,
   useVision: boolean,
   draft: string | null,
-): Promise<import("@/lib/takeoff/lighting/types").LightingResult["aiRemaining"]> {
+): Promise<
+  import("@/lib/takeoff/lighting/types").LightingResult["aiRemaining"]
+> {
   if (!useVision) return null;
   const b = await aiBudgetLeft(takeoffId);
   if (!b.exhausted && !draft) return null;
@@ -1129,12 +1150,9 @@ async function remainingAiWork(
   const scope = await (await import("@/server/systemScope")).loadSystemScope(
     projectId,
   );
-  const devices = deviceVisionTargets(
-    result,
-    pages,
-    scope,
-    systemsOnPage,
-  ).map((t) => ({ sheet: t.s.sheet, page: t.p.page }));
+  const devices = deviceVisionTargets(result, pages, scope, systemsOnPage).map(
+    (t) => ({ sheet: t.s.sheet, page: t.p.page }),
+  );
   if (!index.length && !plans.length && !devices.length) return null;
   void files;
   return {
@@ -1156,6 +1174,23 @@ export async function saveDraftSafely(takeoffId: number, reason: string) {
     console.error(`[takeoff ${takeoffId}] draft snapshot failed`, e);
     return false;
   }
+}
+
+/** Items and counts only — every rate unknown (pricing unavailable). */
+export async function buildUnpricedBid(
+  files: PackageFile[],
+  pages: PageRecord[],
+  lighting: import("@/lib/takeoff/lighting/types").LightingResult,
+  reason: string,
+) {
+  const { buildBid } = await import("@/lib/takeoff/bid/build");
+  const { markUnpriced } = await import("@/lib/takeoff/bid/pricing");
+  const bid = buildBid({ files, pages, lighting });
+  bid.lines = markUnpriced(bid.lines);
+  bid.openItems.unshift(
+    `Pricing could not be applied (${reason}) — quantities are saved unpriced and totals are incomplete. Use Reprice once it is available; drawings are not re-read.`,
+  );
+  return bid;
 }
 
 /** Items, counts, Price Book pricing and the step-7 checks. */
@@ -1477,7 +1512,10 @@ async function aiRead<T>(
       { persist: () => savePage(takeoffId, page) },
     );
   } finally {
-    await budget.refundAiCalls(takeoffId, res.granted - Math.min(used, res.granted));
+    await budget.refundAiCalls(
+      takeoffId,
+      res.granted - Math.min(used, res.granted),
+    );
   }
 }
 
@@ -1659,9 +1697,10 @@ async function visionStep(
             p.sheet = normalizeSheet(sheet);
             p.kind = sheetKind(p.sheet, p.title, false);
             p.indexSource = "ocr";
-            const bldg = /\b(AMS|CRES|[A-Z]{2,5}(?=\s+(?:BUILDING|BLDG)))\b/.exec(
-              r?.text ?? "",
-            );
+            const bldg =
+              /\b(AMS|CRES|[A-Z]{2,5}(?=\s+(?:BUILDING|BLDG)))\b/.exec(
+                r?.text ?? "",
+              );
             if (bldg && !p.building) p.building = bldg[1];
           }
         }),
@@ -2454,7 +2493,10 @@ async function readDevicesByPicture(
     // task is reopened (status only), its calls/time stay counted.
     const t = page.aiTasks?.devices;
     if (t && t.status === "failed" && t.calls < TASK_BUDGET.maxCalls)
-      page.aiTasks = { ...page.aiTasks, devices: { ...t, status: "waiting", retryAt: null } };
+      page.aiTasks = {
+        ...page.aiTasks,
+        devices: { ...t, status: "waiting", retryAt: null },
+      };
     return `Devices on ${target.sheet}: reply too long — splitting the sheet into ${bands + 1} bands.`;
   }
   if (!r) return `Devices on ${target.sheet}: nothing read.`;

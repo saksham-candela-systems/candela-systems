@@ -1,0 +1,87 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e6]:
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - button [ref=e10]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic: Navigation
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - link "Projects" [ref=e20] [cursor=pointer]:
+                - /url: /
+            - listitem [ref=e124]:
+              - link "Manager View" [ref=e125] [cursor=pointer]:
+                - /url: /manager
+            - listitem [ref=e31]:
+              - link "Drafts" [ref=e32] [cursor=pointer]:
+                - /url: /drafts
+            - listitem [ref=e36]:
+              - link "Audits & Files" [ref=e37] [cursor=pointer]:
+                - /url: /audits
+            - listitem [ref=e42]:
+              - link "Equipment & Material Prices" [ref=e43] [cursor=pointer]:
+                - /url: /library/prices
+            - listitem [ref=e46]:
+              - link "Installation Time" [ref=e47] [cursor=pointer]:
+                - /url: /library/installation-time
+            - listitem [ref=e51]:
+              - link "Vendors & Packages" [ref=e52] [cursor=pointer]:
+                - /url: /vendors
+            - listitem [ref=e57]:
+              - link "Approvals" [ref=e58] [cursor=pointer]:
+                - /url: /approvals
+            - listitem [ref=e63]:
+              - link "Settings" [ref=e64] [cursor=pointer]:
+                - /url: /settings
+            - listitem [ref=e68]:
+              - link "Profile" [ref=e69] [cursor=pointer]:
+                - /url: /profile
+        - generic [ref=e74]:
+          - generic: Tools
+          - list [ref=e76]:
+            - listitem [ref=e77]:
+              - link "Lumen AI" [ref=e78] [cursor=pointer]:
+                - /url: /lumen-ai
+            - listitem [ref=e86]:
+              - link "Background jobs" [ref=e87] [cursor=pointer]:
+                - /url: /jobs
+            - listitem [ref=e92]:
+              - link "Price Book" [ref=e93] [cursor=pointer]:
+                - /url: /price-book
+      - button "U" [ref=e99]
+    - main [ref=e102]:
+      - generic [ref=e103]:
+        - generic [ref=e104]:
+          - generic [ref=e105]:
+            - button "Toggle Sidebar" [ref=e106]
+            - separator [ref=e108]
+            - navigation "breadcrumb" [ref=e109]:
+              - list [ref=e110]:
+                - listitem [ref=e111]:
+                  - generic [ref=e112]: Candela Systems
+                - listitem [ref=e113]
+                - listitem [ref=e116]:
+                  - link "Drawing Takeoff" [disabled] [ref=e117]
+          - textbox "Search projects…" [ref=e119]
+        - main [ref=e120]:
+          - generic [ref=e130]:
+            - generic [ref=e131]:
+              - link "Back" [ref=e132] [cursor=pointer]:
+                - /url: /quote/176
+              - generic [ref=e133]:
+                - 'heading "Bid takeoff #108" [level=1] [ref=e134]'
+                - generic [ref=e135]: Ready
+              - generic [ref=e136]:
+                - link "Export Excel" [ref=e137] [cursor=pointer]:
+                  - /url: /api/lighting-export/108
+                - button "Review …" [ref=e138]:
+                  - text: Review
+                  - generic [ref=e139]: …
+                - button "Settings" [ref=e140]
+                - button "More" [ref=e141]
+            - generic [ref=e142]:
+              - generic [ref=e143]: "AI time limit reached (5 min). Not yet read: 1 fixture plan(s) (AMS-E103), 48 device sheet(s) (A701, AMS-E-SEC-1, AMS-E-SEC-2, AMS-E101, AMS-E102, AMS-E103, AMS-E104, AMS-E201), 0 scanned page(s). Those quantities are unresolved, not zero."
+              - button "Continue reading" [ref=e144]
+  - region "Notifications alt+T"

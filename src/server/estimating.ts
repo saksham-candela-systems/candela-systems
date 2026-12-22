@@ -123,14 +123,30 @@ export async function preparedForRun(
   const edits = run.id
     ? await soft("Workbook edits", () => loadLineEdits(run.id as number), [])
     : [];
+  const prepared = prepareEstimateLines(
+    applyLineEdits(estimateLinesFromBid(result.bid), edits),
+    estimateSettingsFromBid(result.bid, saved, []),
+    saved,
+    lookup,
+    vendor,
+  );
+  // A missing required pricing source is a typed readiness blocker, so the
+  // complete Bid Total stays blank (screen, workbook and export agree).
+  if (enrichmentErrors.length)
+    prepared.st = {
+      ...prepared.st,
+      blockers: [
+        ...(prepared.st.blockers ?? []),
+        ...enrichmentErrors.map((m) => ({
+          kind: "rate" as const,
+          building: null,
+          message: `Pricing source unavailable — ${m}. Totals are provisional until it loads.`,
+          source: m.split(":")[0] ?? null,
+        })),
+      ],
+    };
   return {
-    ...prepareEstimateLines(
-      applyLineEdits(estimateLinesFromBid(result.bid), edits),
-      estimateSettingsFromBid(result.bid, saved, []),
-      saved,
-      lookup,
-      vendor,
-    ),
+    ...prepared,
     costBookRef: ref,
     edits,
     enrichmentErrors,
